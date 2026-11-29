@@ -298,6 +298,14 @@ case $MYDEVICE_NAME in
     fi
     SOC="e52c"
     ;;
+"Radxa E54C (DSA)")
+    if [ -n "${CURRENT_FDTFILE}" ]; then
+        MYDTB_FDTFILE="${CURRENT_FDTFILE}"
+    else
+        MYDTB_FDTFILE="rk3588s-radxa-e54c-dsa.dtb"
+    fi
+    SOC="e54c-dsa"
+    ;;
 "Radxa E54C")
     if [ -n "${CURRENT_FDTFILE}" ]; then
         MYDTB_FDTFILE="${CURRENT_FDTFILE}"
