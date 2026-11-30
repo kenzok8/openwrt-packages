@@ -293,14 +293,14 @@ dash_has_tok() {
 	case " $1 " in *" $2 "*) return 0 ;; *) return 1 ;; esac
 }
 set_dashboard() {
-	action=''; hero=''; sections=''; monitor=''; tiles=''; details=''
+	action=''; hero=''; topology=''; sections=''; monitor=''; tiles=''; details=''
 	json_load "$input" 2>/dev/null || { error_reply invalid_dashboard; return; }
 	json_get_var action action
 	[ -n "$action" ] || action=set
 	case "$action" in
 		reset)
 			uci -q delete carbon.dashboard || :
-			[ ! -f /etc/config/carbon ] || uci commit carbon || { error_reply state; return; }
+			[ ! -f /etc/config/carbon ] || uci commit carbon || { uci -q revert carbon.dashboard || :; error_reply state; return; }
 			json_init; json_add_boolean dashboard_custom 0; json_dump
 			return
 			;;
@@ -308,25 +308,43 @@ set_dashboard() {
 		*) error_reply invalid_dashboard; return ;;
 	esac
 	json_get_var hero hero
+	json_get_var topology topology
 	json_get_var sections sections
 	json_get_var monitor monitor
 	json_get_var tiles tiles
 	json_get_var details details
 	case "$hero" in 0|1) ;; *) error_reply invalid_dashboard; return ;; esac
+	has_topo=0; topo_cnt=0
+	if [ -n "$topology" ]; then
+		case "$topology" in 0|1) ;; *) error_reply invalid_dashboard; return ;; esac
+		has_topo=1
+		topo_cnt=$topology
+	fi
 	dash_chars_ok "$sections" && dash_chars_ok "$monitor" && dash_chars_ok "$tiles" && dash_chars_ok "$details" || { error_reply invalid_dashboard; return; }
 
-	# Validate sections: exact 3-token permutation of monitor, tiles, details
+	# Validate sections: exact 4-token permutation when topology is set, or legacy 3-token permutation
 	sec_norm=''; sec_cnt=0
 	for tok in $sections; do
-		case "$tok" in
-			monitor|tiles|details) ;;
-			*) error_reply invalid_dashboard; return ;;
-		esac
+		if [ "$has_topo" = 1 ]; then
+			case "$tok" in
+				topology|monitor|tiles|details) ;;
+				*) error_reply invalid_dashboard; return ;;
+			esac
+		else
+			case "$tok" in
+				monitor|tiles|details) ;;
+				*) error_reply invalid_dashboard; return ;;
+			esac
+		fi
 		dash_has_tok "$sec_norm" "$tok" && { error_reply invalid_dashboard; return; }
 		sec_norm="${sec_norm:+$sec_norm }$tok"
 		sec_cnt=$((sec_cnt + 1))
 	done
-	[ "$sec_cnt" = 3 ] || { error_reply invalid_dashboard; return; }
+	if [ "$has_topo" = 1 ]; then
+		[ "$sec_cnt" = 4 ] || { error_reply invalid_dashboard; return; }
+	else
+		[ "$sec_cnt" = 3 ] || { error_reply invalid_dashboard; return; }
+	fi
 
 	# Validate monitor: none OR up to 4 traffic:<dev> and at most 1 resources
 	mon_norm=''; mon_cnt=0; t_cnt=0; r_cnt=0
@@ -387,7 +405,7 @@ set_dashboard() {
 		[ "$det_cnt" -gt 0 ] || { error_reply invalid_dashboard; return; }
 	fi
 
-	[ $((hero + mon_cnt + tile_cnt + det_cnt)) -ge 1 ] || { error_reply invalid_dashboard; return; }
+	[ $((hero + topo_cnt + mon_cnt + tile_cnt + det_cnt)) -ge 1 ] || { error_reply invalid_dashboard; return; }
 	[ -f /etc/config/carbon ] || touch /etc/config/carbon || { error_reply state; return; }
 	uci set carbon.dashboard=dashboard &&
 	uci set "carbon.dashboard.hero=$hero" &&
@@ -395,10 +413,16 @@ set_dashboard() {
 	uci set "carbon.dashboard.monitor=$mon_norm" &&
 	uci set "carbon.dashboard.tiles=$tile_norm" &&
 	uci set "carbon.dashboard.details=$det_norm" &&
-	uci commit carbon || { error_reply state; return; }
+	if [ "$has_topo" = 1 ]; then
+		uci set "carbon.dashboard.topology=$topology"
+	else
+		! uci -q get carbon.dashboard.topology >/dev/null || uci delete carbon.dashboard.topology
+	fi &&
+	uci commit carbon || { uci -q revert carbon.dashboard || :; error_reply state; return; }
 	json_init
 	json_add_boolean dashboard_custom 1
 	json_add_string hero "$hero"
+	[ "$has_topo" != 1 ] || json_add_string topology "$topology"
 	json_add_string sections "$sec_norm"
 	json_add_string monitor "$mon_norm"
 	json_add_string tiles "$tile_norm"
@@ -551,7 +575,7 @@ logo() {
 }
 
 case "$1" in
-	list) printf '%s\n' '{"status":{},"check":{},"upgrade":{"version":""},"configure":{"mirror":""},"logo":{"action":""},"set_traffic_source":{"source":""},"set_dashboard":{"action":"","hero":"","sections":"","monitor":"","tiles":"","details":""},"set_simple_menu":{"action":"","common":"","system":""}}' ;;
+	list) printf '%s\n' '{"status":{},"check":{},"upgrade":{"version":""},"configure":{"mirror":""},"logo":{"action":""},"set_traffic_source":{"source":""},"set_dashboard":{"action":"","hero":"","topology":"","sections":"","monitor":"","tiles":"","details":""},"set_simple_menu":{"action":"","common":"","system":""}}' ;;
 	call)
 		input=$(cat)
 		prepare || { error_reply state; exit 0; }

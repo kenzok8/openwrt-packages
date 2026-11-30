@@ -7,10 +7,12 @@ msgid "%d cores"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "%d device"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "%d devices"
 msgstr ""
 
@@ -47,7 +49,12 @@ msgid "%s left"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "+%d more"
+msgstr ""
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "+%d ports"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -157,6 +164,10 @@ msgstr ""
 msgid "Carbon Theme Settings"
 msgstr ""
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "CGNAT"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Check for updates"
 msgstr ""
@@ -183,6 +194,10 @@ msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear"
+msgstr ""
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Clear filter"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -278,6 +293,10 @@ msgstr ""
 msgid "Default dashboard layout restored."
 msgstr ""
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Default route"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Default simple menu restored."
 msgstr ""
@@ -296,6 +315,7 @@ msgid "Device speeds use existing traffic statistics. Only traffic observed by t
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "DHCP client"
 msgstr ""
 
@@ -307,7 +327,12 @@ msgstr ""
 msgid "Discovered devices"
 msgstr ""
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Double NAT"
+msgstr ""
+
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Download"
 msgstr ""
 
@@ -352,6 +377,7 @@ msgid "Game console"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
 msgstr ""
 
@@ -360,6 +386,7 @@ msgid "GitHub (opens in a new tab)"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Hidden network"
 msgstr ""
 
@@ -373,6 +400,10 @@ msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
+msgstr ""
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Idle"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -409,6 +440,10 @@ msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Interfaces"
+msgstr ""
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Internet"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -533,6 +568,11 @@ msgstr ""
 msgid "Network devices"
 msgstr ""
 
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
+msgid "Network topology"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "nftables requires existing counters named carbon_down_MAC and carbon_up_MAC in the inet carbon_acct table. Replace MAC with 12 lowercase hexadecimal digits, without separators."
 msgstr ""
@@ -545,6 +585,10 @@ msgstr ""
 msgid "No configured pages are currently installed."
 msgstr ""
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "No default route"
+msgstr ""
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No devices yet"
 msgstr ""
@@ -555,6 +599,10 @@ msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No items in this group."
+msgstr ""
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "No matching devices"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -594,19 +642,27 @@ msgid "of %s max"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Off"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "On"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Online"
+msgstr ""
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Open network"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -635,6 +691,7 @@ msgid "Phone"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "PPPoE"
 msgstr ""
 
@@ -726,6 +783,10 @@ msgid "Show all %d devices"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Show all devices"
+msgstr ""
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Show detailed status"
 msgstr ""
 
@@ -770,6 +831,7 @@ msgid "Stat tiles"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Static address"
 msgstr ""
 
@@ -866,6 +928,7 @@ msgid "Unknown device"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Unmanaged"
 msgstr ""
 
@@ -890,6 +953,7 @@ msgid "Updates"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Upload"
 msgstr ""
 
@@ -897,7 +961,12 @@ msgstr ""
 msgid "Upload logo…"
 msgstr ""
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Upstream gateway"
+msgstr ""
+
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr ""
 
@@ -925,6 +994,14 @@ msgstr ""
 msgid "Verifying update…"
 msgstr ""
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Via %s"
+msgstr ""
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "View devices"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "View releases on GitHub"
 msgstr ""
@@ -943,6 +1020,10 @@ msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Wi-Fi"
+msgstr ""
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Wired"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js

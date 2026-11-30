@@ -1,0 +1,392 @@
+// Carbon theme: read-only network topology helper (bridge FDB + kernel default routes).
+// Licensed under the Apache License 2.0.
+//
+// ubus object luci.carbon_topology, loaded by rpcd-mod-ucode:
+//   wired  - hosts learned by Linux bridges (RTM_GETNEIGH AF_BRIDGE) with sysfs
+//            brforward flood guard (FDB_LIMIT=4096) and 30 s signature cache,
+//            plus swconfig switch_vlan mapping from /etc/board.json & network UCI.
+//   routes - kernel active unicast default routes (IPv4 & IPv6) via FIB match
+//            against RFC 5737 / RFC 3849 documentation addresses (zero packets sent).
+
+'use strict';
+
+// Import rtnl BEFORE uci and fs so stripped firmware without ucode-mod-rtnl
+// fails cleanly at load time without touching shared ucode module state on 23.05.
+import * as rtnl from 'rtnl';
+import { cursor } from 'uci';
+import { lsdir, readfile } from 'fs';
+
+const NET = '/sys/class/net';
+const ARP = '/proc/net/arp';
+const BOARD = '/etc/board.json';
+const NETWORK = 'network';
+const ARP_MAX = 262144;
+const BOARD_MAX = 65536;
+const MAX_HOSTS = 512;
+const MAX_PER_PORT = 128;
+const FDB_LIMIT = 4096;
+const FDB_ENTRY = 16;
+const FDB_DUMP_S = 30;
+const FDB_PARSE = 512;
+const MAX_SWITCH_VLANS = 64;
+const PROBE4 = '198.51.100.1';
+const PROBE6 = '2001:db8::1';
+
+// Precompiled patterns (avoid per-call musl regex compilation cost).
+const RE_MAC_COLON = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
+const RE_MAC_DASH = /^[0-9a-f]{2}(-[0-9a-f]{2}){5}$/;
+const RE_MAC_DOTS = /^[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}$/;
+const RE_MAC_BARE = /^[0-9a-f]{12}$/;
+const RE_DASHES = /-/g;
+const RE_DOTS = /\./g;
+const RE_PAIRS = /../g;
+const RE_SPACES = /\s+/;
+const RE_NETDEV = /^[A-Za-z0-9_.-]{1,15}$/;
+const RE_SWITCH_PORT = /^([0-9]{1,2})([t*]?)$/;
+const RE_SWITCH = /^[A-Za-z0-9_.-]{1,32}$/;
+const RE_ROLE = /^[a-z0-9]{1,16}$/;
+const RE_VID = /^[0-9]{1,4}$/;
+const RE_VLAN_DEV = /^[A-Za-z0-9_-]{1,10}\.([0-9]{1,4})$/;
+
+let fdb_last = null;
+let fdb_le = null;
+
+function norm_mac(v) {
+	if (type(v) != 'string')
+		return null;
+
+	let h = lc(trim(v)), mac = null;
+
+	if (match(h, RE_MAC_COLON))
+		mac = h;
+	else if (match(h, RE_MAC_DASH))
+		mac = replace(h, RE_DASHES, ':');
+	else if (match(h, RE_MAC_DOTS) || match(h, RE_MAC_BARE)) {
+		h = replace(h, RE_DOTS, '');
+		mac = join(':', map(match(h, RE_PAIRS), (m) => m[0]));
+	}
+
+	return (mac && mac != '00:00:00:00:00:00') ? mac : null;
+}
+
+function is_multicast(mac) {
+	return (hex(substr(mac, 0, 2)) & 1) == 1;
+}
+
+function netdev(v) {
+	return (type(v) == 'string' && v != '.' && v != '..' && match(v, RE_NETDEV)) ? v : null;
+}
+
+function netdevs() {
+	return lsdir(NET) ?? [];
+}
+
+function bridge_table() {
+	let left = FDB_LIMIT * FDB_ENTRY;
+	let sig = '', ages = {}, ports = {}, multi = false, tables = [];
+
+	for (let n in netdevs()) {
+		let b = netdev(n) ? readfile(NET + '/' + n + '/brforward', left) : null;
+
+		if (type(b) != 'string')
+			continue;
+
+		left -= length(b);
+
+		if (left <= 0)
+			return null;
+
+		push(tables, [ n, b ]);
+	}
+
+	if (FDB_LIMIT * FDB_ENTRY - left > FDB_PARSE * FDB_ENTRY)
+		return { sig: null, ages, multi };
+
+	for (let t in tables) {
+		let n = t[0], b = t[1];
+
+		for (let o = 0; o + FDB_ENTRY <= length(b); o += FDB_ENTRY) {
+			if (ord(b, o + 7))
+				continue;
+
+			let k = n + '|' + sprintf('%02x:%02x:%02x:%02x:%02x:%02x',
+				ord(b, o), ord(b, o + 1), ord(b, o + 2), ord(b, o + 3), ord(b, o + 4), ord(b, o + 5));
+			let le = ord(b, o + 8) | (ord(b, o + 9) << 8) | (ord(b, o + 10) << 16) | (ord(b, o + 11) << 24);
+			let be = (ord(b, o + 8) << 24) | (ord(b, o + 9) << 16) | (ord(b, o + 10) << 8) | ord(b, o + 11);
+			let a = ages[k], port = ord(b, o + 12) * 256 + ord(b, o + 6);
+
+			sig += k + '/' + port + ',';
+			ages[k] = a ? [ min(a[0], le), min(a[1], be) ] : [ le, be ];
+
+			if (ports[k] != null && ports[k] != port)
+				multi = true;
+
+			ports[k] = port;
+		}
+	}
+
+	return { sig, ages, multi };
+}
+
+function pinned_gws() {
+	let gws = {}, macs = {};
+	let r = rtnl.request(rtnl.const.RTM_GETROUTE, 0, { family: rtnl.const.AF_INET, dst: PROBE4, flags: rtnl.const.RTM_F_FIB_MATCH });
+
+	if (type(r) == 'object' && type(r.gateway) == 'string')
+		gws[r.gateway] = true;
+
+	if (!length(gws))
+		return macs;
+
+	let arp = readfile(ARP, ARP_MAX);
+
+	if (type(arp) != 'string')
+		return macs;
+
+	for (let line in split(arp, '\n')) {
+		let c = split(trim(line), RE_SPACES);
+
+		if (length(c) >= 4 && gws[c[0]]) {
+			let m = norm_mac(c[3]);
+
+			if (m)
+				macs[m] = true;
+		}
+	}
+
+	return macs;
+}
+
+function wired() {
+	let tb = bridge_table();
+
+	if (tb == null) {
+		fdb_last = null;
+		return null;
+	}
+
+	let now = clock(true)?.[0];
+
+	if (fdb_last && now != null && fdb_last.at != null && now >= fdb_last.at && tb.sig != null && !tb.multi && fdb_last.sig === tb.sig && now - fdb_last.at < FDB_DUMP_S)
+		return map(fdb_last.hosts, (h) => {
+			let a = (h.seen != null && fdb_le != null) ? tb.ages[h.bridge + '|' + h.mac] : null;
+			return { mac: h.mac, port: h.port, bridge: h.bridge, vlan: h.vlan, seen: a ? int(a[fdb_le ? 0 : 1] / 100) : h.seen };
+		});
+
+	let fdb = rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_BRIDGE });
+	let cand = [], counts = {}, overflow = false;
+
+	for (let n in ((type(fdb) == 'array') ? fdb : [])) {
+		let mac = (type(n) == 'object') ? norm_mac(n.lladdr) : null;
+
+		if (!mac || is_multicast(mac) || type(n.state) != 'int' || (n.state & rtnl.const.NUD_PERMANENT) ||
+		    (type(n.flags) == 'int' && (n.flags & rtnl.const.NTF_SELF)) || !netdev(n.master) || !netdev(n.dev))
+			continue;
+
+		let upd = n.cacheinfo?.updated;
+		let heard = !(n.state & rtnl.const.NUD_NOARP) && type(upd) == 'int' && upd >= 0;
+		let a = (heard && fdb_le == null) ? tb.ages[n.master + '|' + mac] : null;
+
+		if (a && a[0] != a[1]) {
+			let dl = a[0] - upd, db = a[1] - upd;
+			fdb_le = (dl < 0 ? -dl : dl) <= (db < 0 ? -db : db);
+		}
+
+		let cnt = (counts[n.dev] ?? 0) + 1;
+		counts[n.dev] = cnt;
+
+		if (cnt > MAX_PER_PORT || length(cand) >= MAX_HOSTS)
+			overflow = true;
+
+		push(cand, {
+			mac,
+			port: n.dev,
+			bridge: n.master,
+			vlan: (type(n.vlan) == 'int' && n.vlan > 0 && n.vlan < 4095) ? n.vlan : null,
+			seen: heard ? int(upd / 100) : null
+		});
+	}
+
+	if (overflow) {
+		let pin = pinned_gws();
+		sort(cand, (a, b) => {
+			let pa = pin[a.mac] ? 0 : 1, pb = pin[b.mac] ? 0 : 1;
+
+			if (pa != pb)
+				return pa - pb;
+
+			let sa = (a.seen != null) ? a.seen : 2147483647;
+			let sb = (b.seen != null) ? b.seen : 2147483647;
+			return sa - sb;
+		});
+	}
+
+	let out = [], per = {};
+
+	for (let h in cand) {
+		if (length(out) >= MAX_HOSTS)
+			break;
+
+		if ((per[h.port] ?? 0) >= MAX_PER_PORT)
+			continue;
+
+		per[h.port] = (per[h.port] ?? 0) + 1;
+		push(out, h);
+	}
+
+	fdb_last = (type(fdb) == 'array' && now != null) ? { at: now, sig: tb.sig, hosts: out } : null;
+
+	return out;
+}
+
+function routes() {
+	let out = [], ok = false;
+
+	for (let q in [ { family: rtnl.const.AF_INET, dst: PROBE4 }, { family: rtnl.const.AF_INET6, dst: PROBE6 } ]) {
+		let r = rtnl.request(rtnl.const.RTM_GETROUTE, 0, { family: q.family, dst: q.dst, flags: rtnl.const.RTM_F_FIB_MATCH });
+
+		if (r === null)
+			continue;
+
+		ok = true;
+
+		if (type(r) != 'object' || r.family != q.family || r.dst != null || r.table != rtnl.const.RT_TABLE_MAIN || r.type != rtnl.const.RTN_UNICAST)
+			continue;
+
+		let m = r.priority ?? 0;
+
+		push(out, {
+			family: (q.family == rtnl.const.AF_INET) ? 4 : 6,
+			dev: netdev(r.oif),
+			metric: (type(m) == 'int' && m >= 0) ? m : 0
+		});
+	}
+
+	return ok ? out : null;
+}
+
+function switch_port(v) {
+	return (type(v) == 'int' && v >= 0 && v < 64) ? v : null;
+}
+
+function vlan_ports(sw, list, vid) {
+	let devs = [], members = [];
+
+	for (let t in split(list, RE_SPACES)) {
+		let m = match(t, RE_SWITCH_PORT);
+		let num = m ? switch_port(+m[1]) : null;
+
+		if (num == null)
+			continue;
+
+		if (sw.cpu[num] != null) {
+			let dev = netdev((m[2] == 't') ? sw.cpu[num] + '.' + vid : sw.cpu[num]);
+
+			if (dev && index(devs, dev) < 0)
+				push(devs, dev);
+		}
+		else if (length(members) < 64) {
+			push(members, sw.ports[num] ?? { num, role: null, index: null });
+		}
+	}
+
+	return length(devs) ? { devs, members } : null;
+}
+
+function switches() {
+	let board = null, known = {}, used = {}, out = {}, n = 0;
+
+	try { board = json(readfile(BOARD, BOARD_MAX) ?? 'null'); }
+	catch (e) { return out; }
+
+	for (let name, sw in ((type(board?.switch) == 'object') ? board.switch : {})) {
+		if (!match(name, RE_SWITCH) || type(sw?.ports) != 'array')
+			continue;
+
+		let ports = {}, cpu = {};
+
+		for (let p in sw.ports) {
+			let num = switch_port(p?.num);
+
+			if (num == null)
+				continue;
+
+			if (netdev(p.device))
+				cpu[num] = p.device;
+			else
+				ports[num] = {
+					num,
+					role: (type(p.role) == 'string' && match(p.role, RE_ROLE)) ? p.role : null,
+					index: (type(p.index) == 'int' && p.index >= 0 && p.index < 100) ? p.index : null
+				};
+		}
+
+		if (length(cpu))
+			known[name] = { ports, cpu, roles: (type(sw.roles) == 'array') ? slice(sw.roles, 0, 16) : [] };
+	}
+
+	if (!length(known))
+		return out;
+
+	let nw = cursor();
+
+	if (nw.load(NETWORK))
+		nw.foreach(NETWORK, 'switch_vlan', (s) => {
+			let sw = (type(s.device) == 'string') ? known[s.device] : null;
+			let id = (type(s.vid) == 'string' && length(s.vid)) ? s.vid : s.vlan;
+			let vid = (type(id) == 'string' && match(id, RE_VID)) ? +id : null;
+
+			if (!sw || vid == null || vid > 4094 || type(s.ports) != 'string')
+				return;
+
+			if (++n > MAX_SWITCH_VLANS)
+				return false;
+
+			let v = vlan_ports(sw, s.ports, vid);
+
+			for (let dev in (v?.devs ?? [])) {
+				if (!out[dev])
+					out[dev] = { name: s.device, vlan: vid, ports: v.members };
+
+				used[s.device] = true;
+			}
+		});
+
+	for (let name, sw in known) {
+		if (used[name])
+			continue;
+
+		for (let r in sw.roles) {
+			let m = (type(r?.device) == 'string' && type(r.ports) == 'string') ? match(r.device, RE_VLAN_DEV) : null;
+			let vid = m ? +m[1] : null;
+			let v = (vid != null && vid <= 4094) ? vlan_ports(sw, r.ports, vid) : null;
+
+			if (v && index(v.devs, r.device) >= 0 && !out[r.device])
+				out[r.device] = { name, vlan: vid, ports: v.members };
+		}
+	}
+
+	return out;
+}
+
+const methods = {
+	wired: {
+		call: function() {
+			let hosts = wired(), sw = switches();
+			let reply = (hosts == null) ? { hosts: [], crowded: true } : { hosts, crowded: false };
+
+			if (length(sw))
+				reply.switches = sw;
+
+			return reply;
+		}
+	},
+
+	routes: {
+		call: function() {
+			return { routes: routes() };
+		}
+	}
+};
+
+return { 'luci.carbon_topology': methods };

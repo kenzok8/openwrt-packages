@@ -8,10 +8,12 @@ msgid "%d cores"
 msgstr "%d코어"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "%d device"
 msgstr "%d대"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "%d devices"
 msgstr "%d대"
 
@@ -48,8 +50,13 @@ msgid "%s left"
 msgstr "%s 남음"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "+%d more"
 msgstr "외 %d개"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "+%d ports"
+msgstr "+%d개 포트"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "1 / 5 / 15 min load: %s · %s · %s"
@@ -158,6 +165,10 @@ msgstr "취소"
 msgid "Carbon Theme Settings"
 msgstr "Carbon 테마 설정"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "CGNAT"
+msgstr "CGNAT"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Check for updates"
 msgstr "업데이트 확인"
@@ -185,6 +196,10 @@ msgstr "개요에 표시할 패널과 섹션 구성을 선택합니다. 이 라�
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear"
 msgstr "지우기"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Clear filter"
+msgstr "필터 지우기"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "click to switch"
@@ -279,6 +294,10 @@ msgstr "기본값"
 msgid "Default dashboard layout restored."
 msgstr "기본 대시보드 레이아웃이 복원되었습니다."
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Default route"
+msgstr "기본 경로"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Default simple menu restored."
 msgstr "기본 간편 메뉴가 복원되었습니다."
@@ -297,6 +316,7 @@ msgid "Device speeds use existing traffic statistics. Only traffic observed by t
 msgstr "기기 속도는 기존 트래픽 통계를 사용합니다. 이 라우터에서 관측한 트래픽만 포함됩니다."
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "DHCP client"
 msgstr "DHCP 클라이언트"
 
@@ -308,7 +328,12 @@ msgstr "DHCP 임대"
 msgid "Discovered devices"
 msgstr "발견된 기기"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Double NAT"
+msgstr "이중 NAT"
+
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Download"
 msgstr "다운로드"
 
@@ -353,6 +378,7 @@ msgid "Game console"
 msgstr "게임기"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
 msgstr "게이트웨이"
 
@@ -361,6 +387,7 @@ msgid "GitHub (opens in a new tab)"
 msgstr "GitHub(새 탭에서 열기)"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Hidden network"
 msgstr "숨겨진 네트워크"
 
@@ -375,6 +402,10 @@ msgstr "높음"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "가정용 Wi-Fi"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Idle"
+msgstr "대기 중"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "In Common"
@@ -411,6 +442,10 @@ msgstr "업데이트 설치 중…"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Interfaces"
 msgstr "인터페이스"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Internet"
+msgstr "인터넷"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Internet & Network"
@@ -534,6 +569,11 @@ msgstr "이웃 항목"
 msgid "Network devices"
 msgstr "네트워크 장치"
 
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
+msgid "Network topology"
+msgstr "네트워크 토폴로지"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "nftables requires existing counters named carbon_down_MAC and carbon_up_MAC in the inet carbon_acct table. Replace MAC with 12 lowercase hexadecimal digits, without separators."
 msgstr "nftables를 사용하려면 inet carbon_acct 테이블에 carbon_down_MAC 및 carbon_up_MAC 카운터가 있어야 합니다. MAC을 구분 기호 없이 소문자 16진수 12자리로 바꾸세요."
@@ -546,6 +586,10 @@ msgstr "nlbwmon (기본값)"
 msgid "No configured pages are currently installed."
 msgstr "설정된 페이지 중 현재 설치된 항목이 없습니다."
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "No default route"
+msgstr "기본 경로 없음"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No devices yet"
 msgstr "아직 기기가 없습니다"
@@ -557,6 +601,10 @@ msgstr "아직 설치 로그가 없습니다."
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No items in this group."
 msgstr "이 그룹에 항목이 없습니다."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "No matching devices"
+msgstr "일치하는 기기가 없습니다"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No matching pages."
@@ -595,20 +643,28 @@ msgid "of %s max"
 msgstr "최대 %s"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Off"
 msgstr "꺼짐"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
 msgstr "오프라인"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "On"
 msgstr "켜짐"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Online"
 msgstr "온라인"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Open network"
+msgstr "개방형 네트워크"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Optional. If GitHub downloads are slow or blocked, enter an HTTPS prefix that proxies GitHub links, for example https://mirror.example.com/ for https://mirror.example.com/https://github.com/…. Release information is still read from GitHub, and the downloaded file must match the size and SHA-256 published there; GitHub is tried if the mirror fails."
@@ -636,6 +692,7 @@ msgid "Phone"
 msgstr "휴대폰"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "PPPoE"
 msgstr "PPPoE"
 
@@ -727,6 +784,10 @@ msgid "Show all %d devices"
 msgstr "기기 %d대 모두 보기"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Show all devices"
+msgstr "모든 기기 보기"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Show detailed status"
 msgstr "자세한 상태 보기"
 
@@ -771,6 +832,7 @@ msgid "Stat tiles"
 msgstr "상태 타일"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Static address"
 msgstr "고정 주소"
 
@@ -867,6 +929,7 @@ msgid "Unknown device"
 msgstr "알 수 없는 기기"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Unmanaged"
 msgstr "관리 안 함"
 
@@ -891,6 +954,7 @@ msgid "Updates"
 msgstr "업데이트"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Upload"
 msgstr "업로드"
 
@@ -898,7 +962,12 @@ msgstr "업로드"
 msgid "Upload logo…"
 msgstr "로고 업로드…"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Upstream gateway"
+msgstr "상위 게이트웨이"
+
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr "가동 시간"
 
@@ -926,6 +995,14 @@ msgstr "기본 간편 메뉴를 사용 중입니다."
 msgid "Verifying update…"
 msgstr "업데이트 확인 중…"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Via %s"
+msgstr "%s 경유"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "View devices"
+msgstr "기기 보기"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "View releases on GitHub"
 msgstr "GitHub에서 릴리스 보기"
@@ -945,6 +1022,10 @@ msgstr "WAN IPv6"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Wi-Fi"
 msgstr "Wi-Fi"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Wired"
+msgstr "유선"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Wireless"

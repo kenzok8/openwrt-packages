@@ -10,13 +10,13 @@
  * System → Carbon Theme Settings. Every section talks to the
  * luci.carbon_update rpcd backend; status() returns what all of them show.
  */
-const call = (method, params) => rpc.declare({ object: 'luci.carbon_update', method: method, params: params, expect: { '': {} }, raise: true });
+const call = (method, params) => rpc.declare({ object: 'luci.carbon_update', method: method, params: params, expect: { '': {} }, reject: true });
 const status = call('status');
 const check = call('check');
 const upgrade = call('upgrade', [ 'version' ]);
 const configure = call('configure', [ 'mirror' ]);
 const setTrafficSource = call('set_traffic_source', [ 'source' ]);
-const setDashboard = call('set_dashboard', [ 'action', 'hero', 'sections', 'monitor', 'tiles', 'details' ]);
+const setDashboard = call('set_dashboard', [ 'action', 'hero', 'topology', 'sections', 'monitor', 'tiles', 'details' ]);
 const setSimpleMenu = call('set_simple_menu', [ 'action', 'common', 'system' ]);
 const setLogo = call('logo', [ 'action' ]);
 
@@ -198,7 +198,7 @@ function dashboardSection(data) {
 			resetButton.disabled = true;
 			state.textContent = tr('Saving…');
 			try {
-				const result = await setDashboard('reset', '', '', '', '', '');
+				const result = await setDashboard('reset', '', '', '', '', '', '');
 				if (result && result.error) state.textContent = message(result.error);
 				else { custom = false; state.textContent = tr('Default dashboard layout restored.'); }
 			}

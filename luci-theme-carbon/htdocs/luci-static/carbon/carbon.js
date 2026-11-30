@@ -2563,6 +2563,10 @@
 	 *   cpuStat()          → contents of /proc/stat
 	 *   interfaces()       → ubus network.interface dump (array)
 	 *   devStats(dev)      → { rx_bytes, tx_bytes }
+	 *   allDevices()       → ubus network.device status (all devices, optional;
+	 *                        used by topology and reused for traffic cards)
+	 *   topologyWired()    → luci.carbon_topology wired (optional; FDB + swconfig)
+	 *   topologyRoutes()   → luci.carbon_topology routes (optional; kernel routes)
 	 *   netDevices()       → luci-rpc getNetworkDevices, keyed by name (optional;
 	 *                        lists physical ports such as pon0 in the traffic picker)
 	 *   leases()           → luci-rpc getDHCPLeases
@@ -2818,8 +2822,8 @@
 	 * + LuCI host hints for names. Keyed by MAC. Neither leases nor ARP cache
 	 * entries prove current reachability; "active" means observed in ARP/Wi‑Fi.
 	 *
-	 * src = { leases, leases6, stations, arp, hints, bands: { ifname: '5 GHz' } }
-	 * → [{ macaddr, hostname, ipaddr, ip6addr, expires, lease, active, wifi, gateway }]
+	 * src = { leases, leases6, stations, arp, fdbPorts, hints, bands: { ifname: '5 GHz' } }
+	 * → [{ macaddr, hostname, ipaddr, ip6addr, expires, lease, active, wifi, wifiIfname, port, gateway }]
 	 * ------------------------------------------------------------------ */
 	const MAC_RE = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/;
 
@@ -2894,7 +2898,7 @@
 			if (!MAC_RE.test(mac) || mac === '00:00:00:00:00:00') return null;
 			let d = byMac.get(mac);
 			if (!d) {
-				d = { macaddr: mac, hostname: '', ipaddr: '', ip6addr: '', expires: null, lease: false, active: false, wifi: null, gateway: false };
+				d = { macaddr: mac, hostname: '', ipaddr: '', ip6addr: '', expires: null, lease: false, active: false, wifi: null, wifiIfname: null, port: null, gateway: false };
 				byMac.set(mac, d);
 				list.push(d);
 			}
@@ -2931,6 +2935,14 @@
 			if (!d) return;
 			d.active = true;
 			d.wifi = { band: (src.bands || {})[st.ifname] || null, signal: st.signal != null && st.signal < 0 ? st.signal : null };
+			d.wifiIfname = st.ifname || null;
+		});
+		(src.fdbPorts || []).forEach((f) => {
+			if (!f || !f.port) return;
+			const d = get(f.mac);
+			if (!d || d.wifi || d.gateway) return;
+			d.active = true;
+			d.port = f.port;
 		});
 		const hints = src.hints || {};
 		list.forEach((d) => {
@@ -3126,10 +3138,10 @@
 	};
 
 	/* ------------------------------------------------------------------
-	 * Dashboard layout model: 4 visual tiers with automatic 12-col row
+	 * Dashboard layout model: 5 visual tiers with automatic 12-col row
 	 * packing so customised views stay balanced on desktop and phones.
 	 * ------------------------------------------------------------------ */
-	const DASH_SECTIONS = ['monitor', 'tiles', 'details'];
+	const DASH_SECTIONS = ['topology', 'monitor', 'tiles', 'details'];
 	const DASH_TILES = ['devices', 'connections', 'load', 'uptime', 'wifi', 'temp'];
 	const DASH_DETAILS = ['clients', 'wireless', 'interfaces'];
 	const DASH_MAX_TRAFFIC = 4;
@@ -3141,6 +3153,7 @@
 	};
 	const cloneLayout = (l) => ({
 		hero: !!l.hero,
+		topology: !!l.topology,
 		sections: l.sections.slice(),
 		monitor: l.monitor.map((m) => m.type === 'traffic' ? { type: 'traffic', source: m.source } : { type: 'resources' }),
 		tiles: l.tiles.slice(),
@@ -3152,7 +3165,8 @@
 			id: 'default', label: N_('Default'),
 			layout: {
 				hero: true,
-				sections: ['monitor', 'tiles', 'details'],
+				topology: true,
+				sections: ['topology', 'monitor', 'tiles', 'details'],
 				monitor: [{ type: 'traffic', source: 'auto' }, { type: 'resources' }],
 				tiles: ['devices', 'connections', 'load', 'uptime'],
 				details: ['clients', 'wireless', 'interfaces']
@@ -3162,7 +3176,8 @@
 			id: 'wifi', label: N_('Home Wi-Fi'),
 			layout: {
 				hero: true,
-				sections: ['monitor', 'tiles', 'details'],
+				topology: true,
+				sections: ['topology', 'monitor', 'tiles', 'details'],
 				monitor: [{ type: 'traffic', source: 'auto' }, { type: 'resources' }],
 				tiles: ['wifi', 'load', 'temp', 'uptime'],
 				details: ['clients', 'wireless', 'interfaces']
@@ -3172,7 +3187,8 @@
 			id: 'multi', label: N_('Multi-WAN'),
 			layout: {
 				hero: true,
-				sections: ['monitor', 'tiles', 'details'],
+				topology: true,
+				sections: ['topology', 'monitor', 'tiles', 'details'],
 				monitor: [{ type: 'traffic', source: 'auto' }, { type: 'traffic', source: 'br-lan' }, { type: 'resources' }],
 				tiles: ['connections', 'load', 'temp', 'uptime'],
 				details: ['interfaces', 'clients']
@@ -3190,11 +3206,14 @@
 	function normalizeLayout(raw) {
 		if (!raw || typeof raw !== 'object') return defaultLayout();
 		const hero = raw.hero === false || raw.hero === 0 || raw.hero === '0' ? false : true;
+		const hasTopoField = Object.prototype.hasOwnProperty.call(raw, 'topology');
+		const topology = raw.topology === false || raw.topology === 0 || raw.topology === '0' ? false : true;
 
 		const sections = [];
 		splitTokens(raw.sections).forEach((s) => {
 			if (DASH_SECTIONS.indexOf(s) >= 0 && sections.indexOf(s) < 0) sections.push(s);
 		});
+		if (sections.indexOf('topology') < 0) sections.unshift('topology');
 		DASH_SECTIONS.forEach((s) => { if (sections.indexOf(s) < 0) sections.push(s); });
 
 		const monitor = [];
@@ -3236,14 +3255,16 @@
 			if (DASH_DETAILS.indexOf(k) >= 0 && details.indexOf(k) < 0) details.push(k);
 		});
 
-		if (!hero && !monitor.length && !tiles.length && !details.length) return defaultLayout();
-		return { hero: hero, sections: sections, monitor: monitor, tiles: tiles, details: details };
+		if (!hero && !monitor.length && !tiles.length && !details.length && (!hasTopoField || !topology))
+			return defaultLayout();
+		return { hero: hero, topology: topology, sections: sections, monitor: monitor, tiles: tiles, details: details };
 	}
 
 	function serializeLayout(layout) {
 		const l = normalizeLayout(layout);
 		return {
 			hero: l.hero ? '1' : '0',
+			topology: l.topology ? '1' : '0',
 			sections: l.sections.join(' '),
 			monitor: l.monitor.length ? l.monitor.map((m) => m.type === 'traffic' ? 'traffic:' + cleanDev(m.source) : 'resources').join(' ') : 'none',
 			tiles: l.tiles.length ? l.tiles.join(' ') : 'none',
@@ -3253,7 +3274,7 @@
 
 	function encodeLayoutAttr(layout) {
 		const s = serializeLayout(layout);
-		return ['hero', 'sections', 'monitor', 'tiles', 'details'].map((k) => k + '=' + s[k]).join(';');
+		return ['hero', 'topology', 'sections', 'monitor', 'tiles', 'details'].map((k) => k + '=' + s[k]).join(';');
 	}
 
 	function parseLayoutAttr(str) {
@@ -3265,7 +3286,7 @@
 			const i = part.indexOf('=');
 			if (i <= 0) return;
 			const k = part.slice(0, i).trim(), v = part.slice(i + 1).trim();
-			if (['hero', 'sections', 'monitor', 'tiles', 'details'].indexOf(k) >= 0) { obj[k] = v; any = true; }
+			if (['hero', 'topology', 'sections', 'monitor', 'tiles', 'details'].indexOf(k) >= 0) { obj[k] = v; any = true; }
 		});
 		return any ? normalizeLayout(obj) : null;
 	}
@@ -3274,6 +3295,7 @@
 		const n = normalizeLayout(l);
 		return JSON.stringify({
 			hero: n.hero,
+			topology: n.topology,
 			sections: n.sections,
 			monitor: n.monitor.map((m) => structural ? m.type : (m.type === 'traffic' ? 'traffic:' + m.source : 'resources')),
 			tiles: n.tiles,
@@ -3325,7 +3347,7 @@
 		serialize: serializeLayout,
 		encodeAttr: encodeLayoutAttr,
 		parseAttr: parseLayoutAttr,
-		countEnabled: (l) => (l.hero ? 1 : 0) + l.monitor.length + l.tiles.length + l.details.length,
+		countEnabled: (l) => (l.hero ? 1 : 0) + (l.topology ? 1 : 0) + l.monitor.length + l.tiles.length + l.details.length,
 		isDefault: (l) => layoutKey(l, false) === layoutKey(DASH_PRESETS[0].layout, false),
 		presets: () => DASH_PRESETS.map((p) => ({ id: p.id, label: p.label, layout: cloneLayout(p.layout) })),
 		matchPreset: (l) => {
@@ -3376,12 +3398,16 @@
 				board: null, ifs: null, netdevs: null, netdevsAt: 0,
 				info: null, conntrack: null, temps: null,
 				wireless: undefined, noRadio: !urls.wireless,
-				aps: null, stations: undefined, hints: null, hintsAt: 0, devices: null, wifiCount: null,
+				aps: null, apsBands: {}, stations: undefined, hints: null, hintsAt: 0,
+				rawLeases: null, rawNeighbors: null, devices: null, wifiCount: null,
 				prevCpu: null, cpuPct: null, cpuCores: 0, loadHistory: [],
 				showAll: false,
 				rateData: null, rateSeen: false, rateSource: '', rateNext: 0, rateGeneration: 0,
 				devTrack: new Map(),
-				fetched: { ifs: false, devices: false, wireless: false, stations: false, info: false, conntrack: false, temps: false, cpu: false }
+				allDevs: null, topoRates: new Map(), topoPrevDevs: null, topoRateGen: 0,
+				fdb: null, fdbCrowded: false, fdbSwitches: null, routes: null, gateways: null,
+				topoBackendRetryAt: 0, topoBackendGen: 0, topoBackendInFlight: false, clientFilter: null,
+				fetched: { ifs: false, devices: false, wireless: false, stations: false, info: false, conntrack: false, temps: false, cpu: false, topoBackend: false }
 			};
 			const deviceRates = new C.DeviceRates();
 			const safe = (fn) => {
@@ -3389,12 +3415,39 @@
 				try { return Promise.resolve(fn()).catch(() => null); }
 				catch (e) { return Promise.resolve(null); }
 			};
+			const TOPO_UNAVAIL_RE = /ubus code [346]\b|error -3200[02]\b|denied|not found/i;
+			const TOPO_UNAVAIL_CODES = [3, 4, 6, -32000, -32002];
+			const isTopoUnavailable = (err) => {
+				if (!err) return false;
+				if (typeof err.code === 'number' && TOPO_UNAVAIL_CODES.indexOf(err.code) >= 0) return true;
+				return TOPO_UNAVAIL_RE.test(String(err.message || err.code || err));
+			};
+			const callTopo = (fn) => {
+				if (typeof fn !== 'function') return Promise.resolve({ skipped: true });
+				try {
+					return Promise.resolve(fn()).then(
+						(val) => ({ ok: true, val: val }),
+						(err) => ({ ok: false, unavail: isTopoUnavailable(err) })
+					);
+				}
+				catch (err) {
+					return Promise.resolve({ ok: false, unavail: isTopoUnavailable(err) });
+				}
+			};
+			const statsFromAllDevs = (allDevs, dev) => {
+				if (!allDevs || typeof allDevs !== 'object' || !Object.prototype.hasOwnProperty.call(allDevs, dev)) return null;
+				const entry = allDevs[dev];
+				const s = entry && entry.statistics;
+				if (!s || s.rx_bytes == null || s.tx_bytes == null) return null;
+				return s;
+			};
 
 			/* ---------------- active DOM handles ---------------- */
-			let view = { hero: null, traffic: [], resources: null, tiles: {}, clients: null, wireless: null, interfaces: null };
+			let view = { hero: null, topology: null, traffic: [], resources: null, tiles: {}, clients: null, wireless: null, interfaces: null };
 			let drawer = null;
 
 			function computeNeeds(layout) {
+				const hasTopo = !!layout.topology && typeof C.TopologyPanel === 'function';
 				const hasTraffic = layout.monitor.some((m) => m.type === 'traffic');
 				const hasRes = layout.monitor.some((m) => m.type === 'resources');
 				const hasTile = (k) => layout.tiles.indexOf(k) >= 0;
@@ -3403,20 +3456,22 @@
 				const needDevices = needClients || hasTile('devices');
 				const needWireless = hasDet('wireless') || hasTile('wifi') || needDevices;
 				return {
-					board: !!layout.hero,
-					interfaces: !!layout.hero || hasTraffic || hasDet('interfaces') || needDevices,
+					board: !!layout.hero || hasTopo,
+					interfaces: !!layout.hero || hasTopo || hasTraffic || hasDet('interfaces') || needDevices,
 					netdevs: hasTraffic,
 					devStats: hasTraffic,
 					cpu: hasRes,
-					info: hasRes || hasTile('load') || hasTile('uptime'),
+					info: hasRes || hasTopo || hasTile('load') || hasTile('uptime'),
 					conntrack: hasTile('connections'),
 					temps: hasRes || hasTile('temp'),
-					wireless: needWireless,
-					stations: needWireless,
-					leases: needDevices,
-					neighbors: needDevices,
-					hints: needDevices,
-					deviceRates: needClients
+					wireless: needWireless || hasTopo,
+					stations: needWireless || hasTopo,
+					leases: needDevices || hasTopo,
+					neighbors: needDevices || hasTopo,
+					hints: needDevices || hasTopo,
+					deviceRates: needClients,
+					allDevices: hasTopo,
+					topologyBackend: hasTopo
 				};
 			}
 
@@ -3490,11 +3545,12 @@
 			}
 
 			function destroyView() {
+				if (view.topology) view.topology.destroy();
 				view.traffic.forEach((tc) => {
 					if (tc.sel) tc.sel.close(false);
 					if (tc.chart) tc.chart.destroy();
 				});
-				view = { hero: null, traffic: [], resources: null, tiles: {}, clients: null, wireless: null, interfaces: null };
+				view = { hero: null, topology: null, traffic: [], resources: null, tiles: {}, clients: null, wireless: null, interfaces: null };
 			}
 
 			function applyDetailSpans() {
@@ -3531,6 +3587,17 @@
 				]);
 				dash.appendChild(el);
 				view.hero = { el: el, host: hostEl, sub: subEl, net: netEl, wan: wanEl, lan: lanEl, wan6: wan6El, wan6Item: wan6Item };
+			}
+
+			function buildTopology() {
+				if (typeof C.TopologyPanel !== 'function') return;
+				const panel = new C.TopologyPanel({
+					urls: urls,
+					onFilter: (filter) => applyClientFilter(filter),
+					onNavigate: (key) => { if (urls[key]) window.location.assign(urls[key]); }
+				});
+				dash.appendChild(panel.el);
+				view.topology = panel;
 			}
 
 			function buildTraffic(monitorIndex, source, span, panelKey) {
@@ -3637,16 +3704,23 @@
 
 			function buildClients() {
 				const count = h('span', { class: 'cb-count' });
+				const filterChipText = h('span', { class: 'cb-filter-chip-text' });
+				const filterChip = h('button', { type: 'button', class: 'cb-filter-chip', 'aria-label': t('Clear filter'), title: t('Clear filter') }, [
+					filterChipText,
+					h('span', { class: 'cb-filter-chip-x', html: icon('close') })
+				]);
+				filterChip.addEventListener('click', () => { st.clientFilter = null; st.showAll = false; paintClients(); });
+				const filterBar = h('div', { class: 'cb-filter-bar hidden' }, [filterChip]);
 				const list = h('ul', { class: 'cb-list' });
 				const more = h('button', { type: 'button', class: 'cb-more hidden' });
 				const rateNote = h('p', { class: 'cb-device-rate-note hidden', title: t('Device speeds use existing traffic statistics. Only traffic observed by this router is included.') });
 				more.addEventListener('click', () => { st.showAll = !st.showAll; paintClients(); });
 				const el = h('div', { class: 'cb-card cb-clients span-12', 'data-panel-key': 'detail:clients' }, [
 					h('div', { class: 'cb-card-head' }, [h('h3', null, [deviceTitle(), count]), manage(urls.devices)]),
-					rateNote, list, more
+					filterBar, rateNote, list, more
 				]);
 				dash.appendChild(el);
-				view.clients = { el: el, count: count, list: list, more: more, rateNote: rateNote, rateNodes: new Map() };
+				view.clients = { el: el, count: count, filterBar: filterBar, filterChip: filterChip, filterChipText: filterChipText, list: list, more: more, rateNote: rateNote, rateNodes: new Map() };
 			}
 
 			function buildWireless() {
@@ -3675,6 +3749,43 @@
 				if (!view.hero || !st.board) return;
 				view.hero.host.textContent = st.board.hostname || 'OpenWrt';
 				view.hero.sub.textContent = [st.board.model, st.board.release && st.board.release.description].filter(Boolean).join(' · ');
+			}
+
+			function paintTopology() {
+				if (!view.topology || !C.topologyModel || !st.fetched.ifs) return;
+				const model = C.topologyModel.build({
+					board: st.board, info: st.info, ifs: st.ifs, devs: st.allDevs,
+					wireless: st.wireless, stations: st.stations, devices: st.devices,
+					fdb: st.fdb, crowded: st.fdbCrowded, switches: st.fdbSwitches,
+					routes: st.routes, gateways: st.gateways, devRates: st.topoRates
+				});
+				view.topology.render(model);
+			}
+
+			function matchesClientFilter(d, f) {
+				if (!f) return true;
+				if (f.type === 'ssid') return !!(f.ifname && d.wifi && d.wifiIfname === f.ifname);
+				if (f.type === 'radio') return !!(d.wifi && Array.isArray(f.ifnames) && f.ifnames.indexOf(d.wifiIfname) >= 0);
+				if (f.type === 'wired') return !d.wifi && !d.gateway;
+				if (f.type === 'port') return !!(f.port && !d.wifi && !d.gateway && d.port === f.port);
+				return true;
+			}
+
+			function applyClientFilter(filter) {
+				if (!view.clients) {
+					if (urls.devices) window.location.assign(urls.devices);
+					return;
+				}
+				st.clientFilter = filter || null;
+				st.showAll = false;
+				paintClients();
+				if (typeof view.clients.el.scrollIntoView === 'function')
+					view.clients.el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+				if (!reducedMotion()) {
+					view.clients.el.classList.remove('cb-card-flash');
+					void view.clients.el.offsetWidth;
+					view.clients.el.classList.add('cb-card-flash');
+				}
 			}
 
 			function paintHeroNet() {
@@ -3790,12 +3901,35 @@
 				if (!view.clients) return;
 				view.clients.list.innerHTML = '';
 				view.clients.rateNodes.clear();
-				view.clients.count.textContent = list ? String(list.length) : '';
-				if (!list) { view.clients.list.appendChild(h('li', { class: 'cb-empty', text: t('Unavailable') })); view.clients.more.classList.add('hidden'); return; }
-				if (!list.length) { view.clients.list.appendChild(h('li', { class: 'cb-empty', text: t('No devices yet') })); }
-				const collapsed = getComputedStyle(view.clients.list).gridTemplateColumns.split(' ').length > 1 ? 12 : 8;
-				const limit = st.showAll ? list.length : collapsed;
-				list.slice(0, limit).forEach((l) => {
+				const filter = st.clientFilter;
+				view.clients.filterBar.classList.toggle('hidden', !filter);
+				if (filter) {
+					view.clients.filterChipText.textContent = filter.label || '';
+					view.clients.filterChip.setAttribute('aria-label', filter.label ? t('Clear filter') + ': ' + filter.label : t('Clear filter'));
+				}
+				if (!list) {
+					view.clients.count.textContent = '';
+					view.clients.list.appendChild(h('li', { class: 'cb-empty', text: t('Unavailable') }));
+					view.clients.more.classList.add('hidden');
+					return;
+				}
+				const filtered = filter ? list.filter((d) => matchesClientFilter(d, filter)) : list;
+				view.clients.count.textContent = filter ? filtered.length + ' / ' + list.length : String(list.length);
+				if (!list.length) {
+					view.clients.list.appendChild(h('li', { class: 'cb-empty', text: t('No devices yet') }));
+				}
+				else if (filter && !filtered.length) {
+					const showAllBtn = h('button', { type: 'button', class: 'cb-card-link cb-topo-all-btn', text: t('Show all devices') });
+					showAllBtn.addEventListener('click', () => { st.clientFilter = null; st.showAll = false; paintClients(); });
+					view.clients.list.appendChild(h('li', { class: 'cb-empty' }, [
+						h('span', { text: t('No matching devices') }),
+						showAllBtn
+					]));
+				}
+				const cols = typeof getComputedStyle === 'function' ? String(getComputedStyle(view.clients.list).gridTemplateColumns || '') : '';
+				const collapsed = cols.trim().split(/\s+/).filter(Boolean).length > 1 ? 12 : 8;
+				const limit = st.showAll ? filtered.length : collapsed;
+				filtered.slice(0, limit).forEach((l) => {
 					const id = C.identify(l.hostname, l.macaddr);
 					const kind = id.brand ? id.brand.n : (id.type ? t(TYPE_LABEL[id.type]) : null);
 					const name = l.hostname || (kind ? t('%s device', kind) : t('Unknown device'));
@@ -3831,9 +3965,9 @@
 						])
 					]));
 				});
-				if (list.length > collapsed) {
+				if (filtered.length > collapsed) {
 					view.clients.more.classList.remove('hidden');
-					view.clients.more.textContent = st.showAll ? t('Show less') : t('Show all %d devices', list.length);
+					view.clients.more.textContent = st.showAll ? t('Show less') : t('Show all %d devices', filtered.length);
 				}
 				else view.clients.more.classList.add('hidden');
 				paintDeviceRates();
@@ -4083,7 +4217,10 @@
 
 					if (activeLayout.hero) buildHero();
 					activeLayout.sections.forEach((sec) => {
-						if (sec === 'monitor' && activeLayout.monitor.length) {
+						if (sec === 'topology' && activeLayout.topology) {
+							buildTopology();
+						}
+						else if (sec === 'monitor' && activeLayout.monitor.length) {
 							const spans = L.monitorSpans(activeLayout.monitor);
 							const seenSrc = Object.create(null);
 							activeLayout.monitor.forEach((m, i) => {
@@ -4111,8 +4248,20 @@
 						}
 					});
 
+					if (!view.clients || !view.topology) {
+						st.clientFilter = null;
+						st.showAll = false;
+					}
+					if (!computeNeeds(activeLayout).topologyBackend) {
+						if (st.fetched.topoBackend || st.fdb || st.routes || st.gateways || st.topoBackendInFlight) {
+							clearTopoBackend();
+							if (st.fetched.devices) recomputeDevices();
+						}
+					}
+
 					paintBoard();
 					paintHeroNet();
+					paintTopology();
 					syncTrafficCards();
 					paintIfaces();
 					paintClients();
@@ -4144,7 +4293,9 @@
 						const kf = reduce
 							? [{ opacity: 0 }, { opacity: 1 }]
 							: [{ opacity: 0, transform: 'translate3d(0,10px,0) scale(0.96)' }, { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' }];
-						el.animate(kf, { duration: reduce ? 140 : 240, delay: delay, easing: EASE_OUT, fill: delay ? 'backwards' : 'none' });
+						const anim = el.animate(kf, { duration: reduce ? 140 : 240, delay: delay, easing: EASE_OUT, fill: delay ? 'backwards' : 'none' });
+						if (anim && view.topology && el === view.topology.el)
+							anim.onfinish = () => { if (view.topology) view.topology.scheduleWires(); };
 						return;
 					}
 					if (reduce) return;
@@ -4199,7 +4350,7 @@
 						ghost.removeAttribute('data-panel-key');
 						ghost.setAttribute('inert', '');
 						ghost.classList.remove(
-							'cb-traffic', 'cb-wireless', 'cb-interfaces',
+							'cb-topology', 'cb-traffic', 'cb-wireless', 'cb-interfaces',
 							'cb-tile-devices', 'cb-tile-connections', 'cb-tile-load', 'cb-tile-uptime', 'cb-tile-wifi', 'cb-tile-temp'
 						);
 						ghost.classList.add('cb-card-leaving');
@@ -4220,13 +4371,18 @@
 
 			function ensureFreshForLayout() {
 				const needs = computeNeeds(activeLayout);
-				if (needs.board && !st.board) safe(P.board).then((b) => { if (b) { st.board = b; paintBoard(); } });
+				if (needs.board && !st.board) safe(P.board).then((b) => { if (b) { st.board = b; paintBoard(); paintTopology(); } });
 				if ((needs.interfaces && !st.fetched.ifs) || (needs.leases && !st.fetched.devices) ||
-					(needs.wireless && !st.fetched.wireless) || (needs.stations && !st.fetched.stations))
+					(needs.wireless && !st.fetched.wireless) || (needs.stations && !st.fetched.stations) ||
+					(needs.allDevices && !st.allDevs && typeof P.allDevices === 'function'))
 					slow();
+				if (needs.topologyBackend && !st.fetched.topoBackend && Date.now() >= st.topoBackendRetryAt &&
+					(typeof P.topologyWired === 'function' || typeof P.topologyRoutes === 'function'))
+					pollTopologyBackend();
 				if ((needs.info && !st.fetched.info) || (needs.conntrack && !st.fetched.conntrack) || (needs.temps && !st.fetched.temps))
 					mid();
-				if ((needs.cpu && !st.fetched.cpu) || (needs.devStats && view.traffic.some((tc) => tc.dev && !st.devTrack.has(tc.dev))))
+				if ((needs.cpu && !st.fetched.cpu) || (needs.devStats && view.traffic.some((tc) => tc.dev && !st.devTrack.has(tc.dev))) ||
+					(needs.allDevices && !st.topoPrevDevs && typeof P.allDevices === 'function'))
 					fast();
 				if (needs.deviceRates && typeof P.deviceTraffic === 'function' && !st.rateSeen)
 					readDeviceRates();
@@ -4255,13 +4411,109 @@
 				st.rateData = null;
 				st.rateNext = 0;
 				paintDeviceRates();
+				st.topoRateGen++;
+				st.topoPrevDevs = null;
+				st.topoRates = new Map();
+				paintTopology();
 			});
 			C.loadBrands().then((d) => { if (d && st.devices) paintClients(); });
 
+			function clearTopoBackend() {
+				st.topoBackendGen++;
+				st.topoBackendInFlight = false;
+				st.fdb = null;
+				st.fdbCrowded = false;
+				st.fdbSwitches = null;
+				st.routes = null;
+				st.gateways = null;
+				st.fetched.topoBackend = false;
+			}
+
+			function recomputeDevices() {
+				const curNeeds = computeNeeds(activeLayout);
+				const leases = st.rawLeases && Array.isArray(st.rawLeases.dhcp_leases) ? st.rawLeases.dhcp_leases : null;
+				const arp = st.rawNeighbors != null ? C.parseArp(st.rawNeighbors, C.lanDevices(st.ifs), st.ifs) : null;
+				const allArp = st.rawNeighbors != null ? C.parseArp(st.rawNeighbors, null, st.ifs) : null;
+				const gateways = allArp ? allArp.filter((n) => n.gateway).map((n) => ({ ip: n.ip, mac: n.mac, dev: n.dev })) : null;
+				st.gateways = curNeeds.topologyBackend ? gateways : null;
+				const fdbPorts = (curNeeds.topologyBackend && C.topologyModel && Array.isArray(st.fdb) && !st.fdbCrowded)
+					? C.topologyModel.resolveFdbPorts({ fdb: st.fdb, crowded: st.fdbCrowded, devs: st.allDevs, ifs: st.ifs, wireless: st.wireless, switches: st.fdbSwitches, routes: st.routes, gateways: gateways })
+					: [];
+				st.devices = (leases || arp || st.stations || fdbPorts.length) ? C.mergeDevices({
+					leases: leases, leases6: st.rawLeases && st.rawLeases.dhcp6_leases, stations: st.stations, arp: arp, fdbPorts: fdbPorts, hints: st.hints, bands: st.apsBands
+				}) : null;
+				st.wifiCount = (st.devices && Array.isArray(st.stations)) ? st.devices.filter((d) => d.wifi).length : null;
+			}
+
+			async function pollTopologyBackend() {
+				const needs = computeNeeds(activeLayout);
+				if (!needs.topologyBackend) {
+					if (st.fetched.topoBackend || st.fdb || st.routes || st.gateways || st.topoBackendInFlight) clearTopoBackend();
+					return;
+				}
+				if (st.topoBackendInFlight || Date.now() < st.topoBackendRetryAt) return;
+				if (typeof P.topologyWired !== 'function' && typeof P.topologyRoutes !== 'function') {
+					st.fetched.topoBackend = true;
+					return;
+				}
+				st.topoBackendInFlight = true;
+				const gen = st.topoBackendGen;
+				let anyUnavail = false;
+				const pWired = callTopo(P.topologyWired).then((wiredOut) => {
+					if (gen !== st.topoBackendGen || !computeNeeds(activeLayout).topologyBackend) return;
+					if (wiredOut.unavail) {
+						anyUnavail = true;
+						st.topoBackendRetryAt = Date.now() + 60000;
+						st.fdb = null;
+						st.fdbCrowded = false;
+						st.fdbSwitches = null;
+					}
+					else if (!wiredOut.skipped) {
+						const wiredRes = wiredOut.ok ? wiredOut.val : null;
+						if (wiredRes && typeof wiredRes === 'object') {
+							st.fdb = Array.isArray(wiredRes.hosts) ? wiredRes.hosts : null;
+							st.fdbCrowded = !!wiredRes.crowded;
+							st.fdbSwitches = wiredRes.switches && typeof wiredRes.switches === 'object' && !Array.isArray(wiredRes.switches) ? wiredRes.switches : null;
+						}
+						else {
+							st.fdb = null;
+							st.fdbCrowded = false;
+							st.fdbSwitches = null;
+						}
+					}
+					if (st.fetched.devices) { recomputeDevices(); paintClients(); }
+					paintTopology();
+				});
+				const pRoutes = callTopo(P.topologyRoutes).then((routesOut) => {
+					if (gen !== st.topoBackendGen || !computeNeeds(activeLayout).topologyBackend) return;
+					if (routesOut.unavail) {
+						anyUnavail = true;
+						st.topoBackendRetryAt = Date.now() + 60000;
+						st.routes = null;
+					}
+					else if (!routesOut.skipped) {
+						const routesRes = routesOut.ok ? routesOut.val : null;
+						st.routes = routesRes && Array.isArray(routesRes.routes) ? routesRes.routes : null;
+					}
+					if (st.fetched.devices && Array.isArray(st.fdb) && !st.fdbCrowded) { recomputeDevices(); paintClients(); }
+					paintTopology();
+				});
+				await Promise.all([pWired, pRoutes]);
+				if (gen !== st.topoBackendGen) return;
+				st.topoBackendInFlight = false;
+				st.fetched.topoBackend = true;
+				if (!anyUnavail) st.topoBackendRetryAt = 0;
+			}
+
 			async function slow() {
 				const needs = computeNeeds(activeLayout);
-				const hintsDue = needs.hints && Date.now() - st.hintsAt > 30000;
-				const netdevsDue = needs.netdevs && Date.now() - st.netdevsAt > 30000;
+				if (!needs.topologyBackend && (st.fetched.topoBackend || st.fdb || st.routes || st.gateways || st.topoBackendInFlight))
+					clearTopoBackend();
+				if (!needs.allDevices) st.allDevs = null;
+				const now = Date.now();
+				const hintsDue = needs.hints && now - st.hintsAt > 30000;
+				const netdevsDue = needs.netdevs && now - st.netdevsAt > 30000;
+				const allDevsDue = needs.allDevices && !st.allDevs && typeof P.allDevices === 'function';
 				const known = st.aps;
 				const r = await Promise.all([
 					needs.interfaces ? safe(P.interfaces) : Promise.resolve(undefined),
@@ -4270,9 +4522,11 @@
 					needs.neighbors ? safe(P.neighbors) : Promise.resolve(undefined),
 					hintsDue ? safe(P.hostHints) : Promise.resolve(st.hints),
 					needs.stations && known && known.length && P.stations ? safe(() => P.stations(known)) : Promise.resolve(null),
-					netdevsDue ? safe(P.netDevices) : Promise.resolve(st.netdevs)
+					netdevsDue ? safe(P.netDevices) : Promise.resolve(st.netdevs),
+					allDevsDue ? safe(P.allDevices) : Promise.resolve(undefined)
 				]);
 
+				const curNeeds = computeNeeds(activeLayout);
 				if (needs.interfaces) {
 					const ifs = Array.isArray(r[0]) ? r[0] : null;
 					st.ifs = ifs;
@@ -4284,15 +4538,19 @@
 					if (drawer) drawer.refreshSources();
 				}
 
+				if (allDevsDue && curNeeds.allDevices && !st.allDevs && r[7] && typeof r[7] === 'object' && !Array.isArray(r[7]))
+					st.allDevs = r[7];
+
 				if (hintsDue && r[4] && typeof r[4] === 'object') { st.hints = r[4]; st.hintsAt = Date.now(); }
 				let w = st.wireless;
-				let aps = { ifnames: st.aps || [], bands: {} };
+				let aps = { ifnames: st.aps || [], bands: st.apsBands || {} };
 				if (needs.wireless) {
 					w = r[2] && typeof r[2] === 'object' ? r[2] : null;
 					st.wireless = w || (r[2] == null ? null : {});
 					st.noRadio = st.wireless ? !Object.keys(st.wireless).length : !urls.wireless;
 					st.fetched.wireless = true;
 					aps = apInterfaces(w);
+					st.apsBands = aps.bands;
 				}
 
 				let stations = null;
@@ -4307,16 +4565,14 @@
 				}
 
 				if (needs.leases || needs.neighbors) {
-					const leases = r[1] && Array.isArray(r[1].dhcp_leases) ? r[1].dhcp_leases : null;
-					const arp = r[3] != null ? C.parseArp(r[3], C.lanDevices(st.ifs), st.ifs) : null;
-					st.devices = (leases || arp || stations) ? C.mergeDevices({
-						leases: leases, leases6: r[1] && r[1].dhcp6_leases, stations: stations, arp: arp, hints: st.hints, bands: aps.bands
-					}) : null;
-					st.wifiCount = (st.devices && Array.isArray(stations)) ? st.devices.filter((d) => d.wifi).length : null;
+					st.rawLeases = needs.leases ? r[1] : st.rawLeases;
+					st.rawNeighbors = needs.neighbors ? r[3] : st.rawNeighbors;
+					recomputeDevices();
 					st.fetched.devices = true;
 					paintClients();
 				}
 				if (needs.wireless) paintWireless();
+				paintTopology();
 			}
 
 			async function mid() {
@@ -4339,6 +4595,7 @@
 						if (view.tiles.load && view.tiles.load.spark) view.tiles.load.spark.push(v);
 					}
 					paintInfo();
+					paintTopology();
 				}
 				if (needs.conntrack) {
 					st.conntrack = r[1];
@@ -4355,7 +4612,12 @@
 
 			async function fast() {
 				const needs = computeNeeds(activeLayout);
-				if (!needs.cpu && !needs.devStats) return;
+				const wantAllDevs = !!(needs.allDevices && typeof P.allDevices === 'function');
+				if (!wantAllDevs) {
+					st.topoPrevDevs = null;
+					st.topoRates = new Map();
+				}
+				if (!needs.cpu && !needs.devStats && !wantAllDevs) return;
 				const uniqueDevs = [];
 				const seen = new Set();
 				if (needs.devStats) {
@@ -4366,12 +4628,38 @@
 						}
 					});
 				}
-				const r = await Promise.all([
-					needs.cpu ? safe(P.cpuStat) : Promise.resolve(undefined)
-				].concat(uniqueDevs.map((d) => safe(() => P.devStats(d.dev, d.alt)))));
+				const gen = st.topoRateGen;
+				let cpuRaw, allDevs = null, allDevsAt = 0, devResults;
+				if (wantAllDevs) {
+					const head = await Promise.all([
+						needs.cpu ? safe(P.cpuStat) : Promise.resolve(undefined),
+						safe(P.allDevices)
+					]);
+					allDevsAt = Date.now();
+					cpuRaw = head[0];
+					allDevs = (head[1] && typeof head[1] === 'object' && !Array.isArray(head[1])) ? head[1] : null;
+					const missing = [];
+					devResults = uniqueDevs.map((d, i) => {
+						const s = statsFromAllDevs(allDevs, d.dev);
+						if (s) return s;
+						missing.push({ idx: i, d: d });
+						return null;
+					});
+					if (missing.length) {
+						const extra = await Promise.all(missing.map((m) => safe(() => P.devStats(m.d.dev, m.d.alt))));
+						missing.forEach((m, j) => { devResults[m.idx] = extra[j]; });
+					}
+				}
+				else {
+					const r = await Promise.all([
+						needs.cpu ? safe(P.cpuStat) : Promise.resolve(undefined)
+					].concat(uniqueDevs.map((d) => safe(() => P.devStats(d.dev, d.alt)))));
+					cpuRaw = r[0];
+					devResults = r.slice(1);
+				}
 
 				if (needs.cpu) {
-					const cpu = parseCpu(r[0]);
+					const cpu = parseCpu(cpuRaw);
 					st.fetched.cpu = true;
 					let coresChanged = false;
 					if (cpu) {
@@ -4392,9 +4680,31 @@
 					}
 				}
 
+				if (wantAllDevs && allDevs && !document.hidden && gen === st.topoRateGen && computeNeeds(activeLayout).allDevices) {
+					const hadAllDevs = !!st.allDevs;
+					st.allDevs = allDevs;
+					if (!hadAllDevs && st.fetched.devices && Array.isArray(st.fdb) && !st.fdbCrowded) {
+						recomputeDevices();
+						paintClients();
+					}
+					if (C.topologyModel) {
+						const prevDevs = st.topoPrevDevs;
+						const upd = C.topologyModel.updateRates(prevDevs, allDevs, allDevsAt || Date.now());
+						if (prevDevs && st.topoRates) {
+							upd.next.forEach((entry, name) => {
+								if (entry === prevDevs.get(name) && !upd.rates.has(name) && st.topoRates.has(name))
+									upd.rates.set(name, st.topoRates.get(name));
+							});
+						}
+						st.topoPrevDevs = upd.next;
+						st.topoRates = upd.rates;
+					}
+					paintTopology();
+				}
+
 				const now = Date.now();
 				uniqueDevs.forEach((d, idx) => {
-					const s = r[idx + 1];
+					const s = devResults[idx];
 					if (!s || s.rx_bytes == null) return;
 					let tr = st.devTrack.get(d.dev);
 					if (!tr) {
@@ -4430,6 +4740,7 @@
 
 			/* ---------------- Customize drawer (reuses Carbon controls) ---------------- */
 			const SECTION_META = {
+				topology: N_('Network topology'),
 				monitor: N_('Core monitoring'),
 				tiles: N_('Stat tiles'),
 				details: N_('Details')
@@ -4454,6 +4765,8 @@
 					return;
 				}
 				const appEl = document.querySelector('.cb-app');
+				const topoAvailable = typeof C.TopologyPanel === 'function';
+				const visibleEnabledCount = (l) => L.countEnabled(l) - (!topoAvailable && l.topology ? 1 : 0);
 				const draft = L.clone(savedLayout);
 				let saving = false;
 				let collapsed = false;
@@ -4551,7 +4864,7 @@
 					}
 					closeListboxes();
 					body.innerHTML = '';
-					const onlyOne = L.countEnabled(draft) <= 1;
+					const onlyOne = visibleEnabledCount(draft) <= 1;
 					const pickerInfo = buildTrafficPickerInfo();
 					lastPickerKey = pickerInfo.key;
 
@@ -4568,7 +4881,7 @@
 							h('span', { class: 'cb-ico', style: '--c:' + COLORS.indigo, html: icon('carbon') }),
 							h('span', { class: 'cb-sheet-name', text: t('Router overview') }),
 							makeSwitch(draft.hero, draft.hero && onlyOne, t('Router overview'), (on) => {
-								if (!on && L.countEnabled(draft) <= 1) { statusEl.textContent = t('Keep at least one panel visible.'); paintDrawer(false); return; }
+								if (!on && visibleEnabledCount(draft) <= 1) { statusEl.textContent = t('Keep at least one panel visible.'); paintDrawer(false); return; }
 								draft.hero = on;
 								statusEl.textContent = '';
 								applyDraft(true);
@@ -4576,10 +4889,23 @@
 						])
 					]));
 
-					/* 3 reorderable tier sections */
-					draft.sections.forEach((sec, secIdx) => {
+					/* reorderable tier sections (hide topology when topology.js is not loaded) */
+					const visibleSections = draft.sections.filter((s) => topoAvailable || s !== 'topology');
+					visibleSections.forEach((sec, visIdx) => {
 						const rows = [];
-						if (sec === 'monitor') {
+						if (sec === 'topology') {
+							rows.push(h('div', { class: 'cb-sheet-row' + (draft.topology ? '' : ' is-off'), 'data-row-key': 'topology' }, [
+								h('span', { class: 'cb-ico', style: '--c:' + (draft.topology ? COLORS.blue : COLORS.gray), html: icon('nodes') }),
+								h('span', { class: 'cb-sheet-name', text: t('Network topology') }),
+								makeSwitch(draft.topology, draft.topology && onlyOne, t('Network topology'), (on) => {
+									if (!on && visibleEnabledCount(draft) <= 1) { statusEl.textContent = t('Keep at least one panel visible.'); paintDrawer(false); return; }
+									draft.topology = on;
+									statusEl.textContent = '';
+									applyDraft(true);
+								})
+							]));
+						}
+						else if (sec === 'monitor') {
 							let tCount = 0;
 							const seenSrc = Object.create(null);
 							draft.monitor.forEach((m, idx) => {
@@ -4600,7 +4926,7 @@
 									});
 									rm.disabled = onlyOne;
 									rm.addEventListener('click', () => {
-										if (L.countEnabled(draft) <= 1) { statusEl.textContent = t('Keep at least one panel visible.'); return; }
+										if (visibleEnabledCount(draft) <= 1) { statusEl.textContent = t('Keep at least one panel visible.'); return; }
 										draft.monitor.splice(idx, 1);
 										statusEl.textContent = '';
 										applyDraft(true);
@@ -4627,7 +4953,7 @@
 											makeMoveBtn(1, idx === draft.monitor.length - 1, t('Move down'), () => { swap(draft.monitor, idx, idx + 1); applyDraft(true); }),
 											makeSwitch(true, onlyOne, t('Resources'), (on) => {
 												if (!on) {
-													if (L.countEnabled(draft) <= 1) { statusEl.textContent = t('Keep at least one panel visible.'); paintDrawer(false); return; }
+													if (visibleEnabledCount(draft) <= 1) { statusEl.textContent = t('Keep at least one panel visible.'); paintDrawer(false); return; }
 													draft.monitor.splice(idx, 1);
 													statusEl.textContent = '';
 													applyDraft(true);
@@ -4681,7 +5007,7 @@
 										makeMoveBtn(1, idx === active.length - 1, t('Move down'), () => { swap(active, idx, idx + 1); applyDraft(true); }),
 										makeSwitch(true, onlyOne, t(m.label), (on) => {
 											if (!on) {
-												if (L.countEnabled(draft) <= 1) { statusEl.textContent = t('Keep at least one panel visible.'); paintDrawer(false); return; }
+												if (visibleEnabledCount(draft) <= 1) { statusEl.textContent = t('Keep at least one panel visible.'); paintDrawer(false); return; }
 												active.splice(idx, 1);
 												statusEl.textContent = '';
 												applyDraft(true);
@@ -4706,8 +5032,16 @@
 							h('div', { class: 'cb-sheet-group-head' }, [
 								h('span', { class: 'cb-sheet-group-title', text: t(SECTION_META[sec]) }),
 								h('div', { class: 'cb-sheet-ctrl' }, [
-									makeMoveBtn(-1, secIdx === 0, t('Move up'), () => { swap(draft.sections, secIdx, secIdx - 1); applyDraft(true); }),
-									makeMoveBtn(1, secIdx === draft.sections.length - 1, t('Move down'), () => { swap(draft.sections, secIdx, secIdx + 1); applyDraft(true); })
+									makeMoveBtn(-1, visIdx === 0, t('Move up'), () => {
+										const a = draft.sections.indexOf(sec);
+										const b = draft.sections.indexOf(visibleSections[visIdx - 1]);
+										if (a >= 0 && b >= 0) { swap(draft.sections, a, b); applyDraft(true); }
+									}),
+									makeMoveBtn(1, visIdx === visibleSections.length - 1, t('Move down'), () => {
+										const a = draft.sections.indexOf(sec);
+										const b = draft.sections.indexOf(visibleSections[visIdx + 1]);
+										if (a >= 0 && b >= 0) { swap(draft.sections, a, b); applyDraft(true); }
+									})
 								])
 							]),
 							h('div', { class: 'cb-sheet-list' }, rows)
@@ -4903,11 +5237,12 @@
 				run();
 			};
 
-			if (computeNeeds(activeLayout).board) safe(P.board).then((b) => { if (b) { st.board = b; paintBoard(); } });
+			if (computeNeeds(activeLayout).board) safe(P.board).then((b) => { if (b) { st.board = b; paintBoard(); paintTopology(); } });
 			slow().then(() => {
 				loop(fast, 2000);
 				setTimeout(() => loop(slow, 10000), 10000);
 			});
+			loop(pollTopologyBackend, 10000);
 			loop(mid, 5000);
 			if (typeof P.deviceTraffic === 'function') loop(readDeviceRates, 5000);
 

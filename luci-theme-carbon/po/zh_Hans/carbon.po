@@ -8,10 +8,12 @@ msgid "%d cores"
 msgstr "%d 核"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "%d device"
 msgstr "%d 台设备"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "%d devices"
 msgstr "%d 台设备"
 
@@ -48,8 +50,13 @@ msgid "%s left"
 msgstr "剩余 %s"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "+%d more"
 msgstr "还有 %d 个"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "+%d ports"
+msgstr "+%d 个端口"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "1 / 5 / 15 min load: %s · %s · %s"
@@ -158,6 +165,10 @@ msgstr "取消"
 msgid "Carbon Theme Settings"
 msgstr "Carbon 主题"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "CGNAT"
+msgstr "CGNAT"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Check for updates"
 msgstr "检查更新"
@@ -185,6 +196,10 @@ msgstr "选择概览页显示的面板并调整各区块顺序。配置保存在
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear"
 msgstr "清除"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Clear filter"
+msgstr "清除筛选"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "click to switch"
@@ -279,6 +294,10 @@ msgstr "默认"
 msgid "Default dashboard layout restored."
 msgstr "已恢复默认仪表盘布局。"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Default route"
+msgstr "默认路由"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Default simple menu restored."
 msgstr "已恢复默认简洁菜单。"
@@ -297,6 +316,7 @@ msgid "Device speeds use existing traffic statistics. Only traffic observed by t
 msgstr "设备网速读取已有流量统计，仅包含本机观测到的流量。"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "DHCP client"
 msgstr "DHCP 客户端"
 
@@ -308,7 +328,12 @@ msgstr "DHCP 租约"
 msgid "Discovered devices"
 msgstr "已发现设备"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Double NAT"
+msgstr "双重 NAT"
+
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Download"
 msgstr "下载"
 
@@ -353,6 +378,7 @@ msgid "Game console"
 msgstr "游戏机"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
 msgstr "网关"
 
@@ -361,6 +387,7 @@ msgid "GitHub (opens in a new tab)"
 msgstr "GitHub（在新标签页打开）"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Hidden network"
 msgstr "隐藏网络"
 
@@ -375,6 +402,10 @@ msgstr "高负载"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "家用无线"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Idle"
+msgstr "空闲"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "In Common"
@@ -411,6 +442,10 @@ msgstr "正在安装更新…"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Interfaces"
 msgstr "网络接口"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Internet"
+msgstr "互联网"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Internet & Network"
@@ -534,6 +569,11 @@ msgstr "邻居记录"
 msgid "Network devices"
 msgstr "网络设备"
 
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
+msgid "Network topology"
+msgstr "网络拓扑"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "nftables requires existing counters named carbon_down_MAC and carbon_up_MAC in the inet carbon_acct table. Replace MAC with 12 lowercase hexadecimal digits, without separators."
 msgstr "使用 nftables 时，inet carbon_acct 表中必须已有名为 carbon_down_MAC 和 carbon_up_MAC 的计数器。请将 MAC 替换为 12 位小写十六进制数字，不含分隔符。"
@@ -546,6 +586,10 @@ msgstr "nlbwmon（默认）"
 msgid "No configured pages are currently installed."
 msgstr "当前没有已安装的配置页面。"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "No default route"
+msgstr "无默认路由"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No devices yet"
 msgstr "暂时没有设备"
@@ -557,6 +601,10 @@ msgstr "暂无安装日志。"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No items in this group."
 msgstr "此分组暂无菜单项。"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "No matching devices"
+msgstr "没有匹配的设备"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No matching pages."
@@ -595,20 +643,28 @@ msgid "of %s max"
 msgstr "上限 %s"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Off"
 msgstr "已关闭"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
 msgstr "未联网"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "On"
 msgstr "已开启"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Online"
 msgstr "已联网"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Open network"
+msgstr "开放网络"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Optional. If GitHub downloads are slow or blocked, enter an HTTPS prefix that proxies GitHub links, for example https://mirror.example.com/ for https://mirror.example.com/https://github.com/…. Release information is still read from GitHub, and the downloaded file must match the size and SHA-256 published there; GitHub is tried if the mirror fails."
@@ -636,6 +692,7 @@ msgid "Phone"
 msgstr "手机"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "PPPoE"
 msgstr "PPPoE 拨号"
 
@@ -727,6 +784,10 @@ msgid "Show all %d devices"
 msgstr "显示全部 %d 台设备"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Show all devices"
+msgstr "显示全部设备"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Show detailed status"
 msgstr "显示详细状态"
 
@@ -771,6 +832,7 @@ msgid "Stat tiles"
 msgstr "指标磁贴"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Static address"
 msgstr "静态地址"
 
@@ -867,6 +929,7 @@ msgid "Unknown device"
 msgstr "未知设备"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Unmanaged"
 msgstr "未管理"
 
@@ -891,6 +954,7 @@ msgid "Updates"
 msgstr "更新"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Upload"
 msgstr "上传"
 
@@ -898,7 +962,12 @@ msgstr "上传"
 msgid "Upload logo…"
 msgstr "上传 Logo…"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Upstream gateway"
+msgstr "上级网关"
+
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr "运行时间"
 
@@ -926,6 +995,14 @@ msgstr "当前使用默认简洁菜单。"
 msgid "Verifying update…"
 msgstr "正在校验更新…"
 
+#: htdocs/luci-static/carbon/topology.js
+msgid "Via %s"
+msgstr "经由 %s"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "View devices"
+msgstr "查看设备"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "View releases on GitHub"
 msgstr "在 GitHub 查看发布版本"
@@ -945,6 +1022,10 @@ msgstr "外网 IPv6"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Wi-Fi"
 msgstr "Wi-Fi"
+
+#: htdocs/luci-static/carbon/topology.js
+msgid "Wired"
+msgstr "有线"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Wireless"

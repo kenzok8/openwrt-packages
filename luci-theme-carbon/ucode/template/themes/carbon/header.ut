@@ -24,7 +24,7 @@
 	let dashboard_attr = '';
 	if (type(dash_uci) == 'object') {
 		const dash_parts = [];
-		for (let k in [ 'hero', 'sections', 'monitor', 'tiles', 'details' ]) {
+		for (let k in [ 'hero', 'topology', 'sections', 'monitor', 'tiles', 'details' ]) {
 			const v = dash_uci[k];
 			if (type(v) == 'string' && length(v) > 0 && length(v) <= 256 && match(v, /^[A-Za-z0-9._:@ -]+$/))
 				push(dash_parts, `${k}=${v}`);
@@ -95,6 +95,9 @@
 		<script src="{{ media }}/i18n/{{ carbon_i18n }}.js?v={{ carbon_version }}"></script>
 		{% endif %}
 		<script src="{{ media }}/carbon.js?v={{ carbon_version }}"></script>
+		{% if (!is_login && !blank_page): %}
+		<script src="{{ media }}/topology.js?v={{ carbon_version }}"></script>
+		{% endif %}
 		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
 		<script src="{{ resource }}/cbi.js"></script>
 	</head>
