@@ -35,16 +35,26 @@ OpenWrt LuCI 插件，为 [OpenClaw AI Gateway](https://openclaw.ai) 提供 Web 
 sh -c "$(wget -qO- https://cdn.jsdelivr.net/gh/kenzok8/luci-app-openclaw@main/scripts/install.sh)"
 ```
 
-> 脚本会自动下载最新版 `.ipk`，通过 `opkg` 安装，并清除 LuCI 缓存。
+> 脚本会自动识别 `apk`（OpenWrt 25.12+）或 `opkg`（OpenWrt 24.10 及以前），下载最新版安装包并清除 LuCI 缓存。
 
 ---
 
-### 方式二：手动下载 IPK
+### 方式二：手动下载安装
+
+OpenWrt 24.10 及以前（`opkg`）：
 
 ```sh
 wget -O /tmp/luci-app-openclaw.ipk \
-  https://github.com/kenzok8/luci-app-openclaw/releases/latest/download/luci-app-openclaw_2026.03.30_all.ipk
+  https://github.com/kenzok8/luci-app-openclaw/releases/download/v2026.11.30/luci-app-openclaw_2026.11.30_all.ipk
 opkg install --force-reinstall /tmp/luci-app-openclaw.ipk
+```
+
+OpenWrt 25.12+（`apk`）：
+
+```sh
+wget -O /tmp/luci-app-openclaw.apk \
+  https://github.com/kenzok8/luci-app-openclaw/releases/download/v2026.11.30/luci-app-openclaw-2026.11.30.apk
+apk add --allow-untrusted /tmp/luci-app-openclaw.apk
 ```
 
 ### 方式三：作为 OpenWrt feeds
@@ -82,7 +92,7 @@ make package/luci-app-openclaw/compile V=s
 | 项 | 默认 | 说明 |
 | --- | --- | --- |
 | `openclaw.main.bind` | `lan` | 配置终端（PTY，默认 18793）的监听地址：`lan` 绑 LAN IP、`all` 绑 0.0.0.0、`loopback` 只绑 127.0.0.1 |
-| `openclaw.main.update_repo` | `kenzok8/luci-app-openclaw` | 「检查更新 / 升级插件」使用的 GitHub 仓库 |
+| `openclaw.main.update_repo` | `kenzok8/luci-app-openclaw` | 检查更新与插件升级使用的 GitHub 仓库 |
 | `OC_SKIP_VERIFY=1` | 关 | 源码安装时跳过 Node.js 压缩包的 sha256 校验，仅在确认网络受限时临时使用 |
 
 PTY 的访问口令是 `openclaw.main.pty_token`，未设置时服务会拒绝所有连接（不会退化成免口令）。
@@ -137,8 +147,8 @@ Node.js musl 静态编译版本托管在：
 
 | 文件 | 架构 | 说明 |
 |------|------|------|
-| `node-v22.16.0-linux-x64-musl.tar.gz` | x86_64 | musl libc 静态编译 |
-| `node-v22.16.0-linux-arm64-musl.tar.gz` | aarch64 | musl libc 静态编译 |
+| `node-v24.18.0-linux-x64-musl.tar.gz` | x86_64 | musl libc 静态编译 |
+| `node-v24.18.0-linux-arm64-musl.tar.gz` | aarch64 | musl libc 静态编译 |
 
 由 [node-bins.yml](.github/workflows/node-bins.yml) 每周自动同步最新 LTS 版本。
 

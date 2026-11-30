@@ -12,19 +12,7 @@ EXTRA_HELP="    setup            下载 Node.js 并安装 OpenClaw
 
 . /usr/share/openclaw/oc-lib.sh
 NODE_BASE="$OC_NODE_BASE"
-
-# ── OverlayFS 兼容性修复 ──
-# Docker bind mount (/overlay/upper/opt/docker) 会导致 /opt 不可写
-# 解决: bind mount upper 层的 /opt 到合并视图的 /opt
-_oc_fix_opt() {
-	mkdir -p /opt/openclaw/.probe 2>/dev/null && { rmdir /opt/openclaw/.probe 2>/dev/null; return 0; }
-	if [ -d /overlay/upper/opt ]; then
-		mkdir -p /overlay/upper/opt/openclaw 2>/dev/null
-		mount --bind /overlay/upper/opt /opt 2>/dev/null && return 0
-	fi
-	return 1
-}
-_oc_fix_opt
+oc_fix_opt
 
 NODE_BIN="$OC_NODE"
 CONFIG_FILE="$OC_CONFIG"
@@ -78,15 +66,12 @@ fi
 
 # UCI 没有 token 时，尝试从已有的 JSON 读取
 if [ -z "$token" ] && [ -x "$NODE_BIN" ]; then
-	token=$("$NODE_BIN" -e "
-try{const d=JSON.parse(require('fs').readFileSync('${CONFIG_FILE}','utf8'));
-if(d.gateway&&d.gateway.auth&&d.gateway.auth.token)process.stdout.write(d.gateway.auth.token);}catch(e){}
-" 2>/dev/null)
+	token=$("$NODE_BIN" /usr/share/openclaw/oc-json.mjs get gateway.auth.token --file "$CONFIG_FILE" 2>/dev/null)
 fi
 
 # 如果仍然没有 token，生成一个新的
 if [ -z "$token" ]; then
-	token=$(head -c 24 /dev/urandom | hexdump -e '24/1 "%02x"' 2>/dev/null || openssl rand -hex 24 2>/dev/null || dd if=/dev/urandom bs=24 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n' | head -c 48)
+	token=$(oc_rand_hex 24) || { logger -t openclaw "Failed to generate gateway token"; return 1; }
 fi
 
 # 确保 token 写回 UCI
@@ -97,48 +82,12 @@ if [ "$uci_token" != "$token" ]; then
 	uci commit openclaw 2>/dev/null
 fi
 
-# 使用 Node.js 写入 JSON (如果可用)
+# 使用 oc-json.mjs 原子写入 JSON
 if [ -x "$NODE_BIN" ]; then
-OC_SYNC_PORT="$port" OC_SYNC_BIND="$bind" OC_SYNC_TOKEN="$token" OC_SYNC_FILE="$CONFIG_FILE" \
-"$NODE_BIN" -e "
-const fs=require('fs');
-const f=process.env.OC_SYNC_FILE;
-let d={};
-try{d=JSON.parse(fs.readFileSync(f,'utf8'));}catch(e){}
-if(!d.gateway)d.gateway={};
-d.gateway.port=parseInt(process.env.OC_SYNC_PORT)||18789;
-d.gateway.bind=process.env.OC_SYNC_BIND||'lan';
-d.gateway.mode='local';
-if(!d.gateway.auth)d.gateway.auth={};
-d.gateway.auth.mode='token';
-d.gateway.auth.token=process.env.OC_SYNC_TOKEN||'';
-if(!d.gateway.controlUi)d.gateway.controlUi={};
-d.gateway.controlUi.allowInsecureAuth=true;
-d.gateway.controlUi.dangerouslyDisableDeviceAuth=true;
-d.gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback=true;
-// 清理 v2026.3.1+ 已废弃的字段，避免配置验证失败
-delete d.gateway.name;
-delete d.gateway.bonjour;
-delete d.gateway.plugins;
-// v2026.3.2: 禁用 ACP dispatch 防止路由器内存溢出
-if(!d.acp)d.acp={};
-if(!d.acp.dispatch)d.acp.dispatch={};
-d.acp.dispatch.enabled=false;
-// v2026.3.2: tools.profile 默认改为 messaging，路由器场景需强制 coding
-if(!d.tools)d.tools={};
-d.tools.profile='coding';
-// 禁用 OpenClaw 内置更新检查，防止 Control UI 显示升级横幅
-if(!d.update)d.update={};
-d.update.checkOnStart=false;
-// v2026.3.2: 迁移 Ollama provider 到原生 API
-if(d.models&&d.models.providers&&d.models.providers.ollama){const ol=d.models.providers.ollama;if(ol.api==='openai-chat-completions'||ol.api==='openai-completions')ol.api='ollama';if(ol.baseUrl&&ol.baseUrl.endsWith('/v1'))ol.baseUrl=ol.baseUrl.replace(/\/v1$/,'');if(ol.apiKey==='ollama')ol.apiKey='ollama-local';}
-// v2026.3.7: 清理已废弃的顶层配置键 (loadConfig() 现在会严格校验)
-['cli','commands.native','commands.nativeSkills','commands.ownerDisplay'].forEach(k=>{const ks=k.split('.');let o=d;for(let i=0;i<ks.length-1;i++){if(!o[ks[i]])return;o=o[ks[i]];}delete o[ks[ks.length-1]];});
-fs.writeFileSync(f,JSON.stringify(d,null,2));
-" 2>/dev/null
+	"$NODE_BIN" /usr/share/openclaw/oc-json.mjs sync-gateway "$port" "$bind" "$token" --file "$CONFIG_FILE" 2>/dev/null
 fi
 
-chown openclaw:openclaw "$CONFIG_FILE" 2>/dev/null || true
+oc_fix_owner "$CONFIG_FILE"
 }
 
 start_service() {
@@ -179,56 +128,13 @@ return 1
 fi
 
 	# 同步 UCI 到 JSON
-	sync_uci_to_json
+	sync_uci_to_json || return 1
 
-	# v2026.3.13: 修复插件配置中的插件名称不匹配问题
-	# OpenClaw 加强了配置验证，plugins.allow 中的名称必须与实际插件名完全匹配
-	# 问题: 旧版本写入的是 "openclaw-qqbot"，但实际插件名是 "@tencent-connect/openclaw-qqbot"
-	fix_plugin_config() {
-		local qqbot_ext_dir="${OC_DATA}/.openclaw/extensions/openclaw-qqbot"
-		[ ! -d "$qqbot_ext_dir" ] && return
-		[ ! -f "$CONFIG_FILE" ] && return
-		
-		"$NODE_BIN" -e "
-			const fs=require('fs');
-			try{
-				const d=JSON.parse(fs.readFileSync('${CONFIG_FILE}','utf8'));
-				if(!d.plugins)d.plugins={};
-				let modified=false;
-				
-				// 修复 plugins.allow 数组中的插件名称
-				if(Array.isArray(d.plugins.allow)){
-					const oldName='openclaw-qqbot';
-					const newName='@tencent-connect/openclaw-qqbot';
-					const idx=d.plugins.allow.indexOf(oldName);
-					if(idx!==-1){
-						if(!d.plugins.allow.includes(newName)){
-							d.plugins.allow[idx]=newName;
-							modified=true;
-						}else{
-							d.plugins.allow.splice(idx,1);
-							modified=true;
-						}
-					}
-				}
-				
-				// 同时修复 plugins.entries 中的键名
-				if(d.plugins.entries && d.plugins.entries['openclaw-qqbot']){
-					if(!d.plugins.entries['@tencent-connect/openclaw-qqbot']){
-						d.plugins.entries['@tencent-connect/openclaw-qqbot']=d.plugins.entries['openclaw-qqbot'];
-					}
-					delete d.plugins.entries['openclaw-qqbot'];
-					modified=true;
-				}
-				
-				if(modified){
-					fs.writeFileSync('${CONFIG_FILE}',JSON.stringify(d,null,2));
-					console.log('FIXED');
-				}
-			}catch(e){}
-		" 2>/dev/null && chown openclaw:openclaw "$CONFIG_FILE" 2>/dev/null
-	}
-	fix_plugin_config
+	# 旧版写入的插件名少了 @scope 前缀，启动前自动修正
+	if [ -d "${OC_DATA}/.openclaw/extensions/openclaw-qqbot" ] && [ -f "$CONFIG_FILE" ]; then
+		"$NODE_BIN" /usr/share/openclaw/oc-json.mjs plugin-fix-names --file "$CONFIG_FILE" >/dev/null 2>&1
+		oc_fix_owner "$CONFIG_FILE"
+	fi
 
 	# 修复数据目录权限 (防止 root 用户操作后留下无法读取的文件)
 	chown -R openclaw:openclaw "$OC_DATA" 2>/dev/null || true
@@ -246,40 +152,18 @@ all)      gw_bind="custom" ;;  # custom = 0.0.0.0
 esac
 
 # 确保网关端口未被残留进程占用 (防止 restart 时 crash loop)
-# v2026.3.14 优化: 快速轮询 + 批量 kill
 _ensure_port_free() {
-	local p="$1"
-	local i=0 max_wait=3  # 3 × 1s = 3 秒 (BusyBox 不支持 usleep)
-	
-	# 先检查端口是否已被占用
-	if command -v ss >/dev/null 2>&1; then
-		ss -tulnp 2>/dev/null | grep -q ":${p} " || return 0
-	else
-		netstat -tulnp 2>/dev/null | grep -q ":${p} " || return 0
-	fi
-	
-	# 端口被占用，尝试清理
+	local p="$1" i=0 max_wait=3 port_pid=""
+	oc_port_listening "$p" || return 0
 	for occ_pid in $(pgrep -f "openclaw-gateway" 2>/dev/null); do
 		kill "$occ_pid" 2>/dev/null
 	done
-	
 	while [ $i -lt $max_wait ]; do
-		if command -v ss >/dev/null 2>&1; then
-			ss -tulnp 2>/dev/null | grep -q ":${p} " || return 0
-		else
-			netstat -tulnp 2>/dev/null | grep -q ":${p} " || return 0
-		fi
+		oc_port_listening "$p" || return 0
 		sleep 1
 		i=$((i + 1))
 	done
-
-	# 最后手段: SIGKILL
-	local port_pid=""
-	if command -v ss >/dev/null 2>&1; then
-		port_pid=$(ss -tulnp 2>/dev/null | grep ":${p} " | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -1)
-	else
-		port_pid=$(netstat -tulnp 2>/dev/null | grep ":${p} " | sed -n 's|.* \([0-9]*\)/.*|\1|p' | head -1)
-	fi
+	port_pid=$(oc_pid_by_port "$p")
 	[ -n "$port_pid" ] && kill -9 "$port_pid" 2>/dev/null && sleep 1
 	return 0
 }
@@ -331,7 +215,7 @@ procd_close_instance
 local pty_token
 pty_token=$(uci -q get openclaw.main.pty_token || echo "")
 if [ -z "$pty_token" ]; then
-	pty_token=$(head -c 16 /dev/urandom | hexdump -e '16/1 "%02x"' 2>/dev/null || openssl rand -hex 16 2>/dev/null || echo "pty_$(date +%s)")
+	pty_token=$(oc_rand_hex 16) || { logger -t openclaw "Failed to generate PTY token"; return 1; }
 	uci set openclaw.main.pty_token="$pty_token"
 	uci commit openclaw 2>/dev/null
 fi
@@ -378,27 +262,18 @@ for pid in $gw_pids; do
 	[ -n "$pid" ] && kill "$pid" 2>/dev/null
 done
 
-# 3) 快速轮询等待端口释放 (200ms 间隔，最多 3 秒)
-local wait_count=0
-local max_wait=4  # 4 × 1s = 4 秒 (BusyBox 不支持 usleep)
+# 3) 轮询等待端口释放 (最多 4 秒)
+local wait_count=0 max_wait=4
 while [ $wait_count -lt $max_wait ]; do
-	if command -v ss >/dev/null 2>&1; then
-		ss -tulnp 2>/dev/null | grep -q ":${port} " || break
-	else
-		netstat -tulnp 2>/dev/null | grep -q ":${port} " || break
-	fi
+	oc_port_listening "$port" || break
 	sleep 1
 	wait_count=$((wait_count + 1))
 done
 
 # 4) 如果端口仍被占用，强制 SIGKILL
 if [ $wait_count -ge $max_wait ]; then
-	local port_pid=""
-	if command -v ss >/dev/null 2>&1; then
-		port_pid=$(ss -tulnp 2>/dev/null | grep ":${port} " | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -1)
-	else
-		port_pid=$(netstat -tulnp 2>/dev/null | grep ":${port} " | sed -n 's|.* \([0-9]*\)/.*|\1|p' | head -1)
-	fi
+	local port_pid
+	port_pid=$(oc_pid_by_port "$port")
 	if [ -n "$port_pid" ]; then
 		kill -9 "$port_pid" 2>/dev/null
 		sleep 1
@@ -430,14 +305,9 @@ restart_gateway() {
 local port
 port=$(uci -q get openclaw.main.port || echo "18789")
 
-# v2026.3.14 优化: 快速终止并重启
 # 1) 同时获取端口 PID 和 procd 管理的 PID
 local port_pid="" gw_pid=""
-if command -v ss >/dev/null 2>&1; then
-	port_pid=$(ss -tulnp 2>/dev/null | grep ":${port} " | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -1)
-else
-	port_pid=$(netstat -tulnp 2>/dev/null | grep ":${port} " | sed -n 's|.* \([0-9]*\)/.*|\1|p' | head -1)
-fi
+port_pid=$(oc_pid_by_port "$port")
 gw_pid=$(ubus call service list '{"name":"openclaw"}' 2>/dev/null | \
 	jsonfilter -e '$.openclaw.instances.gateway.pid' 2>/dev/null) || true
 
@@ -453,17 +323,14 @@ done
 # 4) 轮询等待端口释放 (1s 间隔，最多 3 秒, BusyBox 兼容)
 local wait_count=0
 while [ $wait_count -lt 3 ]; do
-	if command -v ss >/dev/null 2>&1; then
-		ss -tulnp 2>/dev/null | grep -q ":${port} " || break
-	else
-		netstat -tulnp 2>/dev/null | grep -q ":${port} " || break
-	fi
+	oc_port_listening "$port" || break
 	sleep 1
 	wait_count=$((wait_count + 1))
 done
 
-# 5) 如果端口仍被占用，强制 SIGKILL
+# 5) 如果端口仍被占用，重新查当前 PID 再 SIGKILL，避免误杀已复用 PID
 if [ $wait_count -ge 3 ]; then
+	port_pid=$(oc_pid_by_port "$port")
 	[ -n "$port_pid" ] && kill -9 "$port_pid" 2>/dev/null
 	sleep 1
 fi
@@ -500,42 +367,23 @@ else
 echo "OpenClaw: 未安装"
 fi
 
-# 端口检测函数 (ss 优先, 回退 netstat)
-_check_port() {
-	local p="$1"
-	if command -v ss >/dev/null 2>&1; then
-		ss -tulnp 2>/dev/null | grep -q ":${p} "
-	else
-		netstat -tulnp 2>/dev/null | grep -q ":${p} "
-	fi
-}
-
-_get_pid_by_port() {
-	local p="$1"
-	if command -v ss >/dev/null 2>&1; then
-		ss -tulnp 2>/dev/null | grep ":${p} " | head -1 | sed -n 's/.*pid=\([0-9]*\).*/\1/p'
-	else
-		netstat -tulnp 2>/dev/null | grep ":${p} " | head -1 | sed 's|.* \([0-9]*\)/.*|\1|'
-	fi
-}
-
 # Gateway port
-if _check_port "$port"; then
+if oc_port_listening "$port"; then
 echo "网关:     运行中 (端口 $port)"
 # PID
 local pid
-pid=$(_get_pid_by_port "$port")
+pid=$(oc_pid_by_port "$port")
 if [ -n "$pid" ]; then
 echo "进程ID:   $pid"
 # Memory
 local rss
 rss=$(awk '/VmRSS/{print $2}' /proc/$pid/status 2>/dev/null)
 [ -n "$rss" ] && echo "内存:     ${rss} kB"
-# Uptime
+# Uptime (BusyBox 无 stat，用 date -r)
 local start_time now_time
-start_time=$(stat -c %Y /proc/$pid 2>/dev/null || echo "0")
+start_time=$(date -r "/proc/$pid" +%s 2>/dev/null || echo "0")
 now_time=$(date +%s)
-if [ "$start_time" -gt 0 ]; then
+if [ "$start_time" -gt 0 ] 2>/dev/null; then
 local uptime=$((now_time - start_time))
 local hours=$((uptime / 3600))
 local mins=$(( (uptime % 3600) / 60 ))
@@ -549,7 +397,7 @@ echo "网关:     已停止"
 fi
 
 # PTY port
-if _check_port "$pty_port"; then
+if oc_port_listening "$pty_port"; then
 echo "Web PTY:  运行中 (端口 $pty_port)"
 else
 echo "Web PTY:  已停止"

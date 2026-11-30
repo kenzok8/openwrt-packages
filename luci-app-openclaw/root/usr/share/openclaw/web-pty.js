@@ -25,6 +25,13 @@ const SCRIPT_PATH = process.env.OC_CONFIG_SCRIPT || '/usr/share/openclaw/oc-conf
 const SSL_CERT = '/etc/uhttpd.crt';
 const SSL_KEY = '/etc/uhttpd.key';
 const MAX_SESSIONS = parseInt(process.env.OC_MAX_SESSIONS || '5', 10);
+const MAX_WS_BUFFER = 1024 * 1024; // 1 MiB 接收缓冲上限，防单连接内存膨胀
+
+function clampInt(val, fallback, min, max) {
+  const n = parseInt(val, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
 
 // ── 认证令牌 (从 UCI 或环境变量读取) ──
 function loadAuthToken() {
@@ -140,6 +147,11 @@ class PtySession {
 
   _setupWSReader() {
     this.socket.on('data', (chunk) => {
+      if (this.buffer.length + chunk.length > MAX_WS_BUFFER) {
+        console.log('[oc-config] WS buffer overflow, closing connection');
+        this._cleanup();
+        return;
+      }
       this.buffer = Buffer.concat([this.buffer, chunk]);
       while (this.buffer.length > 0) {
         const frame = decodeWSFrame(this.buffer);
@@ -181,7 +193,8 @@ class PtySession {
         }
       }
       else if (msg.type === 'resize') {
-        this.cols = msg.cols || 80; this.rows = msg.rows || 24;
+        this.cols = clampInt(msg.cols, 80, 20, 300);
+        this.rows = clampInt(msg.rows, 24, 10, 120);
         if (this.proc && this.proc.pid) {
           try { process.kill(-this.proc.pid, 'SIGWINCH'); } catch(e){}
         }
@@ -214,7 +227,9 @@ class PtySession {
       } catch { return false; }
     })();
     if (hasScript) {
-      this.proc = spawn('script', ['-qc', `stty rows ${this.rows} cols ${this.cols} 2>/dev/null; printf '\\e[?2004l'; sh "${SCRIPT_PATH}"`, '/dev/null'],
+      const safeRows = clampInt(this.rows, 24, 10, 120);
+      const safeCols = clampInt(this.cols, 80, 20, 300);
+      this.proc = spawn('script', ['-qc', `stty rows ${safeRows} cols ${safeCols} 2>/dev/null; printf '\\e[?2004l'; sh "${SCRIPT_PATH}"`, '/dev/null'],
         { stdio: ['pipe', 'pipe', 'pipe'], env, detached: true });
       this._usePty = true;
     } else {
@@ -241,7 +256,7 @@ class PtySession {
       this._spawnFailCount++;
       if (this._spawnFailCount > this._MAX_SPAWN_RETRIES) {
         console.log(`[oc-config] Script failed ${this._spawnFailCount} times, stopping retries`);
-        this.socket.write(encodeWSFrame(`\r\n\x1b[31m配置脚本连续启动失败 ${this._spawnFailCount} 次，已停止重试。\r\n请检查是否已安装 util-linux-script 包: opkg install coreutils-script\x1b[0m\r\n`, 0x01));
+        this.socket.write(encodeWSFrame(`\r\n\x1b[31m配置脚本连续启动失败 ${this._spawnFailCount} 次，已停止重试。\r\n请检查是否已安装 script 工具: opkg install script-utils 或 apk add script-utils\x1b[0m\r\n`, 0x01));
         this.proc = null;
         return;
       }
@@ -273,7 +288,13 @@ class PtySession {
 
 // ── HTTP 请求处理 ──
 function handleRequest(req, res) {
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  let url;
+  try {
+    url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  } catch (e) {
+    res.writeHead(400);
+    return res.end('Bad Request');
+  }
   let fp = url.pathname;
 
   if (req.method === 'OPTIONS') {
@@ -286,8 +307,8 @@ function handleRequest(req, res) {
   }
   if (fp === '/' || fp === '') fp = '/index.html';
 
-  const fullPath = path.join(UI_DIR, fp);
-  if (!fullPath.startsWith(UI_DIR)) { res.writeHead(403); return res.end('Forbidden'); }
+  const fullPath = path.resolve(UI_DIR, '.' + fp);
+  if (fullPath !== UI_DIR && !fullPath.startsWith(UI_DIR + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
 
   fs.readFile(fullPath, (err, data) => {
     if (err) {
@@ -307,8 +328,10 @@ function handleRequest(req, res) {
 
 // ── WebSocket Upgrade ──
 function handleUpgrade(req, socket, head) {
-  console.log(`[oc-config] WS upgrade: ${req.url} remote=${socket.remoteAddress}:${socket.remotePort}`);
-  if (req.url !== '/ws' && !req.url.startsWith('/ws?')) { socket.destroy(); return; }
+  const rawUrl = req.url || '';
+  const pathOnly = rawUrl.split('?')[0];
+  console.log(`[oc-config] WS upgrade: ${pathOnly} remote=${socket.remoteAddress}:${socket.remotePort}`);
+  if (pathOnly !== '/ws') { socket.destroy(); return; }
 
   // 认证: 验证查询参数中的 token
   // 每次连接时实时读取 UCI token (安装/升级可能重新生成 token)
@@ -321,7 +344,14 @@ function handleUpgrade(req, socket, head) {
     return;
   }
   {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    let url;
+    try {
+      url = new URL(rawUrl, `http://${req.headers.host || 'localhost'}`);
+    } catch (e) {
+      socket.write('HTTP/1.1 400 Bad Request\r\n\r\n');
+      socket.destroy();
+      return;
+    }
     if (!tokenMatches(url.searchParams.get('token') || '', currentToken)) {
       console.log(`[oc-config] WS auth failed from ${socket.remoteAddress}`);
       socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');

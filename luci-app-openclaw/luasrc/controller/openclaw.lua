@@ -50,6 +50,13 @@ function action_service_ctl()
 	local http = require "luci.http"
 	local sys  = require "luci.sys"
 
+	if http.getenv("REQUEST_METHOD") ~= "POST" then
+		http.status(405, "Method Not Allowed")
+		http.prepare_content("application/json")
+		http.write_json({ status = "error", message = "POST required" })
+		return
+	end
+
 	local action = http.formvalue("action") or ""
 	local allowed = { start = true, stop = true, restart = true, enable = true, disable = true }
 

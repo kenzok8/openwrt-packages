@@ -6,13 +6,15 @@
 # ============================================================================
 
 # ── 版本与路径常量 ─────────────────────────────────────────────────────────
-NODE_VERSION="22.16.0"
-OC_TESTED_VERSION="2026.3.13"
+NODE_VERSION="24.18.0"
+OC_TESTED_VERSION="2026.11.12"
 OC_VERSION="${OC_VERSION:-}"
 
-NODE_BASE="/opt/openclaw/node"
-OC_GLOBAL="/opt/openclaw/global"
-OC_DATA="/opt/openclaw/data"
+[ -f /usr/share/openclaw/oc-lib.sh ] && . /usr/share/openclaw/oc-lib.sh
+
+NODE_BASE="${OC_NODE_BASE:-/opt/openclaw/node}"
+OC_GLOBAL="${OC_GLOBAL:-/opt/openclaw/global}"
+OC_DATA="${OC_DATA:-/opt/openclaw/data}"
 NODE_BIN="${NODE_BASE}/bin/node"
 NPM_BIN="${NODE_BASE}/bin/npm"
 
@@ -20,6 +22,7 @@ NPM_BIN="${NODE_BASE}/bin/npm"
 NODE_MUSL_CN="https://npmmirror.com/mirrors/node"
 NODE_MUSL_UNOFFICIAL="https://unofficial-builds.nodejs.org/download/release"
 NODE_SELF_HOST="https://github.com/kenzok8/luci-app-openclaw/releases/download/node-bins"
+NODE_SELF_HOST_API="https://api.github.com/repos/kenzok8/luci-app-openclaw/releases/tags/node-bins"
 ALPINE_MIRROR="https://mirrors.aliyun.com/alpine/v3.21/main"
 ALPINE_CDN="https://dl-cdn.alpinelinux.org/alpine/v3.21/main"
 
@@ -32,13 +35,7 @@ log_err()  { echo "  [✗] $*"; }
 log_step() { echo ""; echo "=== $* ==="; }
 
 # ── OverlayFS 修复（iStoreOS Docker /opt 冲突）──────────────────────────────
-_fix_opt() {
-	mkdir -p /opt/openclaw/.probe 2>/dev/null && { rmdir /opt/openclaw/.probe 2>/dev/null; return 0; }
-	[ -d /overlay/upper/opt ] && mkdir -p /overlay/upper/opt/openclaw 2>/dev/null && \
-		mount --bind /overlay/upper/opt /opt 2>/dev/null && return 0
-	return 1
-}
-_fix_opt
+type oc_fix_opt >/dev/null 2>&1 && oc_fix_opt || true
 
 # ── 基础工具 ───────────────────────────────────────────────────────────────
 ensure_dir() { [ -d "$1" ] && return 0; mkdir -p "$1" 2>/dev/null || { log_err "无法创建目录: $1"; return 1; }; }
@@ -197,9 +194,9 @@ install_git() {
 	command -v git >/dev/null 2>&1 && return 0
 	log_warn "未检测到 git，正在尝试安装..."
 
-	# 1) opkg
-	opkg install git git-http 2>/dev/null | tail -2 || true
-	command -v git >/dev/null 2>&1 && { log_ok "git 已通过 opkg 安装"; return 0; }
+	# 1) 系统包管理器（apk / opkg）
+	oc_pkg_install git git-http 2>/dev/null | tail -2 || true
+	command -v git >/dev/null 2>&1 && { log_ok "git 已通过系统包管理器安装"; return 0; }
 
 	# 2) 从 Alpine APK 提取 git 二进制
 	local arch
@@ -240,7 +237,7 @@ install_git() {
 			fi
 			rm -rf "$tmp"
 
-			opkg install libpcre2 2>/dev/null | tail -1 || true
+			oc_pkg_install libpcre2 2>/dev/null | tail -1 || true
 
 			if /usr/bin/git --version >/dev/null 2>&1; then
 				log_ok "git 可用: $(/usr/bin/git --version 2>/dev/null)"
@@ -288,7 +285,11 @@ ensure_node_deps() {
 	[ -e /usr/lib/libstdc++.so.6 ] || [ -e /lib/libstdc++.so.6 ] && return 0
 
 	log_warn "缺少 libstdc++.so.6，尝试安装..."
-	opkg install libstdcpp 2>/dev/null | tail -2 || true
+	if command -v apk >/dev/null 2>&1; then
+		apk add --no-cache libstdcpp6 2>/dev/null | tail -2 || apk add --no-cache libstdcpp 2>/dev/null | tail -2 || true
+	else
+		opkg install libstdcpp 2>/dev/null | tail -2 || true
+	fi
 	[ -e /usr/lib/libstdc++.so.6 ] || [ -e /lib/libstdc++.so.6 ] && return 0
 
 	# 从 Alpine 提取
@@ -316,20 +317,36 @@ ensure_node_deps() {
 	return 1
 }
 
+# 当固定版本从 node-bins 轮换淘汰时，动态查询 release 里最新的同主版本资产
+_resolve_node_bins_ver() {
+	local node_arch="$1" major="$2" meta
+	meta=$(mktemp /tmp/oc-nodebins.XXXXXX) || return 1
+	if ! _download "$NODE_SELF_HOST_API" "$meta"; then
+		rm -f "$meta"
+		return 1
+	fi
+	local best=""
+	best=$(grep -oE "node-v${major}\.[0-9]+\.[0-9]+-${node_arch}-musl\.tar\.gz" "$meta" 2>/dev/null \
+		| sed "s/^node-v//;s/-${node_arch}-musl\.tar\.gz$//" \
+		| sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+	rm -f "$meta"
+	[ -n "$best" ] && echo "$best"
+}
+
 # ── 安装 Node.js ───────────────────────────────────────────────────────────
 install_node() {
 	local node_ver="${1:-$NODE_VERSION}"
 	local node_arch; node_arch=$(detect_arch)
 	local libc; libc=$(detect_libc)
 
-	# 已安装且版本匹配则跳过
+	# 已安装且版本不低于目标版本则跳过（避免旧小版本不满足 OpenClaw engines 要求）
 	if [ -x "$NODE_BIN" ]; then
 		local cur; cur=$("$NODE_BIN" --version 2>/dev/null | sed 's/^v//')
-		if [ "$cur" = "$node_ver" ] || [ "$(echo "$cur" | cut -d. -f1)" = "$(echo "$node_ver" | cut -d. -f1)" ]; then
+		if [ -n "$cur" ] && [ "$(oc_version_gt "$node_ver" "$cur")" = "0" ]; then
 			log_ok "Node.js v${cur} 已安装，跳过下载"
 			return 0
 		fi
-		log_warn "当前 Node.js v${cur}，将更新到 v${node_ver}"
+		log_warn "当前 Node.js v${cur:-未知}，将更新到 v${node_ver}"
 	fi
 
 	log_step "下载 Node.js v${node_ver} (${node_arch}, ${libc})"
@@ -339,18 +356,33 @@ install_node() {
 	local pkg_name="$tarball"
 
 	if [ "$libc" = "musl" ]; then
+		local dl_ok=0
 		if [ "$node_arch" = "linux-arm64" ]; then
 			_download_first "$tmp_file" \
 				"${NODE_SELF_HOST}/${tarball}" \
-				"${NODE_MUSL_UNOFFICIAL}/v${node_ver}/${tarball}" || \
-				{ log_err "Node.js 下载失败"; exit 1; }
+				"${NODE_MUSL_UNOFFICIAL}/v${node_ver}/${tarball}" && dl_ok=1
 		else
 			_download_first "$tmp_file" \
 				"${NODE_MUSL_CN}/v${node_ver}/${tarball}" \
 				"${NODE_MUSL_UNOFFICIAL}/v${node_ver}/${tarball}" \
-				"${NODE_SELF_HOST}/${tarball}" || \
-				{ log_err "Node.js 下载失败"; exit 1; }
+				"${NODE_SELF_HOST}/${tarball}" && dl_ok=1
 		fi
+		# 固定版本若已被 node-bins 轮换淘汰，回退到 release 最新同主版本
+		if [ "$dl_ok" -ne 1 ]; then
+			local major="${node_ver%%.*}"
+			local fallback_ver
+			fallback_ver=$(_resolve_node_bins_ver "$node_arch" "$major")
+			if [ -n "$fallback_ver" ] && [ "$fallback_ver" != "$node_ver" ]; then
+				log_warn "v${node_ver} 下载失败，改用 node-bins 最新版本 v${fallback_ver}"
+				node_ver="$fallback_ver"
+				tarball="node-v${node_ver}-${node_arch}-musl.tar.gz"
+				pkg_name="$tarball"
+				_download_first "$tmp_file" \
+					"${NODE_SELF_HOST}/${tarball}" \
+					"${NODE_MUSL_UNOFFICIAL}/v${node_ver}/${tarball}" && dl_ok=1
+			fi
+		fi
+		[ "$dl_ok" -eq 1 ] || { log_err "Node.js 下载失败"; exit 1; }
 	else
 		local glibc_tarball="node-v${node_ver}-${node_arch}.tar.gz"
 		pkg_name="$glibc_tarball"
@@ -387,8 +419,10 @@ install_node() {
 # ── 安装 OpenClaw ──────────────────────────────────────────────────────────
 
 # npm 安装辅助：_npm_install_pkg <pkg> <registry> <npm_tmp> <install_flags> <attempt>
+# 避免管道给 tail 吃掉 npm 真实退出码
 _npm_install_pkg() {
 	local pkg="$1" registry="$2" npm_tmp="$3" flags="$4" attempt="$5"
+	local out_log="${npm_tmp}/npm-attempt-${attempt}.log" rc=0
 	log_warn "安装尝试 ${attempt}：${registry}"
 	ensure_dir "${npm_tmp}/cache"
 	ensure_dir "${npm_tmp}/logs"
@@ -403,7 +437,9 @@ _npm_install_pkg() {
 		--fetch-retry-maxtimeout=30000 \
 		--fetch-retries=2 \
 		--prefer-offline=false \
-		--no-fund --no-audit 2>&1 | tail -20
+		--no-fund --no-audit > "$out_log" 2>&1 || rc=$?
+	tail -20 "$out_log" 2>/dev/null || true
+	return $rc
 }
 
 _finish_openclaw_install() {
@@ -447,9 +483,7 @@ install_openclaw() {
 	fi
 
 	# 第一次：npmmirror（国内最快）
-	_npm_install_pkg "$oc_pkg" "https://registry.npmmirror.com" "$npm_tmp" "$install_flags" 1
-
-	if [ -n "$(find_oc_entry)" ]; then
+	if _npm_install_pkg "$oc_pkg" "https://registry.npmmirror.com" "$npm_tmp" "$install_flags" 1 && [ -n "$(find_oc_entry)" ]; then
 		_finish_openclaw_install "$npm_tmp"
 		return 0
 	fi
@@ -459,9 +493,7 @@ install_openclaw() {
 	rm -rf "${OC_GLOBAL}/lib/node_modules/openclaw" 2>/dev/null || true
 	rm -rf "${npm_tmp}/cache" 2>/dev/null || true
 
-	_npm_install_pkg "$oc_pkg" "https://registry.npmjs.org" "$npm_tmp" "$install_flags" 2
-
-	if [ -n "$(find_oc_entry)" ]; then
+	if _npm_install_pkg "$oc_pkg" "https://registry.npmjs.org" "$npm_tmp" "$install_flags" 2 && [ -n "$(find_oc_entry)" ]; then
 		_finish_openclaw_install "$npm_tmp"
 		return 0
 	fi
@@ -487,37 +519,19 @@ init_openclaw() {
 	OPENCLAW_CONFIG_PATH="${OC_DATA}/.openclaw/openclaw.json" \
 	"$NODE_BIN" "$oc_entry" onboard --non-interactive --accept-risk --tools-profile coding 2>/dev/null || true
 
-	# OpenWrt 适配：写入推荐配置
+	# OpenWrt 适配：单次 Node 调用写入推荐配置
 	local cfg="${OC_DATA}/.openclaw/openclaw.json"
-	if [ -f "$cfg" ]; then
-		local tok
-		tok=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' | head -c 48)
-		for kv in \
-			"gateway.port=18789" \
-			"gateway.bind=lan" \
-			"gateway.mode=local" \
-			"gateway.auth.mode=token" \
-			"gateway.auth.token=${tok}" \
-			"gateway.controlUi.allowInsecureAuth=true" \
-			"gateway.controlUi.dangerouslyDisableDeviceAuth=true" \
-			"gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback=true" \
-			"gateway.tailscale.mode=off" \
-			"acp.dispatch.enabled=false" \
-			"tools.profile=coding"; do
-			local k="${kv%%=*}" v="${kv#*=}"
-			_JS_KEY="$k" _JS_VAL="$v" "$NODE_BIN" -e "
-const fs=require('fs'),cfg=process.env._JS_KEY.split('.'),v=process.env._JS_VAL;
-let d={};try{d=JSON.parse(fs.readFileSync('${cfg}','utf8'));}catch(e){}
-let o=d;for(let i=0;i<cfg.length-1;i++){if(!o[cfg[i]]||typeof o[cfg[i]]!=='object')o[cfg[i]]={};o=o[cfg[i]];}
-try{o[cfg[cfg.length-1]]=JSON.parse(v);}catch(e){o[cfg[cfg.length-1]]=v;}
-fs.writeFileSync('${cfg}',JSON.stringify(d,null,2));
-" 2>/dev/null
-		done
-		# 同步 token 到 UCI
-		uci set openclaw.main.token="$tok" 2>/dev/null || true
-		uci commit openclaw 2>/dev/null || true
-		log_ok "配置初始化完成"
-	fi
+	[ -f "$cfg" ] || echo '{}' > "$cfg"
+	local tok
+	tok=$(oc_rand_hex 24) || { log_err "生成随机网关令牌失败"; return 1; }
+	"$NODE_BIN" /usr/share/openclaw/oc-json.mjs init-defaults "$tok" --file "$cfg" 2>/dev/null || {
+		log_err "初始化 openclaw.json 失败"
+		return 1
+	}
+	# 同步 token 到 UCI
+	uci set openclaw.main.token="$tok" 2>/dev/null || true
+	uci commit openclaw 2>/dev/null || true
+	log_ok "配置初始化完成"
 
 	chown -R openclaw:openclaw "$OC_DATA" "$OC_GLOBAL" "$NODE_BASE" 2>/dev/null || true
 }
@@ -609,17 +623,24 @@ cmd_upgrade() {
 		npm_tmp="${OC_DATA}/.npm-$$"
 	fi
 
-	_npm_install_pkg "openclaw@latest" "https://registry.npmmirror.com" "$npm_tmp" "$install_flags" 1
-
-	# 验证，失败则切换官方源
-	if [ -z "$(find_oc_entry)" ]; then
-		log_warn "切换到官方源重试..."
+	local upgrade_ok=0
+	if _npm_install_pkg "openclaw@latest" "https://registry.npmmirror.com" "$npm_tmp" "$install_flags" 1; then
+		upgrade_ok=1
+	else
+		log_warn "npmmirror 升级失败，切换到官方源重试..."
 		rm -rf "${npm_tmp}/cache" 2>/dev/null || true
-		_npm_install_pkg "openclaw@latest" "https://registry.npmjs.org" "$npm_tmp" "$install_flags" 2
+		if _npm_install_pkg "openclaw@latest" "https://registry.npmjs.org" "$npm_tmp" "$install_flags" 2; then
+			upgrade_ok=1
+		fi
 	fi
 
 	rm -rf "$npm_tmp" 2>/dev/null || true
 	cleanup_git
+
+	if [ "$upgrade_ok" -ne 1 ] || [ -z "$(find_oc_entry)" ]; then
+		log_err "OpenClaw 升级失败（已尝试 npmmirror 和 npmjs.org）"
+		exit 1
+	fi
 
 	local ver; ver=$("$NODE_BIN" "$(find_oc_entry)" --version 2>/dev/null | tr -d '[:space:]')
 	log_ok "当前版本: v${ver}"
@@ -679,8 +700,18 @@ cmd_setup_offline() {
 
 	rm -rf "$NODE_BASE" 2>/dev/null
 	ensure_dir "$NODE_BASE"
-	tar --strip-components=1 -zxf "$node_pkg" -C "$NODE_BASE" 2>/dev/null || \
-		{ log_err "Node.js 解压失败"; exit 1; }
+	local tar_flag="-zxf"
+	case "$node_pkg" in
+		*.tar.xz) tar_flag="-Jxf" ;;
+	esac
+	if ! tar --strip-components=1 $tar_flag "$node_pkg" -C "$NODE_BASE" 2>/dev/null; then
+		local xtmp="/tmp/oc-node-extract-$$"
+		ensure_dir "$xtmp"
+		tar $tar_flag "$node_pkg" -C "$xtmp" 2>/dev/null || { rm -rf "$xtmp"; log_err "Node.js 解压失败"; exit 1; }
+		local topdir; topdir=$(ls "$xtmp" | head -1)
+		[ -d "$xtmp/$topdir" ] && mv "$xtmp/$topdir"/* "$NODE_BASE"/ 2>/dev/null
+		rm -rf "$xtmp"
+	fi
 	ensure_node_deps || exit 1
 	log_ok "Node.js $("$NODE_BIN" --version 2>/dev/null) 安装成功"
 
@@ -727,7 +758,7 @@ case "${1:-}" in
 		echo "  setup-offline  从本地文件安装"
 		echo ""
 		echo "环境变量:"
-		echo "  OC_VERSION     指定安装版本 (如 2026.3.13)"
+		echo "  OC_VERSION     指定安装版本 (如 ${OC_TESTED_VERSION})"
 		exit 1
 		;;
 esac

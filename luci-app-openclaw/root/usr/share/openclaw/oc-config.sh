@@ -50,14 +50,14 @@ ocjson() {
 
 oc_cmd() {
 	if [ -n "$OC_ENTRY" ] && [ -x "$NODE_BIN" ]; then
-		"$NODE_BIN" "$OC_ENTRY" "$@" 2>&1
+		"$NODE_BIN" "$OC_ENTRY" "$@"
 		local rc=$?
 		# 修复权限: oc_cmd 以 root 运行但配置文件应属于 openclaw 用户
 		chown openclaw:openclaw "$CONFIG_FILE" 2>/dev/null || true
 		chown openclaw:openclaw "${CONFIG_FILE}.bak" 2>/dev/null || true
 		return $rc
 	else
-		echo "ERROR: OpenClaw 未安装或 Node.js 不可用"
+		echo "ERROR: OpenClaw 未安装或 Node.js 不可用" >&2
 		return 1
 	fi
 }
@@ -67,8 +67,8 @@ json_get() {
 	ocjson get "$1" 2>/dev/null
 }
 
-json_set() {
-	local key="$1" value="$2" parent_dir
+_ensure_config_writable() {
+	local parent_dir
 	if [ ! -f "$CONFIG_FILE" ]; then
 		parent_dir=$(dirname "$CONFIG_FILE")
 		mkdir -p "$parent_dir" 2>/dev/null || {
@@ -87,7 +87,19 @@ json_set() {
 		echo "HINT: 请运行: chmod 644 $CONFIG_FILE" >&2
 		return 1
 	}
-	ocjson set "$key" "$value" || { echo "ERROR: JSON 写入失败" >&2; return 1; }
+	return 0
+}
+
+json_set() {
+	_ensure_config_writable || return 1
+	ocjson set "$1" "$2" || { echo "ERROR: JSON 写入失败" >&2; return 1; }
+	return 0
+}
+
+# 写入布尔/数字等原生 JSON 类型，避免 strict schema 把 "18789"/"true" 判错
+json_set_typed() {
+	_ensure_config_writable || return 1
+	ocjson set-typed "$1" "$2" || { echo "ERROR: JSON 写入失败" >&2; return 1; }
 	return 0
 }
 
@@ -1167,7 +1179,7 @@ configure_qq() {
 		if [ $add_rc -ne 0 ]; then
 			echo -e "  ${YELLOW}CLI 配置未成功，尝试直接写入配置文件...${NC}"
 			# 回退: 直接写入 JSON 配置
-			json_set channels.qqbot.enabled true
+			json_set_typed channels.qqbot.enabled true
 			json_set channels.qqbot.appId "$qq_appid"
 			json_set channels.qqbot.clientSecret "$qq_secret"
 			chown openclaw:openclaw "$CONFIG_FILE" 2>/dev/null || true
@@ -1312,14 +1324,14 @@ configure_feishu() {
 	if ! command -v python3 >/dev/null 2>&1; then
 		echo -e "  ${YELLOW}⚠️  飞书插件需要 Python 3 支持${NC}"
 		echo -e "  ${CYAN}正在尝试安装 python3-light...${NC}"
-		opkg update >/dev/null 2>&1
+		command -v opkg >/dev/null 2>&1 && opkg update >/dev/null 2>&1 || true
 		# 使用 python3-light 减少安装体积 (约 2MB vs 完整版 30MB+)
-		opkg install python3-light 2>&1 | tail -5 || true
+		oc_pkg_install python3-light 2>&1 | tail -5 || true
 		if command -v python3 >/dev/null 2>&1; then
 			echo -e "  ${GREEN}✅ Python 3 安装成功${NC}"
 		else
 			echo -e "  ${RED}❌ Python 3 安装失败${NC}"
-			echo -e "  ${YELLOW}请手动安装: opkg install python3-light${NC}"
+			echo -e "  ${YELLOW}请手动安装: apk add python3-light 或 opkg install python3-light${NC}"
 			echo ""
 			prompt_with_default "是否继续尝试安装飞书? (y/n)" "n" continue_install
 			if ! confirm_yes "$continue_install"; then
@@ -1668,12 +1680,12 @@ reset_to_defaults() {
 			if [ "$confirm" = "yes" ]; then
 				echo ""
 				echo -e "  ${CYAN}正在重置网关设置...${NC}"
-				json_set gateway.port 18789 2>&1
+				json_set_typed gateway.port 18789 2>&1
 				json_set gateway.bind lan 2>&1
 				json_set gateway.mode local 2>&1
-				json_set gateway.controlUi.allowInsecureAuth true 2>&1
-				json_set gateway.controlUi.dangerouslyDisableDeviceAuth true 2>&1
-				json_set gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback true 2>&1
+				json_set_typed gateway.controlUi.allowInsecureAuth true 2>&1
+				json_set_typed gateway.controlUi.dangerouslyDisableDeviceAuth true 2>&1
+				json_set_typed gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback true 2>&1
 				json_set gateway.tailscale.mode off 2>&1
 				echo -e "  ${GREEN}✅ 网关设置已恢复默认${NC}"
 				ask_restart
@@ -1807,18 +1819,8 @@ reset_to_defaults() {
 
 				echo -e "  ${CYAN}[5/5] 应用 OpenWrt 适配配置...${NC}"
 				local new_token
-				new_token=$(head -c 24 /dev/urandom | hexdump -e '24/1 "%02x"' 2>/dev/null || dd if=/dev/urandom bs=24 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n' | head -c 48)
-				json_set gateway.port 18789
-				json_set gateway.bind lan
-				json_set gateway.mode local
-				json_set gateway.auth.mode token
-				json_set gateway.auth.token "$new_token"
-				json_set gateway.controlUi.allowInsecureAuth true
-				json_set gateway.controlUi.dangerouslyDisableDeviceAuth true
-				json_set gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback true
-				json_set gateway.tailscale.mode off
-				json_set acp.dispatch.enabled false
-				json_set tools.profile coding
+				new_token=$(oc_rand_hex 24) || { echo -e "  ${RED}❌ 生成随机令牌失败${NC}"; return 1; }
+				ocjson init-defaults "$new_token" || { echo -e "  ${RED}❌ 写入默认配置失败${NC}"; return 1; }
 
 				# 同步 token 到 UCI
 				. /lib/functions.sh 2>/dev/null || true
@@ -1953,32 +1955,31 @@ backup_restore_menu() {
 				echo -e "  ${YELLOW}⚠️  这会还原备份中的所有配置和数据文件到原路径！${NC}"
 				prompt_with_default "确认恢复? (y/N)" "N" confirm_restore
 				if [ "$confirm_restore" = "y" ] || [ "$confirm_restore" = "Y" ]; then
-					# 验证备份中 openclaw.json 有效
-					local tmp_json="/tmp/oc-restore-check.json"
-					tar -xzf "$latest" --wildcards '*/openclaw.json' -O > "$tmp_json" 2>/dev/null
-					if [ ! -s "$tmp_json" ] || ! ocjson --file "$tmp_json" check 2>/dev/null; then
-						rm -f "$tmp_json"
-						echo -e "  ${RED}❌ 备份中的配置文件无效，恢复已取消${NC}"
+					# BusyBox tar 无 --wildcards/--strip-components，先解压到临时目录校验再还原
+					local tmp_restore restored_cfg payload_dir
+					tmp_restore=$(mktemp -d /tmp/oc-restore.XXXXXX) || { echo -e "  ${RED}❌ 无法创建临时目录${NC}"; return 1; }
+					if ! tar -xzf "$latest" -C "$tmp_restore" 2>/dev/null; then
+						rm -rf "$tmp_restore"
+						echo -e "  ${RED}❌ 备份压缩包解压失败${NC}"
 					else
-						rm -f "$tmp_json"
-						# 备份当前配置
-						cp -f "$CONFIG_FILE" "${CONFIG_FILE}.pre-restore" 2>/dev/null
-						# 获取备份名前缀
-						local backup_name=$(tar -tzf "$latest" 2>/dev/null | head -1 | cut -d/ -f1)
-						if [ -z "$backup_name" ]; then
-							echo -e "  ${RED}❌ 备份文件格式无法识别${NC}"
+						restored_cfg=$(find "$tmp_restore" -name 'openclaw.json' -type f | head -1)
+						if [ -z "$restored_cfg" ] || [ ! -s "$restored_cfg" ] || ! ocjson --file "$restored_cfg" check 2>/dev/null; then
+							rm -rf "$tmp_restore"
+							echo -e "  ${RED}❌ 备份中的配置文件无效，恢复已取消${NC}"
 						else
+							cp -f "$CONFIG_FILE" "${CONFIG_FILE}.pre-restore" 2>/dev/null
 							echo -e "  ${DIM}正在还原文件...${NC}"
-							# 停止服务
-							/etc/init.d/openclaw stop >/dev/null 2>&1
-							sleep 2
-							# 提取 payload 到根目录 (还原到原始绝对路径)
-							tar -xzf "$latest" --strip-components=3 -C / "${backup_name}/payload/posix/" 2>&1
-							# 修复权限
-							chown -R openclaw:openclaw /opt/openclaw/data/.openclaw 2>/dev/null
+							payload_dir=$(find "$tmp_restore" -type d -path '*/payload/posix' | head -1)
+							if [ -n "$payload_dir" ] && [ -d "${payload_dir}/opt/openclaw" ]; then
+								cp -a "${payload_dir}/opt/openclaw/." /opt/openclaw/ 2>/dev/null
+							else
+								cp -f "$restored_cfg" "$CONFIG_FILE"
+							fi
+							rm -rf "$tmp_restore"
+							chown -R openclaw:openclaw "$OC_STATE_DIR" 2>/dev/null
 							echo -e "  ${GREEN}✅ 配置和数据已完整恢复！原配置已保存为 openclaw.json.pre-restore${NC}"
 							echo ""
-							prompt_with_default "是否重启服务使配置生效? (Y/n)" "Y" do_restart
+							prompt_with_default "是否重启 Gateway 使配置生效? (Y/n)" "Y" do_restart
 							if [ "$do_restart" != "n" ] && [ "$do_restart" != "N" ]; then
 								restart_gateway
 							fi
@@ -2080,12 +2081,23 @@ advanced_menu() {
 				echo ""
 				prompt_with_default "请输入 Gateway 端口" "$gw_port" new_port
 				if [ -n "$new_port" ] && [ "$new_port" != "$gw_port" ]; then
-					json_set "gateway.port" "$new_port"
-					# 同步到 UCI
-					uci set openclaw.main.port="$new_port" 2>/dev/null
-					uci commit openclaw 2>/dev/null
-					echo -e "  ${GREEN}✅ 端口已设置为 ${new_port}${NC}"
-					ask_restart
+					case "$new_port" in
+						''|*[!0-9]*)
+							echo -e "  ${YELLOW}无效端口，请输入 1-65535 之间的数字${NC}"
+							;;
+						*)
+							if [ "$new_port" -lt 1 ] || [ "$new_port" -gt 65535 ]; then
+								echo -e "  ${YELLOW}端口超出范围 (1-65535)${NC}"
+							else
+								json_set_typed "gateway.port" "$new_port"
+								# 同步到 UCI
+								uci set openclaw.main.port="$new_port" 2>/dev/null
+								uci commit openclaw 2>/dev/null
+								echo -e "  ${GREEN}✅ 端口已设置为 ${new_port}${NC}"
+								ask_restart
+							fi
+							;;
+					esac
 				fi
 				;;
 			2)
@@ -2143,7 +2155,7 @@ advanced_menu() {
 				prompt_with_default "请输入设置" "$acp_dispatch" new_acp
 				case "$new_acp" in
 					true|false)
-						json_set "acp.dispatch.enabled" "$new_acp"
+						json_set_typed "acp.dispatch.enabled" "$new_acp"
 						echo -e "  ${GREEN}✅ ACP Dispatch 已设置为 ${new_acp}${NC}"
 						ask_restart
 						;;
@@ -2192,10 +2204,15 @@ advanced_menu() {
 				echo ""
 				prompt_with_default "请输入备份文件路径" "" import_path
 				if [ -n "$import_path" ] && [ -f "$import_path" ]; then
-					cp "$import_path" "$CONFIG_FILE"
-					chown openclaw:openclaw "$CONFIG_FILE"
-					echo -e "  ${GREEN}✅ 配置已导入${NC}"
-					ask_restart
+					if ! ocjson --file "$import_path" check 2>/dev/null; then
+						echo -e "  ${RED}❌ 导入文件不是合法 JSON，已取消${NC}"
+					else
+						[ -f "$CONFIG_FILE" ] && cp -f "$CONFIG_FILE" "${CONFIG_FILE}.pre-import" 2>/dev/null
+						cp "$import_path" "$CONFIG_FILE"
+						chown openclaw:openclaw "$CONFIG_FILE" 2>/dev/null || true
+						echo -e "  ${GREEN}✅ 配置已导入${NC}"
+						ask_restart
+					fi
 				else
 					echo -e "  ${YELLOW}文件不存在${NC}"
 				fi

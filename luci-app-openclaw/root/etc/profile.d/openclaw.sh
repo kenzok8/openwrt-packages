@@ -21,16 +21,10 @@ esac
 # 设置 Node.js ICU 数据路径
 export NODE_ICU_DATA="${NODE_BASE}/share/icu"
 
-# 设置 OpenClaw 核心环境变量
-# 这些变量确保 openclaw 命令使用正确的配置路径
+# 设置 OpenClaw 核心环境变量（不覆盖全局 HOME，避免污染 root 的 SSH/Git 路径）
 export OPENCLAW_HOME="$OC_DATA"
 export OPENCLAW_STATE_DIR="${OC_DATA}/.openclaw"
 export OPENCLAW_CONFIG_PATH="${OC_DATA}/.openclaw/openclaw.json"
-
-# 设置 HOME 为 OpenClaw 数据目录
-# 这是解决 Issue #42 的关键：确保 OpenClaw CLI 使用正确的配置路径
-# 注意：这会影响 cd ~ 等行为，但为了配置一致性是必要的
-export HOME="$OC_DATA"
 
 # 创建便捷别名：用户可直接运行 openclaw 命令
 if [ -x "${OC_GLOBAL}/bin/openclaw" ] || [ -x "${NODE_BASE}/bin/openclaw" ]; then

@@ -2,6 +2,7 @@
 	"luci-app-openclaw": {
 		"description": "Grant access for luci-app-openclaw",
 		"read": {
+			"cgi-io": ["exec"],
 			"uci": ["openclaw"],
 			"ubus": {
 				"service": ["list"],
@@ -9,7 +10,6 @@
 			},
 			"file": {
 				"/usr/share/openclaw/luci-helper": ["exec"],
-				"/etc/init.d/openclaw": ["exec"],
 				"/usr/share/openclaw/VERSION": ["read"],
 				"/tmp/openclaw-setup.log": ["read"],
 				"/tmp/openclaw-setup.exit": ["read"],

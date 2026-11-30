@@ -31,10 +31,29 @@ function modeLabel(mode) {
 
 function buildTokenUrl(base, tokenName, token) {
 	if (!base) return '';
-	var url = base;
-	if (url.indexOf('://') < 0) url = 'http://' + url;
-	if (token) url += (url.indexOf('?') >= 0 ? '&' : '?') + tokenName + '=' + encodeURIComponent(token);
-	return url;
+	var raw = String(base).trim();
+	if (!raw || /\s/.test(raw)) return '';
+	/* 拒绝 javascript:/data:/file: 等非 http(s) 协议，仅裸 host[:port] 允许补 http:// */
+	if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https?:\/\//i.test(raw)) {
+		if (!/^[a-z0-9.-]+:\d+(\/.*)?$/i.test(raw)) return '';
+	}
+	var urlStr = /^https?:\/\//i.test(raw) ? raw : ('http://' + raw);
+	try {
+		var u = new URL(urlStr);
+		if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+		if (!u.hostname) return '';
+		if (token && tokenName) u.searchParams.set(tokenName, token);
+		return u.toString();
+	} catch (e) {
+		return '';
+	}
+}
+
+function validPort(v) {
+	var s = String(v == null ? '' : v).trim();
+	if (!/^\d+$/.test(s)) return false;
+	var n = parseInt(s, 10);
+	return n >= 1 && n <= 65535;
 }
 
 /* ── Logo: reuse bundled OpenClaw icon ── */
@@ -69,32 +88,45 @@ function statusSpan(color, text) {
 	return E('span', { 'style': 'color:' + color }, [text]);
 }
 
+/* 从宿主主题读取不透明表面背景色，避免 Argon 深色等未定义 --background-color-high 的主题落回白底 */
+function resolveSurfaceBg() {
+	var selectors = ['#maincontent', '.main-right', 'body', 'html'];
+	for (var i = 0; i < selectors.length; i++) {
+		var el = document.querySelector(selectors[i]);
+		if (!el) continue;
+		var bg = window.getComputedStyle(el).backgroundColor;
+		if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') return bg;
+	}
+	return '';
+}
+
 /* ── CSS: inherit page theme, zero custom dark rules ── */
 var CSS = '\
 *,*::before,*::after{box-sizing:border-box}\
-#oc-app{margin:0;padding:0;width:100%;color:inherit}\
-.oc-header{padding:6px 0 4px;display:flex;align-items:center;gap:10px}\
+#oc-app{margin:0;padding:16px 20px;width:100%;color:inherit;background:var(--oc-surface,transparent);border-radius:10px}\
+.oc-header{padding:4px 0 10px;display:flex;align-items:center;gap:10px}\
 .oc-header h2{margin:0;font-size:20px;font-weight:600;color:inherit}\
 .oc-header .sub{font-size:11px;opacity:.5;margin-top:2px;letter-spacing:.3px}\
 .oc-header>*,.oc-header h2,.oc-header .sub{background:transparent!important;box-shadow:none!important;border:none!important;border-radius:0!important;padding:0!important;margin:0!important}\
-.oc-tabs{display:flex;border-bottom:2px solid currentColor;border-bottom-color:rgba(128,128,128,.25);overflow:hidden}\
-.oc-tab{padding:10px 18px;font-size:13px;font-weight:500;opacity:.55;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s;white-space:nowrap;user-select:none;color:inherit}\
-.oc-tab:hover{opacity:.85}\
+.oc-tabs{display:flex;border-bottom:2px solid currentColor;border-bottom-color:rgba(128,128,128,.25);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}\
+.oc-tabs::-webkit-scrollbar{display:none}\
+.oc-tab{padding:10px 18px;font-size:13px;font-weight:500;opacity:.6;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s;white-space:nowrap;user-select:none;color:inherit}\
+.oc-tab:hover{opacity:.88}\
 .oc-tab.active{opacity:1;border-bottom-color:var(--primary,#5e72e4)}\
 .oc-panel{display:none;padding:20px 0}\
 .oc-panel.active{display:block}\
 .oc-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}\
-.oc-card{border:1px solid rgba(128,128,128,.2);border-radius:10px;padding:14px 16px}\
-.oc-card .lbl{font-size:11px;opacity:.55;letter-spacing:.3px}\
+.oc-card{border:1px solid rgba(128,128,128,.22);border-radius:10px;padding:14px 16px}\
+.oc-card .lbl{font-size:11px;opacity:.6;letter-spacing:.3px}\
 .oc-card .val{font-size:22px;font-weight:700;margin-top:4px;line-height:1.2}\
 .oc-card .val.sm{font-size:15px;font-weight:600}\
-.oc-badge{display:inline-block;padding:3px 14px;border-radius:20px;font-size:12px;font-weight:600}\
-.oc-badge-run{background:#e8f5e9;color:#2e7d32}\
-.oc-badge-stop{background:#ffebee;color:#c62828}\
-.oc-badge-start{background:#fff8e1;color:#f57f17}\
-.oc-badge-off{opacity:.5}\
-.oc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}\
-.oc-dot-g{background:#2e7d32}.oc-dot-r{background:#c62828}.oc-dot-y{background:#f57f17}.oc-dot-x{background:#9e9e9e}\
+.oc-badge{display:inline-flex;align-items:center;padding:3px 12px;border-radius:20px;font-size:12px;font-weight:600}\
+.oc-badge-run{background:rgba(46,160,67,.16);color:#2e9a45;border:1px solid rgba(46,160,67,.28)}\
+.oc-badge-stop{background:rgba(220,53,69,.15);color:#d93848;border:1px solid rgba(220,53,69,.28)}\
+.oc-badge-start{background:rgba(245,158,11,.16);color:#d97706;border:1px solid rgba(245,158,11,.3)}\
+.oc-badge-off{background:rgba(128,128,128,.14);color:inherit;opacity:.7;border:1px solid rgba(128,128,128,.22)}\
+.oc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;flex-shrink:0}\
+.oc-dot-g{background:#2e9a45}.oc-dot-r{background:#d93848}.oc-dot-y{background:#d97706}.oc-dot-x{background:#9e9e9e}\
 .oc-info{border:1px solid rgba(128,128,128,.2);border-radius:10px;padding:0;overflow:hidden;margin-bottom:20px}\
 .oc-info-title{padding:12px 18px;font-size:13px;font-weight:600;opacity:.7;border-bottom:1px solid rgba(128,128,128,.15)}\
 .oc-info table{width:100%;border-collapse:collapse}\
@@ -123,8 +155,9 @@ var CSS = '\
 .oc-log-st{font-size:12px}\
 .oc-log{background:#1e1e2e;color:#cdd6f4;padding:14px 16px;border-radius:8px;font-family:Consolas,Monaco,"Courier New",monospace;font-size:12px;line-height:1.6;max-height:380px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;border:1px solid #313244}\
 .oc-log-result{margin-top:10px;padding:12px 16px;border-radius:8px;font-size:13px}\
-.oc-log-ok{background:#e8f5e9;border:1px solid #c8e6c9;color:#2e7d32}\
-.oc-log-fail{background:#ffebee;border:1px solid #ffcdd2;color:#c62828}\
+.oc-log-ok{background:rgba(46,160,67,.14);border:1px solid rgba(46,160,67,.3);color:#2e9a45}\
+.oc-log-fail{background:rgba(220,53,69,.14);border:1px solid rgba(220,53,69,.3);color:#d93848}\
+.oc-release-notes{max-height:200px;overflow:auto;font-size:12px;background:rgba(128,128,128,.12);color:inherit;padding:12px;border-radius:6px;white-space:pre-wrap;word-break:break-word;border:1px solid rgba(128,128,128,.2)}\
 .oc-form{border:1px solid rgba(128,128,128,.2);border-radius:10px;overflow:hidden;margin-bottom:20px}\
 .oc-form-title{padding:12px 18px;font-size:13px;font-weight:600;opacity:.7;border-bottom:1px solid rgba(128,128,128,.15)}\
 .oc-form-body{padding:6px 18px}\
@@ -133,20 +166,18 @@ var CSS = '\
 .oc-form-lbl{width:120px;font-size:13px;font-weight:500;opacity:.7;flex-shrink:0}\
 .oc-form-ctl{flex:1;min-width:0}\
 .oc-form-ctl input,.oc-form-ctl select{padding:7px 10px;border:1px solid rgba(128,128,128,.3);border-radius:6px;font-size:13px;width:100%;max-width:260px;outline:none;transition:border-color .2s;background:transparent;color:inherit}\
+.oc-form-ctl select option{background:var(--oc-surface,var(--background-color-high,#fff));color:inherit}\
 .oc-form-ctl input:focus,.oc-form-ctl select:focus{border-color:var(--primary,#5e72e4)}\
-.oc-form-hint{font-size:11px;opacity:.5;margin-top:3px}\
+.oc-form-hint{font-size:11px;opacity:.55;margin-top:3px}\
 .oc-iframe-wrap{border:2px solid rgba(128,128,128,.2);border-radius:10px;overflow:hidden;margin-top:10px}\
 .oc-iframe-wrap iframe{width:100%;height:650px;border:none;display:block}\
-.oc-iframe-msg{padding:48px;text-align:center;opacity:.55;font-size:14px;line-height:1.8}\
+.oc-iframe-msg{padding:48px;text-align:center;opacity:.65;font-size:14px;line-height:1.8}\
 .oc-iframe-msg .icon{font-size:36px;margin-bottom:12px}\
-.oc-dialog-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:transparent;z-index:10000;display:flex;align-items:center;justify-content:center}\
-.oc-dialog{background:var(--background-color-low,var(--background-color,#fff));border-radius:12px;padding:24px;max-width:440px;width:92%;box-shadow:0 8px 32px rgba(0,0,0,.18);border:1px solid rgba(128,128,128,.2)}\
-.oc-dialog h3{margin:0 0 16px;font-size:16px}\
-.oc-dialog-opt{padding:12px 14px;border:2px solid rgba(128,128,128,.2);border-radius:8px;margin-bottom:10px;cursor:pointer;transition:all .2s}\
-.oc-dialog-opt:hover{border-color:rgba(128,128,128,.5)}\
-.oc-dialog-opt.sel{border-color:var(--primary,#5e72e4)}\
+.oc-dialog-opt{padding:12px 14px;border:2px solid rgba(128,128,128,.25);border-radius:8px;margin-bottom:10px;cursor:pointer;transition:all .2s}\
+.oc-dialog-opt:hover{border-color:rgba(128,128,128,.55)}\
+.oc-dialog-opt.sel{border-color:var(--primary,#5e72e4);background:rgba(94,114,228,.08)}\
 .oc-dialog-opt strong{display:block;font-size:13px}\
-.oc-dialog-opt small{font-size:11px;opacity:.55;display:block;margin-top:3px}\
+.oc-dialog-opt small{font-size:11px;opacity:.65;display:block;margin-top:3px}\
 .oc-dialog-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}\
 .oc-switch{position:relative;display:inline-block;width:44px;height:24px}\
 .oc-switch input{opacity:0;width:0;height:0}\
@@ -155,14 +186,14 @@ var CSS = '\
 .oc-switch input:checked+.slider{background:var(--primary,#5e72e4)}\
 .oc-switch input:checked+.slider:before{transform:translateX(20px)}\
 .oc-more-wrap{position:relative;display:inline-block}\
-.oc-more-menu{position:fixed;border:1px solid rgba(128,128,128,.2);border-radius:10px;box-shadow:0 -4px 20px rgba(0,0,0,.15);min-width:190px;z-index:9999;display:none;overflow:hidden;padding:4px 0;background:var(--background-color-low,#f8f8f8)}\
+.oc-more-menu{position:fixed;border:1px solid rgba(128,128,128,.28);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.28);min-width:190px;z-index:9999;display:none;overflow:hidden;padding:4px 0;background:var(--oc-surface,var(--background-color-high,#fff));color:inherit}\
 .oc-more-item{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:13px;cursor:pointer;border:none;background:none;width:100%;text-align:left;transition:background .12s;color:inherit}\
-.oc-more-item:hover{background:rgba(128,128,128,.1)}\
-.oc-more-item.danger{color:inherit;background:none}\
-.oc-more-item.danger:hover{background:rgba(128,128,128,.1)}\
-.oc-more-sep{height:1px;background:rgba(128,128,128,.15);margin:4px 0}\
+.oc-more-item:hover{background:rgba(128,128,128,.14)}\
+.oc-more-item.oc-advanced{color:inherit;background:none}\
+.oc-more-item.oc-advanced:hover{background:rgba(128,128,128,.14)}\
+.oc-more-sep{height:1px;background:rgba(128,128,128,.18);margin:4px 0}\
 @media(max-width:768px){\
-#oc-app{padding:0 10px;overflow-x:hidden}\
+#oc-app{padding:12px 10px;overflow-x:hidden}\
 .oc-tabs{max-width:100%}\
 .oc-header{padding:8px 0;gap:10px}\
 .oc-header h2{font-size:16px}\
@@ -204,9 +235,10 @@ return view.extend({
 	render: function(data) {
 		var st = data[1] || {};
 		this._st = st;
-		this._setupTimer = null;
-		this._upgradeTimer = null;
+		this._jobTimer = null;
 		this._tabEls = {};
+		this._consoleSig = null;
+		this._terminalSig = null;
 
 		var contentEl = E('div', { 'id': 'oc-content' }, [
 			this._overview(st),
@@ -222,6 +254,8 @@ return view.extend({
 			this._tabBar(),
 			contentEl
 		]);
+		var surface = resolveSurfaceBg();
+		if (surface) app.style.setProperty('--oc-surface', surface);
 
 		this._switchTab('overview');
 		poll.add(L.bind(this._poll, this), 5);
@@ -363,7 +397,7 @@ return view.extend({
 			'click': function() { self._svcCtl('restart'); }
 		}, ['🔄 ' + _('重启')]));
 
-		/* 设置齿轮：只放低频操作（重装 / 卸载） */
+		/* 设置齿轮：放低频操作（检查更新 / 源码安装 / 卸载） */
 		var gearWrap = E('div', { 'class': 'oc-more-wrap' });
 		gearWrap.appendChild(E('button', {
 			'class': 'oc-btn oc-btn-g oc-btn-icon', 'title': _('更多操作'),
@@ -375,14 +409,17 @@ return view.extend({
 				var rect = ev.currentTarget.getBoundingClientRect();
 				m.style.display = 'block';
 				var mh = m.offsetHeight;
-				m.style.top = (rect.top - mh - 6) + 'px';
+				var topPos = rect.top - mh - 6;
+				if (topPos < 8) topPos = rect.bottom + 6;
+				m.style.top = topPos + 'px';
 				m.style.left = 'auto';
-				m.style.right = (window.innerWidth - rect.right) + 'px';
+				m.style.right = Math.max(8, window.innerWidth - rect.right) + 'px';
 			}
 		}, ['⚙']));
 
 		gearWrap.appendChild(E('div', { 'class': 'oc-more-menu', 'id': 'oc-more-menu' }, [
-			E('div', { 'class': 'oc-more-item danger', 'click': function() { self._closeMenu(); self._showSetupDialog(); } }, ['📦 ' + _('源码安装（高级）')]),
+			E('div', { 'class': 'oc-more-item', 'id': 'oc-btn-update', 'click': function() { self._closeMenu(); self._checkUpdate(); } }, ['🔍 ' + _('检查插件更新')]),
+			E('div', { 'class': 'oc-more-item oc-advanced', 'id': 'oc-btn-source-setup', 'click': function() { self._closeMenu(); self._showSetupDialog(); } }, ['📦 ' + _('源码安装（高级）')]),
 			E('div', { 'class': 'oc-more-sep' }),
 			E('div', { 'class': 'oc-more-item', 'click': function() { self._closeMenu(); self._uninstall(); } }, ['🗑️ ' + _('卸载')])
 		]));
@@ -480,21 +517,34 @@ return view.extend({
 	_console: function(st) {
 		var panel = E('div', { 'class': 'oc-panel', 'data-panel': 'console' });
 		var container = E('div', { 'class': 'oc-iframe-wrap' });
+		this._consoleContainer = container;
+		this._renderConsole(st);
+		panel.appendChild(container);
+		return panel;
+	},
+
+	_renderConsole: function(st) {
+		var container = this._consoleContainer;
+		if (!container) return;
 		var mode = st.mode || 'remote';
+		var remoteUrl = st.remote_url || uci.get('openclaw', 'main', 'remote_url') || '';
+		var remoteToken = uci.get('openclaw', 'main', 'remote_token') || '';
+		var sig = [mode, remoteUrl, remoteToken, st.port || '18789', !!st.gateway_running].join('|');
+		if (sig === this._consoleSig) return;
+		this._consoleSig = sig;
 
 		if (mode === 'remote') {
-			var remoteUrl = st.remote_url || uci.get('openclaw', 'main', 'remote_url') || '';
-			var remoteToken = uci.get('openclaw', 'main', 'remote_token') || '';
-			if (remoteUrl) {
-				container.appendChild(E('iframe', {
-					'src': buildTokenUrl(remoteUrl, 'token', remoteToken),
+			var finalUrl = buildTokenUrl(remoteUrl, 'token', remoteToken);
+			if (finalUrl) {
+				container.replaceChildren(E('iframe', {
+					'src': finalUrl,
 					'id': 'oc-console-iframe',
 					'allow': 'clipboard-read; clipboard-write',
 					'style': 'width:100%;height:650px;border:none;display:block',
 					'loading': 'lazy'
 				}));
 			} else {
-				container.replaceChildren(iframeMsg('🖥️', _('当前为远端 Gateway 模式。'), _('请在设置中填写远端地址后打开控制台。')));
+				container.replaceChildren(iframeMsg('🖥️', _('当前为远端 Gateway 模式。'), _('请在设置中填写有效的 http(s) 远端地址后打开控制台。')));
 			}
 		} else if (st.gateway_running) {
 			var proto = window.location.protocol;
@@ -517,25 +567,37 @@ return view.extend({
 		} else {
 			container.replaceChildren(iframeMsg('🖥️', _('Web 控制台不可用。'), _('请先启动 OpenClaw 服务。')));
 		}
-		panel.appendChild(container);
-		return panel;
 	},
 
 	/* ═══ Terminal Panel ═══ */
 	_terminal: function(st) {
 		var panel = E('div', { 'class': 'oc-panel', 'data-panel': 'terminal' });
 		var container = E('div', { 'class': 'oc-iframe-wrap' });
+		this._terminalContainer = container;
+		this._renderTerminal(st);
+		panel.appendChild(container);
+		return panel;
+	},
+
+	_renderTerminal: function(st) {
+		var container = this._terminalContainer;
+		if (!container) return;
 		var mode = st.mode || 'remote';
+		var ptyPort = parseInt(st.pty_port, 10) || 18793;
+		var sig = [mode, ptyPort, !!st.pty_running].join('|');
+		if (sig === this._terminalSig) return;
+		this._terminalSig = sig;
 
 		if (mode === 'remote') {
 			container.replaceChildren(iframeMsg('⌨️', _('远端模式不启动本机配置终端。'), _('需要终端时请在远端 Gateway 主机上操作。')));
 		} else if (st.pty_running) {
 			var proto = window.location.protocol;
 			var host = window.location.hostname;
-			var ptyPort = st.pty_port || '18793';
-			var url = proto + '//' + host + ':' + ptyPort + '/';
+			var targetPort = (proto === 'https:') ? (ptyPort + 1) : ptyPort;
+			var url = proto + '//' + host + ':' + targetPort + '/';
 
 			/* Load PTY token then build iframe */
+			container.replaceChildren(iframeMsg('⏳', _('正在连接配置终端...')));
 			callHelper(['get_token']).then(function(tok) {
 				if (tok && tok.pty_token)
 					url += '?pty_token=' + encodeURIComponent(tok.pty_token);
@@ -546,12 +608,9 @@ return view.extend({
 					'loading': 'lazy'
 				}));
 			});
-			container.replaceChildren(iframeMsg('⏳', _('正在连接配置终端...')));
 		} else {
 			container.replaceChildren(iframeMsg('⌨️', _('配置终端未运行。'), _('请先启动 OpenClaw 服务。')));
 		}
-		panel.appendChild(container);
-		return panel;
 	},
 
 	/* ═══ Status Polling ═══ */
@@ -600,6 +659,9 @@ return view.extend({
 		if (startBtn) startBtn.disabled = !remoteMode && !!st.gateway_running;
 		if (stopBtn) stopBtn.disabled = !remoteMode && !st.gateway_running;
 		if (restartBtn) restartBtn.disabled = !remoteMode && !st.gateway_running;
+		/* 状态或配置变更时自动刷新控制台/终端 iframe */
+		this._renderConsole(st);
+		this._renderTerminal(st);
 	},
 
 	/* ═══ Service Control ═══ */
@@ -649,32 +711,30 @@ return view.extend({
 		var self = this;
 		var choice = 'stable';
 
-		var overlay = E('div', { 'class': 'oc-dialog-overlay', 'id': 'oc-setup-dlg' });
-		var dlg = E('div', { 'class': 'oc-dialog' }, [
-			E('h3', {}, ['📦 ' + _('源码安装（高级）')]),
-			E('p', {}, [_('源码安装会下载 Node.js 与 npm 包，对存储、内存和 swap 要求较高。资源预检不通过时会拒绝安装。')]),
-			E('p', { 'style': 'color:#c62828' }, [_('安装完成后不会自动启用或启动本机服务，需要你手动切换并确认。')]),
-			E('div', {
-				'class': 'oc-dialog-opt sel', 'id': 'oc-opt-stable',
-				'click': function() { choice = 'stable'; self._selOpt('stable'); }
-			}, [
-				E('strong', {}, ['✅ ' + _('稳定版（推荐）')]),
-				E('small', {}, [_('经过测试验证，兼容性好')])
-			]),
-			E('div', {
-				'class': 'oc-dialog-opt', 'id': 'oc-opt-latest',
-				'click': function() { choice = 'latest'; self._selOpt('latest'); }
-			}, [
-				E('strong', {}, ['🆕 ' + _('最新版')]),
-				E('small', {}, ['⚠️ ' + _('最新 npm 发布版，可能存在未测试问题')])
-			]),
-			E('div', { 'class': 'oc-dialog-btns' }, [
-				E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { overlay.remove(); } }, [_('取消')]),
-				E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { overlay.remove(); self._doSetup(choice); } }, [_('安装')])
+		ui.showModal('📦 ' + _('源码安装（高级）'), [
+			E('div', { 'id': 'oc-setup-dlg' }, [
+				E('p', {}, [_('源码安装会下载 Node.js 与 npm 包，对存储、内存和 swap 要求较高。资源预检不通过时会拒绝安装。')]),
+				E('p', { 'style': 'color:#d93848' }, [_('安装完成后不会自动启用或启动本机服务，需要你手动切换并确认。')]),
+				E('div', {
+					'class': 'oc-dialog-opt sel', 'id': 'oc-opt-stable',
+					'click': function() { choice = 'stable'; self._selOpt('stable'); }
+				}, [
+					E('strong', {}, ['✅ ' + _('稳定版（推荐）')]),
+					E('small', {}, [_('经过测试验证，兼容性好')])
+				]),
+				E('div', {
+					'class': 'oc-dialog-opt', 'id': 'oc-opt-latest',
+					'click': function() { choice = 'latest'; self._selOpt('latest'); }
+				}, [
+					E('strong', {}, ['🆕 ' + _('最新版')]),
+					E('small', {}, ['⚠️ ' + _('最新 npm 发布版，可能存在未测试问题')])
+				]),
+				E('div', { 'class': 'oc-dialog-btns' }, [
+					E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('取消')]),
+					E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._doSetup(choice); } }, [_('安装')])
+				])
 			])
 		]);
-		overlay.appendChild(dlg);
-		document.body.appendChild(overlay);
 	},
 
 	_selOpt: function(which) {
@@ -720,25 +780,32 @@ return view.extend({
 
 		callHelper(['setup', version]).then(function(r) {
 			if (r && r.status === 'error') {
-				if (stEl) stEl.replaceChildren(statusSpan('#c62828', '❌ ' + _('预检失败')));
+				if (stEl) stEl.replaceChildren(statusSpan('#d93848', '❌ ' + _('预检失败')));
 				if (logEl) logEl.textContent += (r.message || _('资源不足')) + '\n';
 				return;
 			}
-			self._pollSetupLog();
+			self._pollJobLog('setup_log', {
+				running: _('安装中...'),
+				doneBadge: _('完成'),
+				doneTitle: '🎉 ' + _('安装成功！'),
+				doneSub: _('已切换为源码模式，但未自动启用或启动本机服务。确认资源后可在设置中启用。'),
+				failMsg: '❌ ' + _('安装失败，请查看上方日志了解详情。')
+			});
 		});
 	},
 
-	_pollSetupLog: function() {
+	_pollJobLog: function(logCmd, labels) {
 		var self = this;
 		var lastLen = 0;
-		if (this._setupTimer) clearInterval(this._setupTimer);
+		var idleCount = 0;
+		if (this._jobTimer) clearInterval(this._jobTimer);
 
-		this._setupTimer = setInterval(function() {
-			callHelper(['setup_log']).then(function(r) {
+		this._jobTimer = setInterval(function() {
+			callHelper([logCmd]).then(function(r) {
 				var logEl = document.getElementById('oc-log');
 				var stEl = document.getElementById('oc-log-st');
 				var resultEl = document.getElementById('oc-log-result');
-				if (!logEl) return;
+				if (!logEl) { clearInterval(self._jobTimer); return; }
 
 				if (r.log && r.log.length > lastLen) {
 					logEl.textContent += r.log.substring(lastLen);
@@ -747,27 +814,29 @@ return view.extend({
 				logEl.scrollTop = logEl.scrollHeight;
 
 				if (r.state === 'running') {
-					if (stEl) stEl.replaceChildren(statusSpan('#1565c0', '⏳ ' + _('安装中...')));
+					idleCount = 0;
+					if (stEl) stEl.replaceChildren(statusSpan('#1565c0', '⏳ ' + labels.running));
 				} else if (r.state === 'success') {
-					clearInterval(self._setupTimer);
-					if (stEl) stEl.replaceChildren(statusSpan('#2e7d32', '✅ ' + _('完成')));
+					clearInterval(self._jobTimer);
+					if (stEl) stEl.replaceChildren(statusSpan('#2e9a45', '✅ ' + labels.doneBadge));
 					if (resultEl) {
 						resultEl.className = 'oc-log-result oc-log-ok';
-						resultEl.replaceChildren(
-							E('strong', {}, ['🎉 ' + _('安装成功！')]),
-							E('br'),
-							E('span', { 'style': 'font-size:12px' }, [_('已切换为源码模式，但未自动启用或启动本机服务。确认资源后可在设置中启用。')]),
-							E('br'),
-							reloadButton()
-						);
+						var nodes = [E('strong', {}, [labels.doneTitle])];
+						if (labels.doneSub) {
+							nodes.push(E('br'), E('span', { 'style': 'font-size:12px' }, [labels.doneSub]));
+						}
+						nodes.push(E('br'), reloadButton());
+						resultEl.replaceChildren.apply(resultEl, nodes);
 					}
 				} else if (r.state === 'failed') {
-					clearInterval(self._setupTimer);
-					if (stEl) stEl.replaceChildren(statusSpan('#c62828', '❌ ' + _('失败')));
-					if (resultEl) {
+					clearInterval(self._jobTimer);
+					if (stEl) stEl.replaceChildren(statusSpan('#d93848', '❌ ' + _('失败')));
+					if (resultEl && labels.failMsg) {
 						resultEl.className = 'oc-log-result oc-log-fail';
-						resultEl.textContent = '❌ ' + _('安装失败，请查看上方日志了解详情。');
+						resultEl.textContent = labels.failMsg;
 					}
+				} else if (++idleCount >= 5) {
+					clearInterval(self._jobTimer);
 				}
 			});
 		}, 1500);
@@ -777,22 +846,23 @@ return view.extend({
 	_checkUpdate: function() {
 		var self = this;
 		var btn = document.getElementById('oc-btn-update');
-		if (btn) { btn.disabled = true; btn.textContent = '🔍 ' + _('检查中...'); }
+		if (btn) btn.textContent = '🔍 ' + _('检查中...');
 
 		callHelper(['check_update']).then(function(r) {
-			if (btn) { btn.disabled = false; btn.textContent = '🔍 ' + _('检查更新'); }
+			if (btn) btn.textContent = '🔍 ' + _('检查插件更新');
 			if (r.plugin_has_update) {
 				ui.showModal(_('有可用更新'), [
 					E('p', {}, [_('当前版本: ') + (r.plugin_current || '-')]),
 					E('p', {}, [_('最新版本: ') + (r.plugin_latest || '-')]),
-					r.release_notes ? E('pre', { 'style': 'max-height:200px;overflow:auto;font-size:12px;background:#f5f5f5;padding:12px;border-radius:6px' }, [r.release_notes]) : E('span'),
+					r.release_notes ? E('pre', { 'class': 'oc-release-notes' }, [r.release_notes]) : E('span'),
 					E('div', { 'style': 'display:flex;gap:10px;justify-content:flex-end;margin-top:16px' }, [
 						E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('稍后')]),
 						E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._doUpgrade(r.plugin_latest); } }, ['⬆️ ' + _('升级')])
 					])
 				]);
 			} else {
-				ui.addNotification(null, E('p', {}, ['✅ ' + _('已是最新版本')]));
+				var cur = r && r.plugin_current ? ' (' + r.plugin_current + ')' : '';
+				ui.addNotification(null, E('p', {}, ['✅ ' + _('已是最新版本') + cur]));
 			}
 		});
 	},
@@ -802,48 +872,25 @@ return view.extend({
 		var logWrap = document.getElementById('oc-log-wrap');
 		var logEl = document.getElementById('oc-log');
 		var stEl = document.getElementById('oc-log-st');
+		var resultEl = document.getElementById('oc-log-result');
 		if (logWrap) logWrap.style.display = 'block';
 		if (logEl) logEl.textContent = _('正在升级到 ') + version + '...\n';
 		if (stEl) stEl.replaceChildren(statusSpan('#1565c0', '⏳ ' + _('升级中...')));
+		if (resultEl) { resultEl.replaceChildren(); resultEl.className = ''; }
 
-		callHelper(['plugin_upgrade', version]).then(function() {
-			self._pollUpgradeLog();
-		});
-	},
-
-	_pollUpgradeLog: function() {
-		var self = this;
-		var lastLen = 0;
-		if (this._upgradeTimer) clearInterval(this._upgradeTimer);
-
-		this._upgradeTimer = setInterval(function() {
-			callHelper(['plugin_upgrade_log']).then(function(r) {
-				var logEl = document.getElementById('oc-log');
-				var stEl = document.getElementById('oc-log-st');
-				var resultEl = document.getElementById('oc-log-result');
-				if (!logEl) return;
-				if (r.log && r.log.length > lastLen) {
-					logEl.textContent += r.log.substring(lastLen);
-					lastLen = r.log.length;
-				}
-				logEl.scrollTop = logEl.scrollHeight;
-				if (r.state === 'success') {
-					clearInterval(self._upgradeTimer);
-					if (stEl) stEl.replaceChildren(statusSpan('#2e7d32', '✅ ' + _('升级完成')));
-					if (resultEl) {
-						resultEl.className = 'oc-log-result oc-log-ok';
-						resultEl.replaceChildren(
-							E('strong', {}, ['🎉 ' + _('升级成功！')]),
-							E('br'),
-							reloadButton()
-						);
-					}
-				} else if (r.state === 'failed') {
-					clearInterval(self._upgradeTimer);
-					if (stEl) stEl.replaceChildren(statusSpan('#c62828', '❌ ' + _('失败')));
-				}
+		callHelper(['plugin_upgrade', version]).then(function(r) {
+			if (r && r.status === 'error') {
+				if (stEl) stEl.replaceChildren(statusSpan('#d93848', '❌ ' + _('失败')));
+				if (logEl) logEl.textContent += (r.message || _('升级启动失败')) + '\n';
+				return;
+			}
+			self._pollJobLog('plugin_upgrade_log', {
+				running: _('升级中...'),
+				doneBadge: _('升级完成'),
+				doneTitle: '🎉 ' + _('升级成功！'),
+				failMsg: '❌ ' + _('插件升级失败，请查看上方日志。')
 			});
-		}, 1500);
+		});
 	},
 
 	/* ═══ Uninstall ═══ */
@@ -880,13 +927,27 @@ return view.extend({
 		var remoteToken = document.getElementById('oc-f-remote-token');
 		var ptyPort = document.getElementById('oc-f-pty-port');
 
+		if (port && !validPort(port.value)) {
+			ui.addNotification(null, E('p', {}, [_('网关端口必须是 1-65535 之间的数字')]));
+			return Promise.resolve();
+		}
+		if (ptyPort && !validPort(ptyPort.value)) {
+			ui.addNotification(null, E('p', {}, [_('PTY 端口必须是 1-65535 之间的数字')]));
+			return Promise.resolve();
+		}
+		var rawRemote = remoteUrl ? remoteUrl.value.trim() : '';
+		if (rawRemote && !buildTokenUrl(rawRemote, '', '')) {
+			ui.addNotification(null, E('p', {}, [_('远端地址格式无效，仅支持 http:// 或 https:// 地址')]));
+			return Promise.resolve();
+		}
+
 		uci.set('openclaw', 'main', 'enabled', enabled && enabled.checked ? '1' : '0');
 		if (mode) uci.set('openclaw', 'main', 'mode', mode.value);
-		if (port) uci.set('openclaw', 'main', 'port', port.value);
+		if (port) uci.set('openclaw', 'main', 'port', port.value.trim());
 		if (bind) uci.set('openclaw', 'main', 'bind', bind.value);
-		if (remoteUrl) uci.set('openclaw', 'main', 'remote_url', remoteUrl.value);
+		if (remoteUrl) uci.set('openclaw', 'main', 'remote_url', rawRemote);
 		if (remoteToken) uci.set('openclaw', 'main', 'remote_token', remoteToken.value);
-		if (ptyPort) uci.set('openclaw', 'main', 'pty_port', ptyPort.value);
+		if (ptyPort) uci.set('openclaw', 'main', 'pty_port', ptyPort.value.trim());
 
 		return uci.save().then(function() {
 			return uci.apply();

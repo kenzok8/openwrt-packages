@@ -22,11 +22,26 @@ function readConfig(file) {
 	}
 }
 
-function writeConfig(file, data) {
+function writeConfig(file, data, mode) {
 	fs.mkdirSync(path.dirname(file), { recursive: true });
-	const tmp = file + '.tmp';
-	fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+	const tmp = `${file}.${process.pid}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(data, null, 2), mode ? { mode } : undefined);
+	if (mode) {
+		try { fs.chmodSync(tmp, mode); } catch (e) {}
+	}
 	fs.renameSync(tmp, file);
+}
+
+function parseTypedValue(raw) {
+	const v = String(raw ?? '');
+	if (v === 'true') return true;
+	if (v === 'false') return false;
+	if (v === 'null') return null;
+	if (/^-?(0|[1-9]\d*)$/.test(v)) {
+		const n = Number(v);
+		if (Number.isSafeInteger(n)) return n;
+	}
+	return v;
 }
 
 const splitPath = (dotted) => String(dotted).split('.').filter((s) => s.length > 0);
@@ -94,6 +109,100 @@ const HANDLERS = {
 		const data = readConfig(file);
 		ensurePath(data, keys.slice(0, -1))[keys[keys.length - 1]] = args[1] ?? '';
 		writeConfig(file, data);
+	},
+
+	'set-typed'({ file, args }) {
+		const keys = splitPath(args[0]);
+		if (!keys.length) die('缺少路径');
+		const data = readConfig(file);
+		ensurePath(data, keys.slice(0, -1))[keys[keys.length - 1]] = parseTypedValue(args[1]);
+		writeConfig(file, data);
+	},
+
+	// 供 LuCI 状态页单次读取当前模型与已配置渠道
+	summary({ file }) {
+		const d = readConfig(file);
+		const active_model = (d.agents && d.agents.defaults && d.agents.defaults.model && d.agents.defaults.model.primary)
+			|| (d.models && d.models.primary)
+			|| '';
+		const ch = d.channels && typeof d.channels === 'object' ? d.channels : {};
+		const c = [];
+		if (ch.qqbot || d.qqbot || (d.plugins && d.plugins.entries && d.plugins.entries['@tencent-connect/openclaw-qqbot'])) c.push('QQ');
+		if ((ch.telegram && ch.telegram.botToken) || (d.telegram && d.telegram.botToken)) c.push('Telegram');
+		if (ch.discord || d.discord) c.push('Discord');
+		if (ch.feishu || d.feishu) c.push('Feishu');
+		if (ch.slack || d.slack) c.push('Slack');
+		if (ch.whatsapp || d.whatsapp) c.push('WhatsApp');
+		process.stdout.write(JSON.stringify({ active_model: String(active_model), channels: c.join(', ') }));
+	},
+
+	// OpenWrt 首次初始化与恢复出厂共用的默认配置写入
+	'init-defaults'({ file, args }) {
+		const token = args[0] || '';
+		const d = readConfig(file);
+		d.gateway = d.gateway || {};
+		d.gateway.port = 18789;
+		d.gateway.bind = 'lan';
+		d.gateway.mode = 'local';
+		d.gateway.auth = d.gateway.auth || {};
+		d.gateway.auth.mode = 'token';
+		if (token) d.gateway.auth.token = token;
+		d.gateway.controlUi = d.gateway.controlUi || {};
+		d.gateway.controlUi.allowInsecureAuth = true;
+		d.gateway.controlUi.dangerouslyDisableDeviceAuth = true;
+		d.gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback = true;
+		d.gateway.tailscale = d.gateway.tailscale || {};
+		d.gateway.tailscale.mode = 'off';
+		d.acp = d.acp || {};
+		d.acp.dispatch = d.acp.dispatch || {};
+		d.acp.dispatch.enabled = false;
+		d.tools = d.tools || {};
+		d.tools.profile = 'coding';
+		writeConfig(file, d);
+	},
+
+	// 启动前把 UCI 端口/绑定/令牌同步进 openclaw.json 并清理已废弃字段
+	'sync-gateway'({ file, args }) {
+		const [portRaw, bindRaw, token] = args;
+		const d = readConfig(file);
+		d.gateway = d.gateway || {};
+		d.gateway.port = parseInt(portRaw, 10) || 18789;
+		d.gateway.bind = bindRaw || 'lan';
+		d.gateway.mode = 'local';
+		d.gateway.auth = d.gateway.auth || {};
+		d.gateway.auth.mode = 'token';
+		d.gateway.auth.token = token || '';
+		d.gateway.controlUi = d.gateway.controlUi || {};
+		d.gateway.controlUi.allowInsecureAuth = true;
+		d.gateway.controlUi.dangerouslyDisableDeviceAuth = true;
+		d.gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback = true;
+		delete d.gateway.name;
+		delete d.gateway.bonjour;
+		delete d.gateway.plugins;
+		d.acp = d.acp || {};
+		d.acp.dispatch = d.acp.dispatch || {};
+		d.acp.dispatch.enabled = false;
+		d.tools = d.tools || {};
+		d.tools.profile = 'coding';
+		d.update = d.update || {};
+		d.update.checkOnStart = false;
+		if (d.models && d.models.providers && d.models.providers.ollama) {
+			const ol = d.models.providers.ollama;
+			if (ol.api === 'openai-chat-completions' || ol.api === 'openai-completions') ol.api = 'ollama';
+			if (ol.baseUrl && ol.baseUrl.endsWith('/v1')) ol.baseUrl = ol.baseUrl.replace(/\/v1$/, '');
+			if (ol.apiKey === 'ollama') ol.apiKey = 'ollama-local';
+		}
+		for (const k of ['cli', 'commands.native', 'commands.nativeSkills', 'commands.ownerDisplay']) {
+			const ks = k.split('.');
+			let o = d;
+			let ok = true;
+			for (let i = 0; i < ks.length - 1; i++) {
+				if (!o[ks[i]] || typeof o[ks[i]] !== 'object') { ok = false; break; }
+				o = o[ks[i]];
+			}
+			if (ok) delete o[ks[ks.length - 1]];
+		}
+		writeConfig(file, d);
 	},
 
 	dump({ file }) {
@@ -176,7 +285,7 @@ const HANDLERS = {
 		data.profiles[profile] = type === 'token'
 			? { type: 'token', provider, token: secret ?? '' }
 			: { type: 'api_key', provider, key: secret ?? '' };
-		writeConfig(file, data);
+		writeConfig(file, data, 0o600);
 	},
 
 	// 注册模型并设为默认

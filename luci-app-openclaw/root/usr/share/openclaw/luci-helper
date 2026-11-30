@@ -50,23 +50,16 @@ job_state() {
 	printf '{"state":"%s","exit_code":%s,"log":"%s"}\n' "$state" "$exit_code" "$log_escaped"
 }
 
-# ── Port listening check (ss or netstat) ──
-port_listening() {
-	local p="$1"
-	if command -v ss >/dev/null 2>&1; then
-		ss -tulnp 2>/dev/null | grep -q ":${p} "
-	else
-		netstat -tulnp 2>/dev/null | grep -q ":${p} "
-	fi
-}
-
-pid_by_port() {
-	local p="$1"
-	if command -v ss >/dev/null 2>&1; then
-		ss -tulnp 2>/dev/null | grep ":${p} " | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -1
-	else
-		netstat -tulnp 2>/dev/null | grep ":${p} " | sed -n 's|.* \([0-9]*\)/.*|\1|p' | head -1
-	fi
+# 校验 GitHub owner/repo，防止 UCI 脏值拼进 API/下载 URL
+_valid_repo() {
+	case "$1" in
+		''|*/*/*|*[!A-Za-z0-9_.-/]*) return 1 ;;
+		*/*)
+			local owner="${1%%/*}" name="${1#*/}"
+			[ -n "$owner" ] && [ -n "$name" ] && [ "$owner" != "." ] && [ "$owner" != ".." ] && [ "$name" != "." ] && [ "$name" != ".." ]
+			;;
+		*) return 1 ;;
+	esac
 }
 
 df_avail_mb() {
@@ -141,7 +134,7 @@ status)
 	gw_running=false
 	gw_starting=false
 	if [ "$mode" != "remote" ]; then
-		port_listening "$port" && gw_running=true
+		oc_port_listening "$port" && gw_running=true
 	fi
 	if [ "$mode" != "remote" ] && [ "$gw_running" = "false" ] && [ "$enabled" = "1" ]; then
 		pgrep -f 'openclaw.*gateway' >/dev/null 2>&1 && gw_starting=true
@@ -149,7 +142,7 @@ status)
 
 	# PTY check
 	pty_running=false
-	[ "$mode" != "remote" ] && port_listening "$pty_port" && pty_running=true
+	[ "$mode" != "remote" ] && oc_port_listening "$pty_port" && pty_running=true
 
 	# Node.js version
 	node_ver=""
@@ -180,7 +173,7 @@ status)
 	# PID, memory, uptime
 	pid="" mem_kb=0 uptime_str=""
 	if [ "$gw_running" = "true" ]; then
-		pid=$(pid_by_port "$port")
+		pid=$(oc_pid_by_port "$port")
 		if [ -n "$pid" ] && [ -d "/proc/$pid" ]; then
 			mem_kb=$(awk '/VmRSS/{print $2}' "/proc/$pid/status" 2>/dev/null)
 			[ -z "$mem_kb" ] && mem_kb=0
@@ -197,23 +190,19 @@ status)
 		fi
 	fi
 
-	# Active model & channels (via Node.js if available)
+	# Active model & channels (单次 Node 调用，减少状态轮询开销)
 	active_model="" channels=""
 	if [ -f "$OC_CONFIG" ] && [ -x "$OC_NODE" ]; then
-		active_model=$("$OC_NODE" -e "
-try{const d=JSON.parse(require('fs').readFileSync('$OC_CONFIG','utf8'));
-if(d.models&&d.models.primary)process.stdout.write(d.models.primary);}catch(e){}" 2>/dev/null)
-		channels=$("$OC_NODE" -e "
-try{const d=JSON.parse(require('fs').readFileSync('$OC_CONFIG','utf8'));const c=[];
-if(d.qqbot||d.plugins&&d.plugins.entries&&d.plugins.entries['@tencent-connect/openclaw-qqbot'])c.push('QQ');
-if(d.telegram&&d.telegram.botToken)c.push('Telegram');
-if(d.discord)c.push('Discord');if(d.feishu)c.push('Feishu');if(d.slack)c.push('Slack');
-process.stdout.write(c.join(', '));}catch(e){}" 2>/dev/null)
+		summary_json=$("$OC_NODE" /usr/share/openclaw/oc-json.mjs summary --file "$OC_CONFIG" 2>/dev/null)
+		if [ -n "$summary_json" ]; then
+			active_model=$(printf '%s' "$summary_json" | jsonfilter -e '@.active_model' 2>/dev/null)
+			channels=$(printf '%s' "$summary_json" | jsonfilter -e '@.channels' 2>/dev/null)
+		fi
 	fi
 
 	cat <<JSON
 {
-	"enabled": "$enabled",
+	"enabled": "$(json_esc "$enabled")",
 	"mode": "$mode",
 	"port": "$port",
 	"pty_port": "$pty_port",
@@ -223,12 +212,12 @@ process.stdout.write(c.join(', '));}catch(e){}" 2>/dev/null)
 	"gateway_running": $gw_running,
 	"gateway_starting": $gw_starting,
 	"pty_running": $pty_running,
-	"node_version": "$node_ver",
-	"oc_version": "$oc_ver",
-	"plugin_version": "$plugin_ver",
-	"pid": "$pid",
+	"node_version": "$(json_esc "$node_ver")",
+	"oc_version": "$(json_esc "$oc_ver")",
+	"plugin_version": "$(json_esc "$plugin_ver")",
+	"pid": "$(json_esc "$pid")",
 	"memory_kb": ${mem_kb:-0},
-	"uptime": "$uptime_str",
+	"uptime": "$(json_esc "$uptime_str")",
 	"active_model": "$(json_esc "$active_model")",
 	"channels": "$(json_esc "$channels")"
 }
@@ -247,6 +236,19 @@ preflight_setup)
 # ═══════════════════════════════════════════
 setup)
 	version="${2:-stable}"
+	target_ver=""
+	if [ "$version" = "stable" ]; then
+		target_ver=$(grep '^OC_TESTED_VERSION=' /usr/bin/openclaw-env 2>/dev/null | cut -d'"' -f2)
+	elif [ "$version" != "latest" ]; then
+		case "$version" in
+			''|*[!0-9a-zA-Z._-]*)
+				echo '{"status":"error","message":"invalid version"}'
+				exit 1
+				;;
+		esac
+		target_ver="$version"
+	fi
+
 	preflight_source_setup >/tmp/openclaw-setup-preflight.json || {
 		cat /tmp/openclaw-setup-preflight.json 2>/dev/null
 		exit 1
@@ -256,16 +258,11 @@ setup)
 	: > /tmp/openclaw-setup.exit
 	: > /tmp/openclaw-setup.pid
 
-	env_prefix=""
-	if [ "$version" = "stable" ]; then
-		tested_ver=$(grep '^OC_TESTED_VERSION=' /usr/bin/openclaw-env 2>/dev/null | cut -d'"' -f2)
-		[ -n "$tested_ver" ] && env_prefix="OC_VERSION=$tested_ver "
-	elif [ "$version" != "latest" ]; then
-		# Validate version format
-		echo "$version" | grep -qE '^[0-9a-zA-Z._-]+$' && env_prefix="OC_VERSION=$version "
-	fi
-
-	( eval ${env_prefix}/usr/bin/openclaw-env setup > /tmp/openclaw-setup.log 2>&1
+	( if [ -n "$target_ver" ]; then
+	    env OC_VERSION="$target_ver" /usr/bin/openclaw-env setup > /tmp/openclaw-setup.log 2>&1
+	  else
+	    /usr/bin/openclaw-env setup > /tmp/openclaw-setup.log 2>&1
+	  fi
 	  RC=$?
 	  echo $RC > /tmp/openclaw-setup.exit
 	  if [ $RC -eq 0 ]; then
@@ -296,7 +293,7 @@ check_update)
 
 	plugin_latest="" release_notes="" has_update=false
 	repo=$(uci -q get openclaw.main.update_repo)
-	[ -n "$repo" ] || repo="kenzok8/luci-app-openclaw"
+	_valid_repo "$repo" || repo="kenzok8/luci-app-openclaw"
 
 	gh_json=$(curl -sf --connect-timeout 5 --max-time 10 \
 		"https://api.github.com/repos/${repo}/releases/latest" 2>/dev/null)
@@ -329,7 +326,7 @@ JSON
 get_token)
 	token=$(uci -q get openclaw.main.token || echo "")
 	pty_token=$(uci -q get openclaw.main.pty_token || echo "")
-	printf '{"token":"%s","pty_token":"%s"}\n' "$token" "$pty_token"
+	printf '{"token":"%s","pty_token":"%s"}\n' "$(json_esc "$token")" "$(json_esc "$pty_token")"
 	;;
 
 # ═══════════════════════════════════════════
@@ -346,19 +343,24 @@ uninstall)
 	: > /tmp/openclaw-setup.pid 2>/dev/null
 	: > /tmp/openclaw-setup.exit 2>/dev/null
 	: > /tmp/openclaw-plugin-upgrade.log 2>/dev/null
-	sed -i '/^openclaw:/d' /etc/passwd /etc/shadow /etc/group 2>/dev/null
+	sed -i '/^openclaw:/d' /etc/passwd /etc/group 2>/dev/null || true
+	( umask 077; sed -i '/^openclaw:/d' /etc/shadow 2>/dev/null; chmod 600 /etc/shadow 2>/dev/null || true )
 	echo '{"status":"ok","message":"uninstalled"}'
 	;;
 
 # ═══════════════════════════════════════════
-# PLUGIN_UPGRADE — upgrade plugin via .run
+# PLUGIN_UPGRADE — upgrade plugin via .ipk/.apk
 # ═══════════════════════════════════════════
 plugin_upgrade)
 	version="$2"
-	[ -z "$version" ] && { echo '{"status":"error","message":"missing version"}'; exit 1; }
-	echo "$version" | grep -qE '^[0-9.]+$' || { echo '{"status":"error","message":"invalid version"}'; exit 1; }
+	case "$version" in
+		''|*[!0-9.]*)
+			echo '{"status":"error","message":"invalid version"}'
+			exit 1
+			;;
+	esac
 	repo=$(uci -q get openclaw.main.update_repo)
-	[ -n "$repo" ] || repo="kenzok8/luci-app-openclaw"
+	_valid_repo "$repo" || repo="kenzok8/luci-app-openclaw"
 
 	: > /tmp/openclaw-plugin-upgrade.log
 	: > /tmp/openclaw-plugin-upgrade.exit
@@ -385,7 +387,7 @@ plugin_upgrade)
 	  else
 	    echo "下载完成，开始安装..." >> /tmp/openclaw-plugin-upgrade.log
 	    if command -v apk >/dev/null 2>&1; then
-	      apk add --allow-untrusted -U "$pkg_file" >> /tmp/openclaw-plugin-upgrade.log 2>&1
+	      apk add --allow-untrusted "$pkg_file" >> /tmp/openclaw-plugin-upgrade.log 2>&1
 	    else
 	      opkg install "$pkg_file" >> /tmp/openclaw-plugin-upgrade.log 2>&1
 	    fi

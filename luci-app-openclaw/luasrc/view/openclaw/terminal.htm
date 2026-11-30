@@ -41,7 +41,9 @@ local pty_port = uci:get("openclaw", "main", "pty_port") or "18793"
 				var d=JSON.parse(x.responseText);
 				if(d.pty_running){
 					loading.style.display='none';
-					var url=location.protocol+'//'+location.hostname+':<%=pty_port%>/';
+					var ptyPort=parseInt('<%=pty_port%>',10)||18793;
+					var targetPort=(location.protocol==='https:')?(ptyPort+1):ptyPort;
+					var url=location.protocol+'//'+location.hostname+':'+targetPort+'/';
 					if(ptyToken)url+='?pty_token='+encodeURIComponent(ptyToken);
 					var iframe=document.createElement('iframe');
 					iframe.src=url;

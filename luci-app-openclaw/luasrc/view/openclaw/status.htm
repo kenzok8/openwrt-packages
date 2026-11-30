@@ -74,7 +74,7 @@
 	}
 
 	window.ocCtl=function(action){
-		(new XHR()).get(ctlUrl+'?action='+action,null,function(){
+		(new XHR()).post(ctlUrl,{action:action},function(){
 			setTimeout(update,2500);
 		});
 	};
