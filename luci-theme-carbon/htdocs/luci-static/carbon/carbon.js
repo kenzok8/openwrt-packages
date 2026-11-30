@@ -286,6 +286,7 @@
 		mosdns: 'server', 'https-dns-proxy': 'server', acme: 'lock', users: 'users', openvpn: 'lock',
 		zerotier: 'lock', tailscale: 'lock', frpc: 'cloud', frps: 'cloud', nps: 'cloud', cloudflared: 'cloud',
 		openclash: 'send', passwall: 'send', passwall2: 'send', homeproxy: 'send', nikki: 'send',
+		dae: 'send', daed: 'send', 'daed-next': 'send', daeuniverse: 'send',
 		'ssr-plus': 'send', shadowsocksr: 'send', vssr: 'send', bypass: 'send', honk: 'send', aria2: 'download',
 		transmission: 'download', qbittorrent: 'download', minidlna: 'play', jellyfin: 'play',
 		rtp2httpd: 'fiber', rtp2httpx: 'fiber', udpxy: 'fiber', iptv: 'fiber',
@@ -573,7 +574,7 @@
 	/* ------------------------------------------------------------------
 	 * Listbox: a select in Carbon's glass style (instead of a native <select>)
 	 *
-	 * listbox({ options: [{ value, label, group }], value, label, className, onChange(value) })
+	 * listbox({ options: [{ value, label, group }], value, label, className, matchWidth, onChange(value) })
 	 *   → { el, open({ anchor, beside }), toggle(…), close(), set(value), setOptions(options, value) }
 	 * Consecutive options with the same `group` get a heading above them (like <optgroup>).
 	 * Select-only combobox pattern: the trigger is a button; ↑/↓/Enter/Space
@@ -606,7 +607,15 @@
 		};
 		const place = (anchor, beside) => {
 			const r = anchor.getBoundingClientRect(), gap = 6, pad = 8;
-			list.style.minWidth = beside ? '' : r.width + 'px';
+			if (!beside && opts.matchWidth) {
+				const w = Math.min(r.width, window.innerWidth - pad * 2) + 'px';
+				list.style.width = w;
+				list.style.minWidth = w;
+				list.style.maxWidth = w;
+			}
+			else {
+				list.style.minWidth = beside ? '' : r.width + 'px';
+			}
 			const lh = list.offsetHeight, lw = list.offsetWidth;
 			let left, top;
 			if (beside) {
@@ -653,7 +662,7 @@
 			opts.options.forEach((opt, i) => {
 				if (opt.group && opt.group !== group) list.appendChild(h('li', { class: 'cb-lb-group', role: 'presentation', text: opt.group }));
 				group = opt.group || null;
-				const li = h('li', { id: id + '-' + i, role: 'option', 'aria-selected': opt.value === value ? 'true' : 'false' }, [
+				const li = h('li', { id: id + '-' + i, role: 'option', 'aria-selected': opt.value === value ? 'true' : 'false', title: opt.label }, [
 					h('span', { class: 'cb-lb-check', html: icon('check') }), h('span', { text: opt.label })
 				]);
 				li.addEventListener('pointermove', () => { if (active !== i) highlight(i); });
@@ -3536,7 +3545,7 @@
 				const tc = { monitorIndex: monitorIndex, source: source, dev: null, devAlt: null, key: '', dl: dl, ul: ul, totals: totals, sel: null, chart: null, el: null };
 				tc.sel = listbox({
 					options: [{ value: 'auto', label: t('Auto') }], value: source || 'auto',
-					label: t('Traffic interface'), className: 'cb-traffic-select',
+					label: t('Traffic interface'), className: 'cb-traffic-select', matchWidth: true,
 					onChange: (v) => {
 						tc.source = v;
 						if (activeLayout.monitor[monitorIndex] && activeLayout.monitor[monitorIndex].type === 'traffic')
@@ -4581,7 +4590,7 @@
 									seenSrc[src] = occ + 1;
 									const lb = listbox({
 										options: pickerInfo.options, value: src,
-										label: t('Traffic interface'), className: 'cb-sheet-select',
+										label: t('Traffic interface'), className: 'cb-sheet-select', matchWidth: true,
 										onChange: (v) => { m.source = v; statusEl.textContent = ''; applyDraft(false); }
 									});
 									rowListboxes.push(lb);
