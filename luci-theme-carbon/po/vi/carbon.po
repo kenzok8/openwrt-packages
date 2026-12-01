@@ -403,6 +403,10 @@ msgstr "Cao"
 msgid "Home Wi-Fi"
 msgstr "Wi-Fi gia đình"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Homepage"
+msgstr "Trang chủ"
+
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
 msgstr "Nhàn rỗi"
@@ -455,6 +459,10 @@ msgstr "Internet và mạng"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Invalid dashboard layout."
 msgstr "Bố cục bảng điều khiển không hợp lệ."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid homepage setting."
+msgstr "Cài đặt trang chủ không hợp lệ."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -647,6 +655,10 @@ msgstr "trên tối đa %s"
 msgid "Off"
 msgstr "Tắt"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview."
+msgstr "Tắt để giữ trang chủ của firmware. Bật để mở trang tổng quan có Carbon. Logo luôn mở trang tổng quan Carbon."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
@@ -761,6 +773,10 @@ msgstr "Tổng quan router"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Save"
 msgstr "Lưu"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Saved."
+msgstr "Đã lưu."
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved. Downloads try the mirror first, then GitHub."
@@ -970,6 +986,10 @@ msgstr "Gateway cấp trên"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr "Thời gian hoạt động"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Use Carbon as the homepage"
+msgstr "Dùng Carbon làm trang chủ"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Used"

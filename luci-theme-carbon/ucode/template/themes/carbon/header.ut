@@ -19,6 +19,7 @@
 	   We keep LuCI's own login form (so auth plugins keep working) and
 	   only switch to a centered card layout. */
 	const is_login = (duser != null);
+	const default_home = !is_login && ubus.call('uci', 'get', { config: 'carbon', section: 'home', option: 'enabled' })?.value == '1';
 	const traffic_source = !is_login && ubus.call('uci', 'get', { config: 'carbon', section: 'traffic', option: 'source' })?.value == 'nftables' ? 'nftables' : 'nlbwmon';
 	const dash_uci = !is_login ? ubus.call('uci', 'get', { config: 'carbon', section: 'dashboard' })?.values : null;
 	let dashboard_attr = '';
@@ -111,10 +112,10 @@
 			</div>
 			<div id="maincontent" class="cb-login-card">
 	{% elif (!blank_page): %}
-		<div class="cb-app" data-traffic-source="{{ traffic_source }}"{% if (dashboard_attr): %} data-dashboard="{{ entityencode(dashboard_attr, true) }}"{% endif %}{% if (simple_menu_attr): %} data-simple-menu="{{ entityencode(simple_menu_attr, true) }}"{% endif %}>
+		<div class="cb-app" data-default-home="{{ default_home ? '1' : '0' }}" data-traffic-source="{{ traffic_source }}"{% if (dashboard_attr): %} data-dashboard="{{ entityencode(dashboard_attr, true) }}"{% endif %}{% if (simple_menu_attr): %} data-simple-menu="{{ entityencode(simple_menu_attr, true) }}"{% endif %}>
 			<aside class="cb-sidebar" id="cb-sidebar">
 				<button type="button" class="cb-collapse" id="cb-collapse" aria-label="Collapse sidebar"></button>
-				<a class="cb-brand" href="{{ dispatcher.build_url() }}">
+				<a class="cb-brand" href="{{ dispatcher.build_url('admin', 'status', 'overview') }}">
 					<img class="cb-brand-logo" src="{{ carbon_logo }}" alt=""{{ carbon_custom ? ' data-custom' : '' }}>
 					<span class="cb-brand-text">
 						<strong>{{ hostname }}</strong>

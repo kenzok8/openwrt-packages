@@ -5,6 +5,7 @@
 'require ui';
 'require request';
 'require carbon.markdown as markdown';
+'require carbon.home as home';
 
 /*
  * System → Carbon Theme Settings. Every section talks to the
@@ -15,6 +16,7 @@ const status = call('status');
 const check = call('check');
 const upgrade = call('upgrade', [ 'version' ]);
 const configure = call('configure', [ 'mirror' ]);
+const setDefaultHome = call('set_default_home', [ 'enabled' ]);
 const setTrafficSource = call('set_traffic_source', [ 'source' ]);
 const setDashboard = call('set_dashboard', [ 'action', 'hero', 'topology', 'sections', 'monitor', 'tiles', 'details' ]);
 const setSimpleMenu = call('set_simple_menu', [ 'action', 'common', 'system' ]);
@@ -52,6 +54,7 @@ const errors = {
 	manual_install: N_('apk/opkg has no record of this Carbon install (for example, it was copied by an older carbon-install.sh). Run the latest carbon-install.sh once, or install the APK/IPK package, to enable online upgrades.'),
 	space: N_('Not enough temporary storage or unable to create update files.'),
 	state: N_('Unable to access update state storage.'),
+	invalid_home: N_('Invalid homepage setting.'),
 	invalid_source: N_('Choose a valid traffic source.'),
 	invalid_dashboard: N_('Invalid dashboard layout.'),
 	invalid_simple_menu: N_('Invalid simple menu configuration.'),
@@ -158,14 +161,55 @@ function logoSection(data) {
 	]);
 }
 
-function trafficSection(data) {
-	const input = E('select', { 'id': 'carbon-traffic-source', 'class': 'cbi-input-select' }, [
-		E('option', { 'value': 'nlbwmon' }, tr('nlbwmon (default)')),
-		E('option', { 'value': 'nftables' }, 'nftables')
+/* The stock overview already contains Carbon; offer an override only when
+ * the firmware actually selects another page as its home. */
+function homeSection(data) {
+	let enabled = data.default_home === true;
+	const state = E('span', { 'class': 'cb-update-note', 'role': 'status', 'aria-live': 'polite' });
+	const input = E('input', {
+		'type': 'checkbox', 'id': 'carbon-default-home',
+		'change': async () => {
+			if (!writable() || input.disabled) return;
+			const next = input.checked;
+			input.disabled = true;
+			state.textContent = tr('Saving…');
+			try {
+				const result = await setDefaultHome(next ? '1' : '0');
+				if (result.error) state.textContent = message(result.error);
+				else { enabled = result.default_home === true; state.textContent = tr('Saved.'); }
+			}
+			catch (e) { state.textContent = e.message; }
+			finally { input.checked = enabled; input.disabled = !writable(); }
+		}
+	});
+	input.checked = enabled;
+	input.disabled = !writable();
+	return section(tr('Homepage'), tr('Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview.'), [
+		E('div', { 'class': 'cbi-value', 'data-widget': 'CBI.FlagValue' }, [
+			E('label', { 'class': 'cbi-value-title', 'for': 'carbon-default-home' }, tr('Use Carbon as the homepage')),
+			E('div', { 'class': 'cbi-value-field cb-update-field' }, [E('span', { 'class': 'cbi-checkbox' }, [input]), state])
+		])
 	]);
-	input.value = data.traffic_source === 'nftables' ? 'nftables' : 'nlbwmon';
+}
+
+function trafficSection(data) {
+	const value = data.traffic_source === 'nftables' ? 'nftables' : 'nlbwmon';
+	const options = [
+		{ value: 'nlbwmon', label: tr('nlbwmon (default)') },
+		{ value: 'nftables', label: 'nftables' }
+	];
+	/* Reuse the theme picker; keep this page usable under other themes too. */
+	const picker = window.Carbon && typeof window.Carbon.listbox === 'function' ? window.Carbon.listbox({
+		options, value, label: tr('Traffic source'), matchWidth: true,
+		onChange: next => { input.value = next; }
+	}) : null;
+	const input = picker ? picker.el : E('select', { 'id': 'carbon-traffic-source', 'class': 'cbi-input-select' },
+		options.map(option => E('option', { 'value': option.value }, option.label)));
+	input.id = 'carbon-traffic-source';
+	input.value = value;
 	const state = E('span', { 'class': 'cb-update-note', 'role': 'status', 'aria-live': 'polite' });
 	const save = E('button', { 'class': 'cbi-button cbi-button-save', 'click': async () => {
+		if (!writable() || save.disabled) return;
 		input.disabled = save.disabled = true;
 		state.textContent = tr('Saving…');
 		try {
@@ -394,7 +438,10 @@ function updateSections(data) {
 }
 
 return view.extend({
-	load() { return status(); },
+	load() {
+		return Promise.all([status(), ui.menu.load().catch(() => null)]).then(([data, tree]) =>
+			Object.assign({}, data, { home_info: home.inspect(tree) }));
+	},
 	render(data) {
 		const updates = updateSections(data);
 		this.pollStatus = updates.sync;
@@ -402,6 +449,7 @@ return view.extend({
 		return E('div', { 'class': 'cbi-map cb-update' }, [
 			E('h2', {}, tr('Carbon Theme Settings')),
 			E('p', { 'class': 'cbi-map-descr' }, tr('Personalise the logo and update the theme without changing your router configuration.')),
+			...(data.home_info?.hasOverview && data.home_info.path && data.home_info.path !== 'admin/status/overview' ? [homeSection(data)] : []),
 			logoSection(data),
 			trafficSection(data),
 			dashboardSection(data),

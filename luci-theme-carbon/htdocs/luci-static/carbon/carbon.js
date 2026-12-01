@@ -13,6 +13,9 @@
 
 	const C = window.Carbon = window.Carbon || {};
 
+	/* Remember the entry before firmware homepages rewrite browser history. */
+	C.initialPath = window.location ? window.location.pathname : '';
+
 	/* directory this script was loaded from (…/luci-static/carbon/). The theme
 	   template appends ?v=<package version>, the single version source. */
 	const SRC = (document.currentScript && document.currentScript.src) || '';

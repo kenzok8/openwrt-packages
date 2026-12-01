@@ -402,6 +402,10 @@ msgstr ""
 msgid "Home Wi-Fi"
 msgstr ""
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Homepage"
+msgstr ""
+
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
 msgstr ""
@@ -453,6 +457,10 @@ msgstr ""
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Invalid dashboard layout."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid homepage setting."
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -646,6 +654,10 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview."
+msgstr ""
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
@@ -759,6 +771,10 @@ msgstr ""
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Save"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Saved."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -968,6 +984,10 @@ msgstr ""
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Use Carbon as the homepage"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js

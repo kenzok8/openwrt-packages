@@ -111,6 +111,7 @@ status_reply() {
 	json_add_string latest "$target"; json_add_string tag "$tag"; json_add_string notes "$notes"
 	mirror_prefix; json_add_string mirror "$mirror"
 	json_add_string logo "$(logo_url)"
+	json_add_boolean default_home "$(default_home)"
 	json_add_string traffic_source "$(traffic_source)"
 	json_add_boolean dashboard_custom "$(dashboard_custom)"
 	json_add_boolean simple_menu_custom "$(simple_menu_custom)"
@@ -268,6 +269,20 @@ start_job() {
 		( trap '' HUP; "$job/worker" worker "$1" "${requested:-}" </dev/null >"$job/log" 2>&1 & )
 	fi
 	json_init; json_add_boolean started 1; json_dump
+}
+
+default_home() {
+	case "$(uci -q get carbon.home.enabled)" in 1) printf 1 ;; *) printf 0 ;; esac
+}
+set_default_home() {
+	json_load "$input" && json_get_var value enabled || { error_reply invalid_home; return; }
+	case "$value" in 0|1) ;; *) error_reply invalid_home; return ;; esac
+	[ -f /etc/config/carbon ] || touch /etc/config/carbon || { error_reply state; return; }
+	uci set carbon.home=home && uci set "carbon.home.enabled=$value" && uci commit carbon || {
+		uci -q revert carbon.home || :
+		error_reply state; return
+	}
+	json_init; json_add_boolean default_home "$value"; json_dump
 }
 
 traffic_source() {
@@ -575,11 +590,11 @@ logo() {
 }
 
 case "$1" in
-	list) printf '%s\n' '{"status":{},"check":{},"upgrade":{"version":""},"configure":{"mirror":""},"logo":{"action":""},"set_traffic_source":{"source":""},"set_dashboard":{"action":"","hero":"","topology":"","sections":"","monitor":"","tiles":"","details":""},"set_simple_menu":{"action":"","common":"","system":""}}' ;;
+	list) printf '%s\n' '{"status":{},"check":{},"upgrade":{"version":""},"configure":{"mirror":""},"logo":{"action":""},"set_default_home":{"enabled":""},"set_traffic_source":{"source":""},"set_dashboard":{"action":"","hero":"","topology":"","sections":"","monitor":"","tiles":"","details":""},"set_simple_menu":{"action":"","common":"","system":""}}' ;;
 	call)
 		input=$(cat)
 		prepare || { error_reply state; exit 0; }
-		case "$2" in status) status_reply ;; check|upgrade) start_job "$2" ;; configure) configure ;; set_traffic_source) set_traffic_source ;; set_dashboard) set_dashboard ;; set_simple_menu) set_simple_menu ;; logo) logo ;; *) error_reply invalid ;; esac
+		case "$2" in status) status_reply ;; check|upgrade) start_job "$2" ;; configure) configure ;; set_default_home) set_default_home ;; set_traffic_source) set_traffic_source ;; set_dashboard) set_dashboard ;; set_simple_menu) set_simple_menu ;; logo) logo ;; *) error_reply invalid ;; esac
 		;;
 	worker)
 		job=${0%/*}; requested=${3:-}; failure=interrupted; complete=0

@@ -2540,6 +2540,141 @@ textarea#syslog {
 [data-page="admin"] .cbi-section > h3 { margin-top: 4px; }
 
 /* ==========================================================================
+   Native LuCI views with custom markup (outside the generic form renderer)
+   ========================================================================== */
+
+/* Realtime plots: LuCI supplies an inline white frame and fixed SVG colours.
+   Keep its coordinates, height and polling intact; Carbon's existing resize
+   adapter fits the plot inside the card. Only active panes receive padding. */
+[data-page^="admin-status-realtime"] .cbi-section:has(> div > svg > #label_25):is(:not([data-tab]), [data-tab-active="true"]) {
+	padding: 20px;
+	background: var(--cb-card);
+	border-radius: var(--cb-radius);
+	box-shadow: var(--cb-shadow);
+}
+[data-page^="admin-status-realtime"] #view div:has(> svg > #label_25) {
+	background: var(--cb-fill-2) !important;
+	border: 1px solid var(--cb-sep) !important;
+	border-radius: var(--cb-radius-md);
+	overflow: hidden;
+}
+[data-page^="admin-status-realtime"] svg:has(> #label_25) {
+	display: block;
+}
+[data-page^="admin-status-realtime"] svg:has(> #label_25) > text {
+	fill: var(--cb-text-2) !important;
+	font-family: var(--cb-font) !important;
+	text-shadow: none !important;
+}
+[data-page^="admin-status-realtime"] svg:has(> #label_25) > line {
+	stroke: var(--cb-sep) !important;
+	stroke-width: 1 !important;
+}
+[data-page^="admin-status-realtime"] svg:has(> #label_25) > polyline {
+	fill: var(--cb-series) !important;
+	stroke: var(--cb-series) !important;
+	fill-opacity: .16 !important;
+	stroke-width: 1.5 !important;
+}
+
+/* Match each curve with its existing legend, preserving the series order. */
+[data-page^="admin-status-realtime"] :is(#load01, #other),
+[data-page^="admin-status-realtime"] .td:has(+ :is(#lb_load01_cur, #lb_otr_cur)) { --cb-series: var(--cb-red); }
+[data-page^="admin-status-realtime"] #load05,
+[data-page^="admin-status-realtime"] .td:has(+ #lb_load05_cur) { --cb-series: var(--cb-orange); }
+[data-page^="admin-status-realtime"] #load15,
+[data-page^="admin-status-realtime"] .td:has(+ #lb_load15_cur) { --cb-series: var(--cb-yellow); }
+[data-page^="admin-status-realtime"] :is(#rx, #udp),
+[data-page^="admin-status-realtime"] .td:has(+ :is(#rx_bw_cur, #lb_udp_cur)) { --cb-series: var(--cb-blue); }
+[data-page^="admin-status-realtime"] :is(#tx, #tcp),
+[data-page^="admin-status-realtime"] .td:has(+ :is(#tx_bw_cur, #lb_tcp_cur)) { --cb-series: var(--cb-green); }
+[data-page^="admin-status-realtime"] .td:has(+ [id$="_cur"]) > strong {
+	border-bottom-color: var(--cb-series) !important;
+}
+
+/* The graph and summary share one surface instead of nesting table cards. */
+[data-page^="admin-status-realtime"] .cbi-section:has(> div > svg > #label_25) > .table {
+	background: transparent;
+	border-radius: 0;
+	box-shadow: none;
+}
+[data-page^="admin-status-realtime"] .cbi-section:has(> div > svg > #label_25) > br { display: none; }
+[data-page^="admin-status-realtime"] .right:has(> #scale) {
+	margin: 8px 0 16px;
+	color: var(--cb-text-2);
+}
+[data-page="admin-status-realtime-connections"] #settings-row {
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin: 18px 0 12px;
+}
+[data-page="admin-status-realtime-connections"] #settings-row > .filter {
+	flex: 1 1 240px !important;
+	min-width: 0;
+}
+[data-page="admin-status-realtime-connections"] #settings-row > .right { flex: 0 1 auto !important; }
+
+/* Diagnostics uses a layout table, not a data table. Keep ComboButton menus
+   outside the card's bounds and preserve the native input/action siblings. */
+[data-page="admin-network-diagnostics"] .cbi-map > .table:has(.diag-action) {
+	display: block;
+	padding: 20px;
+	background: var(--cb-card);
+	border-radius: var(--cb-radius);
+	box-shadow: var(--cb-shadow);
+	overflow: visible;
+}
+[data-page="admin-network-diagnostics"] .table:has(.diag-action) > tbody { display: block; }
+[data-page="admin-network-diagnostics"] .table:has(.diag-action) .tr {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+	gap: 20px;
+	padding: 0;
+	border: 0;
+}
+[data-page="admin-network-diagnostics"] .table .td:has(> .diag-action) {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 10px;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: transparent !important;
+	overflow: visible;
+}
+[data-page="admin-network-diagnostics"] .td:has(> .diag-action) > :is(input, select) {
+	width: 100%;
+	min-width: 0;
+	margin: 0 !important;
+}
+[data-page="admin-network-diagnostics"] #command-output > textarea {
+	display: block;
+	min-height: 280px;
+	padding: 18px 20px;
+	border: 0;
+	border-radius: var(--cb-radius);
+	background: var(--cb-card);
+	color: var(--cb-text);
+	box-shadow: var(--cb-shadow);
+	line-height: 1.6;
+}
+[data-page="admin-network-diagnostics"] #command-output > textarea:focus-visible {
+	box-shadow: var(--cb-shadow), 0 0 0 3px var(--cb-focus);
+}
+
+@media (max-width: 760px) {
+	[data-page^="admin-status-realtime"] .cbi-section:has(> div > svg > #label_25):is(:not([data-tab]), [data-tab-active="true"]),
+	[data-page="admin-network-diagnostics"] .cbi-map > .table:has(.diag-action),
+	[data-page="admin-network-diagnostics"] #command-output > textarea { padding: 16px; }
+	[data-page="admin-network-diagnostics"] .table:has(.diag-action) .tr { grid-template-columns: minmax(0, 1fr); }
+	[data-page="admin-network-diagnostics"] .td:has(> .diag-action) + .td {
+		padding-top: 16px;
+		border-top: 1px solid var(--cb-sep) !important;
+	}
+}
+/* ==========================================================================
    15. Dashboard
    ========================================================================== */
 
@@ -4331,7 +4466,12 @@ body:has(#maincontent .table) { --cb-content-max: var(--cb-content-wide); }
 		transition-duration: .01ms !important;
 	}
 }
-
+/* Long LuCI status badges need their own row on the narrowest phones. */
+@media (max-width: 380px) {
+	.cb-toolbar { flex-wrap: wrap; }
+	.cb-toolbar #indicators:not(:empty) { order: 1; flex-basis: 100%; min-width: 0; }
+	.cb-toolbar [data-indicator] { white-space: normal; height: auto; min-height: 26px; }
+}
 /* ==========================================================================
    17. Carbon theme settings page
    ========================================================================== */
@@ -4342,6 +4482,7 @@ body:has(#maincontent .table) { --cb-content-max: var(--cb-content-wide); }
 /* a form field with its button and status message on one centred line */
 .cb-update .cb-update-field { display: flex; align-items: center; gap: .5rem .75rem; flex-wrap: wrap; }
 .cb-update .cb-update-field > input { flex: 0 1 22rem; min-width: 0; margin: 0; }
+.cb-update .cb-update-field > .cb-lb { flex: 0 1 16rem; min-width: 0; max-width: 100%; height: 34px; }
 .cb-update .cb-update-note { color: var(--cb-text-2); font-size: 13px; overflow-wrap: anywhere; }
 
 /* Release notes: scoped Markdown typography, with local overflow on phones. */
@@ -4465,6 +4606,53 @@ body:has(#maincontent .table) { --cb-content-max: var(--cb-content-wide); }
    Plugins that theme themselves for dark mode should key on
    [data-darkmode="true"] on <html>, which Carbon sets like Argon does.
    ========================================================================== */
+
+/* --- luci-mod-dashboard: KPI, chart and detail cards ---------------------
+   Dashboard uses .cbi-section itself as the card, rather than Carbon's
+   usual .cbi-section-node/table surface. Keep the layout editor's nested
+   form sections on their normal LuCI styles. */
+[data-page="admin-dashboard"] #view > .Dashboard {
+	/* Outrank the view's dynamically loaded light/dark fallback palette. */
+	--dashboard-surface-alt: var(--cb-fill-2);
+	--dashboard-text: var(--cb-text);
+	--dashboard-text-muted: var(--cb-text-2);
+	--dashboard-border: var(--cb-sep);
+	--dashboard-primary: var(--cb-blue);
+	--dashboard-success: var(--cb-green);
+	--dashboard-warn: var(--cb-orange);
+}
+
+/* Inactive tabs use height: 0; padding there would leave empty space. */
+[data-page="admin-dashboard"] .Dashboard > :is(.dashboard-kpi-row, .dashboard-charts) > .cbi-section,
+[data-page="admin-dashboard"] .Dashboard > .cbi-map > .cbi-map-tabbed > .cbi-section[data-tab-active="true"]:not([data-tab="layout"]) {
+	padding: 18px 20px;
+	background: var(--cb-card);
+	border-radius: var(--cb-radius);
+	box-shadow: var(--cb-shadow);
+}
+
+[data-page="admin-dashboard"] .dashboard-charts > .cbi-section > h3 {
+	padding: 0;
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--cb-text);
+	text-transform: none;
+	letter-spacing: normal;
+}
+
+/* The detail pane already supplies the surface; avoid a second card. */
+[data-page="admin-dashboard"] .Dashboard > .cbi-map > .cbi-map-tabbed > .cbi-section:not([data-tab="layout"]) > .table {
+	background: transparent;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+@media (max-width: 760px) {
+	[data-page="admin-dashboard"] .Dashboard > :is(.dashboard-kpi-row, .dashboard-charts) > .cbi-section,
+	[data-page="admin-dashboard"] .Dashboard > .cbi-map > .cbi-map-tabbed > .cbi-section[data-tab-active="true"]:not([data-tab="layout"]) {
+		padding: 16px;
+	}
+}
 
 /* --- luci-app-diskman: partition bar under each disk ---------------------
    A bare <tr> with one colspan cell of inline-styled, inline-block segments

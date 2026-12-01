@@ -403,6 +403,10 @@ msgstr "Высокая"
 msgid "Home Wi-Fi"
 msgstr "Домашний Wi-Fi"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Homepage"
+msgstr "Главная страница"
+
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
 msgstr "Ожидание"
@@ -455,6 +459,10 @@ msgstr "Интернет и сеть"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Invalid dashboard layout."
 msgstr "Недопустимый макет панели."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid homepage setting."
+msgstr "Недопустимая настройка главной страницы."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -647,6 +655,10 @@ msgstr "из %s макс."
 msgid "Off"
 msgstr "Выкл."
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview."
+msgstr "Если выключено, сохраняется главная страница прошивки. Если включено, открывается обзор с Carbon. Логотип всегда открывает обзор Carbon."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
@@ -761,6 +773,10 @@ msgstr "Сводка роутера"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Save"
 msgstr "Сохранить"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Saved."
+msgstr "Сохранено."
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved. Downloads try the mirror first, then GitHub."
@@ -970,6 +986,10 @@ msgstr "Вышестоящий шлюз"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr "Время работы"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Use Carbon as the homepage"
+msgstr "Использовать Carbon как главную страницу"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Used"

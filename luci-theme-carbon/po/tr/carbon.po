@@ -403,6 +403,10 @@ msgstr "Yüksek"
 msgid "Home Wi-Fi"
 msgstr "Ev Wi-Fi"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Homepage"
+msgstr "Ana sayfa"
+
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
 msgstr "Boşta"
@@ -455,6 +459,10 @@ msgstr "İnternet ve ağ"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Invalid dashboard layout."
 msgstr "Geçersiz pano düzeni."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid homepage setting."
+msgstr "Geçersiz ana sayfa ayarı."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -647,6 +655,10 @@ msgstr "en fazla %s"
 msgid "Off"
 msgstr "Kapalı"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview."
+msgstr "Kapalıyken ürün yazılımının ana sayfası korunur. Açıkken Carbon içeren genel bakış açılır. Logo her zaman Carbon genel bakışını açar."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
@@ -761,6 +773,10 @@ msgstr "Yönlendirici özeti"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Save"
 msgstr "Kaydet"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Saved."
+msgstr "Kaydedildi."
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved. Downloads try the mirror first, then GitHub."
@@ -970,6 +986,10 @@ msgstr "Üst ağ geçidi"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr "Çalışma süresi"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Use Carbon as the homepage"
+msgstr "Carbon’u ana sayfa olarak kullan"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Used"

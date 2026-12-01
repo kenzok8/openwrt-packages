@@ -403,6 +403,10 @@ msgstr "Alto"
 msgid "Home Wi-Fi"
 msgstr "Wi-Fi casa"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Homepage"
+msgstr "Pagina iniziale"
+
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
 msgstr "Inattivo"
@@ -455,6 +459,10 @@ msgstr "Internet e rete"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Invalid dashboard layout."
 msgstr "Layout della dashboard non valido."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid homepage setting."
+msgstr "Impostazione della pagina iniziale non valida."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -647,6 +655,10 @@ msgstr "su %s max"
 msgid "Off"
 msgstr "Spento"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview."
+msgstr "Disattivato mantiene la pagina iniziale del firmware. Attivato apre la panoramica con Carbon. Il logo apre sempre la panoramica di Carbon."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
@@ -761,6 +773,10 @@ msgstr "Panoramica router"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Save"
 msgstr "Salva"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Saved."
+msgstr "Salvato."
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved. Downloads try the mirror first, then GitHub."
@@ -970,6 +986,10 @@ msgstr "Gateway upstream"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr "Tempo di attività"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Use Carbon as the homepage"
+msgstr "Usa Carbon come pagina iniziale"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Used"

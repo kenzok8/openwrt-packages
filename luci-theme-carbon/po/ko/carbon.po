@@ -403,6 +403,10 @@ msgstr "높음"
 msgid "Home Wi-Fi"
 msgstr "가정용 Wi-Fi"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Homepage"
+msgstr "홈페이지"
+
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
 msgstr "대기 중"
@@ -455,6 +459,10 @@ msgstr "인터넷 및 네트워크"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Invalid dashboard layout."
 msgstr "유효하지 않은 대시보드 레이아웃입니다."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid homepage setting."
+msgstr "홈페이지 설정이 올바르지 않습니다."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -647,6 +655,10 @@ msgstr "최대 %s"
 msgid "Off"
 msgstr "꺼짐"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview."
+msgstr "끄면 펌웨어 홈페이지를 유지합니다. 켜면 Carbon 패널이 있는 개요를 엽니다. 로고는 항상 Carbon 개요를 엽니다."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
@@ -761,6 +773,10 @@ msgstr "라우터 개요"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Save"
 msgstr "저장"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Saved."
+msgstr "저장했습니다."
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved. Downloads try the mirror first, then GitHub."
@@ -970,6 +986,10 @@ msgstr "상위 게이트웨이"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr "가동 시간"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Use Carbon as the homepage"
+msgstr "Carbon을 홈페이지로 사용"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Used"

@@ -226,7 +226,7 @@ return baseclass.extend({
 	language: language,
 
 	__init__() {
-		const version = window.Carbon && window.Carbon.version;
+		const version = window.Carbon && window.Carbon.version ? window.Carbon.version + ':overview-home' : null;
 		if (version && session.getLocalData('carbon-menu-version') !== version) {
 			ui.menu.flushCache();
 			// LuCI's flushCache clears session data only. Its instance may already
@@ -268,6 +268,20 @@ return baseclass.extend({
 		});
 
 		const app = document.querySelector('.cb-app');
+		/* Logo always opens Carbon's overview. Only an explicit preference
+		 * changes bare entry URLs; direct firmware/plugin links stay usable. */
+		const home = known[root.name + '/status/overview'];
+		if (home) {
+			const brand = document.querySelector('.cb-brand');
+			if (brand) brand.href = home.url;
+			const path = (C.initialPath || window.location?.pathname || '').replace(/\/+$/, '');
+			const entry = L.url().replace(/\/+$/, '');
+			const admin = L.url(root.name).replace(/\/+$/, '');
+			if (app?.dataset.defaultHome === '1' && (path === entry || path === admin) && L.env.dispatchpath.join('/') !== home.path) {
+				window.location.replace(home.url);
+				return;
+			}
+		}
 
 		C.initShell({
 			logoutUrl: known[root.name + '/logout'] ? L.url(root.name, 'logout') : null,
@@ -308,7 +322,7 @@ return baseclass.extend({
 		/* toolbar title: Category › Page */
 		const dp = L.env.dispatchpath;
 		const cat = known[dp.slice(0, 2).join('/')];
-		const page = known[dp.slice(0, 3).join('/')];
+		const page = dp.length >= 3 ? known[dp.slice(0, 3).join('/')] : null;
 		C.setTitle([cat && cat.title, page && page.title]);
 
 		/* third level and below → segmented tab bar */

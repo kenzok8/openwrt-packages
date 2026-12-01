@@ -403,6 +403,10 @@ msgstr "高負載"
 msgid "Home Wi-Fi"
 msgstr "家用無線"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Homepage"
+msgstr "首頁"
+
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
 msgstr "閒置"
@@ -455,6 +459,10 @@ msgstr "上網與網路"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Invalid dashboard layout."
 msgstr "儀表板版面設定無效。"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid homepage setting."
+msgstr "首頁設定無效。"
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -647,6 +655,10 @@ msgstr "上限 %s"
 msgid "Off"
 msgstr "已關閉"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview."
+msgstr "關閉時保留韌體首頁，開啟後預設進入包含 Carbon 面板的概覽頁。點擊 Logo 始終進入 Carbon 概覽頁。"
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
@@ -761,6 +773,10 @@ msgstr "路由器概覽"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Save"
 msgstr "儲存"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Saved."
+msgstr "已儲存。"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved. Downloads try the mirror first, then GitHub."
@@ -970,6 +986,10 @@ msgstr "上游閘道"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr "運行時間"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Use Carbon as the homepage"
+msgstr "將 Carbon 設為首頁"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Used"

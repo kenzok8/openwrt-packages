@@ -403,6 +403,10 @@ msgstr "高負荷"
 msgid "Home Wi-Fi"
 msgstr "ホーム Wi-Fi"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Homepage"
+msgstr "ホームページ"
+
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
 msgstr "待機中"
@@ -455,6 +459,10 @@ msgstr "インターネットとネットワーク"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Invalid dashboard layout."
 msgstr "無効なダッシュボードレイアウトです。"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid homepage setting."
+msgstr "ホームページの設定が無効です。"
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -647,6 +655,10 @@ msgstr "最大 %s"
 msgid "Off"
 msgstr "オフ"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview."
+msgstr "オフではファームウェアのホームページを使用します。オンでは Carbon パネル付きの概要を開きます。ロゴは常に Carbon の概要を開きます。"
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Offline"
@@ -761,6 +773,10 @@ msgstr "ルーター概要"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Save"
 msgstr "保存"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Saved."
+msgstr "保存しました。"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved. Downloads try the mirror first, then GitHub."
@@ -970,6 +986,10 @@ msgstr "上位ゲートウェイ"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Uptime"
 msgstr "稼働時間"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Use Carbon as the homepage"
+msgstr "Carbon をホームページにする"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Used"
