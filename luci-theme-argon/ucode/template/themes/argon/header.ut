@@ -40,7 +40,8 @@
 	{% include('themes/' + theme + '/login_background', { cfg: cfg }) %}
 	{% endif %}
 	<div class="main">
-		<div class="main-left" role="navigation" id="mainmenu" aria-label="{{ entityencode(_('Navigation'), true) }}" style="display:none">
+		{# Reserve the signed-in sidebar width before LuCI loads the menu tree. #}
+		<div class="main-left" role="navigation" id="mainmenu" aria-label="{{ entityencode(_('Navigation'), true) }}"{% if (!ctx.authsession): %} style="display:none"{% endif %}>
 			<div class="sidenav-header">
 				<a class="brand" href="#">{{ hostname }}</a>
 				<button type="button" class="sidebar-close" aria-label="{{ entityencode(_('Close'), true) }}"></button>

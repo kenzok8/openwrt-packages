@@ -34,8 +34,9 @@
 		return type(value) == 'string' && match(value, /^(0|[1-9][0-9]*)(\.[0-9]+)?$/) && +value <= maximum ? value : fallback;
 	}
 
+	const default_primary = '#5e72e4';
 	let mode = 'normal';
-	let primary = '#5e72e4';
+	let primary = default_primary;
 	let dark_primary = '#483d8b';
 	let blur_radius = '10';
 	let blur_radius_dark = '10';
@@ -98,6 +99,7 @@
 		:root {
 			--light-primary: {{ primary }};
 			--light-on-primary: {{ on_primary(primary) }};
+			--light-menu-highlight-text: {{ lc(primary) == default_primary ? 'var(--text-on-accent)' : 'var(--light-on-primary)' }};
 			--dark-primary: {{ dark_primary }};
 			--dark-on-primary: {{ palette.on_primary }};
 			--dark-link-color: {{ palette.link }};

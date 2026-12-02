@@ -98,6 +98,7 @@
   --header-color: var(--light-on-primary);
   --header-bg: var(--primary);
   --menu-color: #5f6368;
+  --menu-highlight-text: var(--light-menu-highlight-text, var(--text-on-accent));
   --main-menu-color: #202124;
   --sidebar-brand-color: var(--primary);
   --invalid-bg: #fce6e6;
@@ -261,6 +262,7 @@
   --header-color: var(--text-on-accent);
   --header-bg: #1e1e1e;
   --menu-color: #ccc;
+  --menu-highlight-text: var(--accent-text);
   --main-menu-color: #ccc;
   --sidebar-brand-color: #ccc;
   --invalid-bg: #1e1e1e;
@@ -404,6 +406,7 @@
     --header-color: var(--text-on-accent);
     --header-bg: #1e1e1e;
     --menu-color: #ccc;
+    --menu-highlight-text: var(--accent-text);
     --main-menu-color: #ccc;
     --sidebar-brand-color: #ccc;
     --invalid-bg: #1e1e1e;

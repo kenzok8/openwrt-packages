@@ -93,12 +93,12 @@
 
             // Active state
             &.active {
-                color: var(--accent-text);
+                color: var(--menu-highlight-text);
                 background: var(--primary);
 
                 &::after {
                     transform: rotate(0deg);
-                    color: var(--accent-text);
+                    color: var(--menu-highlight-text);
                 }
             }
 
@@ -108,7 +108,7 @@
 
                 &:hover {
                     cursor: pointer;
-                    color: var(--accent-text);
+                    color: var(--menu-highlight-text);
                     background: var(--primary);
                 }
             }
@@ -134,7 +134,7 @@
             .menu-icon[data-icon="logout"] { color: var(--menu-icon-muted); }
 
             &.active .menu-icon {
-                color: var(--accent-text);
+                color: var(--menu-highlight-text);
             }
 
             @media (hover: hover) {
@@ -143,7 +143,7 @@
                 }
 
                 &:hover .menu-icon {
-                    color: var(--accent-text);
+                    color: var(--menu-highlight-text);
                 }
             }
         }

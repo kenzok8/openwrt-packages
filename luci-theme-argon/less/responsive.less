@@ -410,6 +410,12 @@
         width: 0;
         overflow-x: hidden;
 
+        // Hide the closed drawer from keyboard navigation before LuCI starts.
+        // Keep a focused desktop item visible until the resize handler moves focus.
+        &:not(.active, :focus-within) {
+            visibility: hidden;
+        }
+
         &.active {
             width: var(--sidebar-width);
         }
@@ -457,10 +463,12 @@
 
     @media (prefers-reduced-motion: no-preference) {
         .main-left {
-            transition: width .2s cubic-bezier(.2, 0, 0, 1);
+            transition: width .2s cubic-bezier(.2, 0, 0, 1), visibility 0s .2s;
 
             &.active {
-                transition-duration: .3s;
+                // Let LuCI focus the close button as soon as the drawer opens.
+                transition-duration: .3s, 0s;
+                transition-delay: 0s;
             }
         }
     }

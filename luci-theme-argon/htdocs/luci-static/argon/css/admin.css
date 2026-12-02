@@ -69,12 +69,12 @@
   cursor: default;
 }
 .main-left .nav > li > :is(a, button):first-child.active {
-  color: var(--accent-text);
+  color: var(--menu-highlight-text);
   background: var(--primary);
 }
 .main-left .nav > li > :is(a, button):first-child.active::after {
   transform: rotate(0deg);
-  color: var(--accent-text);
+  color: var(--menu-highlight-text);
 }
 @media (hover: hover) {
   .main-left .nav > li > :is(a, button):first-child {
@@ -82,7 +82,7 @@
   }
   .main-left .nav > li > :is(a, button):first-child:hover {
     cursor: pointer;
-    color: var(--accent-text);
+    color: var(--menu-highlight-text);
     background: var(--primary);
   }
 }
@@ -113,14 +113,14 @@
   color: var(--menu-icon-muted);
 }
 .main-left .nav > li > :is(a, button):first-child.active .menu-icon {
-  color: var(--accent-text);
+  color: var(--menu-highlight-text);
 }
 @media (hover: hover) {
   .main-left .nav > li > :is(a, button):first-child .menu-icon {
     transition: color 0.15s ease;
   }
   .main-left .nav > li > :is(a, button):first-child:hover .menu-icon {
-    color: var(--accent-text);
+    color: var(--menu-highlight-text);
   }
 }
 .main-left .nav li {
@@ -7528,6 +7528,9 @@ pre.command-output {
     width: 0;
     overflow-x: hidden;
   }
+  .main-left:not(.active, :focus-within) {
+    visibility: hidden;
+  }
   .main-left.active {
     width: var(--sidebar-width);
   }
@@ -7601,10 +7604,11 @@ pre.command-output {
 }
 @media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) {
   .main-left {
-    transition: width 0.2s cubic-bezier(0.2, 0, 0, 1);
+    transition: width 0.2s cubic-bezier(0.2, 0, 0, 1), visibility 0s 0.2s;
   }
   .main-left.active {
-    transition-duration: 0.3s;
+    transition-duration: 0.3s, 0s;
+    transition-delay: 0s;
   }
 }
 @media screen and (max-width: 600px) {
