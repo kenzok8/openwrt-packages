@@ -25,9 +25,9 @@ replaced. The router and the larger access point are generated.</sub></p>
 
 Two packages that work together or alone: the theme doesn't need the
 dashboard, and the dashboard on its own works under any LuCI theme. A
-third, optional one adds your other access points to the dashboard, and
-a fourth, optional and experimental, the traffic of devices that share a
-port.
+third, optional one adds your other access points to the dashboard, a
+fourth, optional and experimental, the traffic of devices that share a
+port, and a fifth, optional, a Tailscale tile.
 
 **The dashboard** (`luci-app-vantage`) is the page you land on after login.
 
@@ -47,6 +47,10 @@ port.
   `luci-app-vantage-traffic`, experimental). On a router, devices that
   share a port get the traffic that passes the router for each of them,
   from the router's own connection tracking. No firewall rules.
+- **Your tailnet** (optional add-on `luci-app-vantage-tailscale`). A tile
+  with the router's Tailscale state as tailscaled reports it: its
+  addresses, subnet routes, exit node, DERP region, peers online,
+  warnings and the devices online with their addresses. Read-only.
 - **Every client, by name.** Your alias, a name from DHCP, mDNS, WPS or
   reverse DNS, or else the vendor. You get signal, link rate, Wi-Fi
   generation, live traffic and an experience score that explains itself.
@@ -59,6 +63,10 @@ port.
 - **WireGuard peers.** Where a tunnel is up, a tile lists its peers by
   name, with the time since their last handshake and their live traffic.
   For logins that may open LuCI's own WireGuard status.
+- **UPnP port maps.** Where LuCI's UPnP app is installed, a tile lists
+  the IPv4 ports devices on your network opened through UPnP, NAT-PMP
+  or PCP: which device, which port, what for and how long. Read-only,
+  for logins that may open LuCI's UPnP page.
 - **Every port.** On a device with two Ethernet ports or more, a tile
   shows each one: link and speed, live traffic, the wired devices behind
   it and which port your internet line leaves through. Errors and drops
@@ -74,9 +82,11 @@ port.
   read-only tile of its own. The dashboard draws it in its own look and
   marks it with the package's id; see [`docs/TILES.md`](docs/TILES.md).
 - **Settings that fit your router.** With the Vantage theme, Appearance
-  shows traffic in bits or bytes per second, and its Low-power router
-  mode asks for the slow parts only every 30 seconds and stops the
-  motion.
+  shows traffic in bits or bytes per second, can rate the router's own
+  Wi-Fi clients and the hosts alone on a port every 2 seconds instead of
+  5 (with per-device traffic, the hosts sharing a port too, where its
+  reads keep up), and its Low-power router mode asks for the slow parts
+  only every 30 seconds and stops the motion.
 
 **The theme** (`luci-theme-vantage`) restyles every LuCI page.
 
@@ -94,8 +104,9 @@ port.
   the way a packet takes.
 - **Its own login page**, with moving packets, a starfield or nothing.
 
-Nothing loads from the internet: Vantage uses system fonts and its own
-icons, with no CDNs or frameworks. The one exception is **Check for
+Nothing loads from the internet: Vantage uses system fonts, one
+fixed-width font from its own package and its own icons, with no CDNs
+or frameworks. The one exception is **Check for
 updates** under Appearance, and only when you click it, or once a day in
 a browser where you switch **Daily update check** on (off by default; it
 shows GitHub Pages your computer's IP address and the address you opened
@@ -243,12 +254,19 @@ the [spec](docs/SPEC.md#6-security-requirements).
   MAC address and two byte counts per device, and it has its own permission
   (`luci-app-vantage-traffic`), since it shows how much each device
   sends and receives.
+- **The Tailscale tile only reads.** `luci-app-vantage-tailscale` runs a
+  small service as root, as OpenWrt's other services run. It sends
+  tailscaled one request, its status, while someone looks at the tile,
+  and nothing else; nothing a dashboard sends reaches tailscaled. It
+  passes on names, addresses, routes and counts, never the login link or
+  keys. Its permission is its own (`vantage-tile-tailnet`).
 - **Extras are separate permissions.** Naming devices and silencing a
   device's signal warning (`luci-app-vantage-names`) and reverse DNS
   (`luci-app-vantage-rdns`) are their own groups, so you can leave them
   out. The firewall overview only
-  appears for users who already hold LuCI's firewall permission, and the
-  WireGuard tile for those who hold LuCI's WireGuard one.
+  appears for users who already hold LuCI's firewall permission, the
+  WireGuard tile for those who hold LuCI's WireGuard one, and the UPnP
+  tile for those who hold LuCI's UPnP one.
 - **Tiles from other packages are text.** A package may add a read-only
   tile (experimental, [`docs/TILES.md`](docs/TILES.md)). The dashboard
   asks it one fixed question, only for logins that hold that package's

@@ -10,11 +10,31 @@
 
 /* ------------------------------------------------------------ 1. tokens */
 
+/* The fixed-width font comes with the theme: JetBrains Mono (SIL Open Font
+   License 1.1, fonts/OFL.txt), weights 400 to 700, without its code
+   ligatures, cut down by dev/fonts/build.sh to these ranges, a selection
+   of its Latin and Cyrillic. A system's own
+   "monospace" is not always fixed-width (#186), and logs, addresses and
+   counters should line up on every device. The router serves the files
+   (?h= is the start of a file's SHA-256, as for the icons, so a changed
+   file is never served from cache); letters of other scripts come from the
+   system's fonts named after it. */
+@font-face {
+	font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 700; font-display: swap;
+	src: url("fonts/jetbrains-mono-latin.woff2?h=b1454db7") format("woff2");
+	unicode-range: U+0020-007E, U+00A0-0131, U+0134-017F, U+0218-021B, U+1E9E, U+2010, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212, U+221E, U+2248, U+2260, U+2264-2265, U+FFFD;
+}
+@font-face {
+	font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 700; font-display: swap;
+	src: url("fonts/jetbrains-mono-cyrillic.woff2?h=cb074ca3") format("woff2");
+	unicode-range: U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
 :root {
 	color-scheme: light;
 
 	--font: system-ui, -apple-system, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
-	--mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+	--mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
 
 	--fs-micro: 10.5px;
 	--fs-sm: 12px;
@@ -1137,6 +1157,10 @@ legend { font-size: var(--fs-md); font-weight: 600; padding: 0; margin-bottom: v
 	transition: border-color .12s, box-shadow .12s;
 }
 .vt-main textarea, .cbi-input-textarea, .modal textarea { max-width: 100%; min-height: 88px; font-family: var(--mono); font-size: var(--fs-sm); resize: vertical; }
+/* a view's own inline "font-family: monospace" (the output box of
+   Diagnostics, many an app's log) asks the system for its fixed-width font,
+   the one that is not fixed-width everywhere (#186) */
+:is(.vt-main, .modal) [style*="monospace" i] { font-family: var(--mono) !important; }
 /* read-only text (System and Kernel log) is a viewer, not a field: full width */
 .vt-main textarea[readonly] { max-width: none; }
 /* System notes follow the neighbouring single-line fields. */

@@ -65,7 +65,7 @@ const MOTION_EVENT = 'vantage:tick';
    key, also what the dashboard reads under another theme) counts until
    the router has one. */
 /* this package's version, as its Makefile has it (tests/version.test.js) */
-const VERSION = '1.2.2';
+const VERSION = '1.3.0';
 /* Check for updates (Appearance): when asked, and never on its own unless
    the daily check below is on, the browser reads the project's 24.10
    package list on GitHub Pages (the same release as 25.12's), without
@@ -99,7 +99,10 @@ const LOOK = {
 	/* what shows next to the logo; the hostname and model come from system board */
 	brand: { own: 'vantage.brand.own', before: 'vantage.brand', ok: [ 'none', 'hostname', 'model' ] },
 	/* what the dashboard reads traffic in; the app's own (fmt.setSpeedUnits) */
-	units: { own: 'vantage.units.own', before: 'vantage.units', ok: [ 'bits', 'bytes' ] }
+	units: { own: 'vantage.units.own', before: 'vantage.units', ok: [ 'bits', 'bytes' ] },
+	/* how often the dashboard rates the clients it can rate faster, in
+	   seconds (#178); it reads data-vt-rates at each step */
+	rates: { own: 'vantage.rates.own', before: 'vantage.rates', ok: [ '5', '2' ] }
 };
 const LOOK_SYNC = 'vantage.look';         /* another tab saved one: { name, value } */
 const LOOK_LOCK = 'vantage.look.save';    /* one tab saves at a time (lookWrite) */
@@ -112,7 +115,7 @@ const LOOK_SET_EVENT = 'vantage:backdrop-set';   /* the dashboard's own picker h
 const VIEW_SAVE_EVENT = 'vantage:view-save';
 const VIEW_CHARTS = [ 'overlay', 'log', 'mirror', 'mirror-split', 'lanes' ];
 const VIEW_PATHS = [ 'full', 'compact' ];
-const VIEW_LAYOUT = /^(default|[a-z]{1,8}:[0-3]:[1-4](:h)?( [a-z]{1,8}:[0-3]:[1-4](:h)?){0,11})$/;
+const VIEW_LAYOUT = /^(default|[a-z]{1,8}:[0-3]:[1-4](:h)?( [a-z]{1,8}:[0-3]:[1-4](:h)?){0,12})$/;
 /* The palette finds more than pages where someone answers PALETTE_EVENT:
    the dashboard, while its page is open, with its clients, radios, Wi-Fi
    networks and interfaces (luci-app-vantage view/vantage/overview.js,
@@ -352,6 +355,7 @@ function setLookAttr(root, name, value) {
 	else if (name === 'unfocused') root.setAttribute('data-vt-look-unfocused', value);
 	else if (name === 'brand') root.setAttribute('data-vt-look-brand', value);
 	else if (name === 'units') root.setAttribute('data-vt-look-units', value);
+	else if (name === 'rates') root.setAttribute('data-vt-look-rates', value);
 }
 function storageSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 
@@ -510,12 +514,19 @@ function paletteLayout(results) {
 	});
 }
 
-/* cells holding only addresses, counters, rates or durations get the mono stack */
-const UNITS = /(?<![A-Za-z])(?:[kKMGTP]?i?B(?:\/s)?|[kMG]?bit\/s|[kMG]?bps|dBm|dB|[kMG]?Hz|ms|us|MCS|NSS|EHT|HE|VHT|HT|pkts?|packets|bytes|min|d|h|m|s)(?![A-Za-z])/g;
+/* what makes a description part of the form and not help text: a control
+   or a LuCI widget in it (a hidden input alone is a form's bookkeeping) */
+const HELP_NOT = 'input:not([type="hidden"]), select, textarea, button, .btn, .cbi-button, .cbi-dropdown, .cbi-dynlist';
+
+/* cells holding only addresses, counters, rates or durations get the mono
+   stack. A unit starts the text or follows something that is no letter,
+   which the pattern takes with it and technical() puts back: a lookbehind
+   would say the same, and Safari before 16.4 cannot read this file with one */
+const UNITS = /(^|[^A-Za-z])(?:[kKMGTP]?i?B(?:\/s)?|[kMG]?bit\/s|[kMG]?bps|dBm|dB|[kMG]?Hz|ms|us|MCS|NSS|EHT|HE|VHT|HT|pkts?|packets|bytes|min|d|h|m|s)(?![A-Za-z])/g;
 function technical(text) {
 	const t = text.trim();
 	if (!t || t.length > 120 || !/\d/.test(t)) return false;
-	const rest = t.replace(UNITS, '');
+	const rest = t.replace(UNITS, '$1');
 	return /\d/.test(rest) && /^[\s0-9a-fA-F.:,\/%()+\-x[\]~=]*$/.test(rest);
 }
 
@@ -1993,6 +2004,22 @@ return baseclass.extend({
 		this.syncAppearance();
 	},
 
+	ratesPref() {
+		return this.lookPref('rates');
+	},
+
+	setRatesPref(pref) {
+		this.setLook('rates', pref, () => this.applyRates());
+	},
+
+	/* the dashboard reads the one in force from data-vt-rates at each step
+	   of its lane: no event */
+	applyRates() {
+		const v = this.ratesPref();
+		if (this.root.getAttribute('data-vt-rates') !== v) this.root.setAttribute('data-vt-rates', v);
+		this.syncAppearance();
+	},
+
 	setupTheme() {
 		const toggle = document.getElementById('vt-theme');
 		if (toggle) toggle.addEventListener('click', () => { if (this.themeNext) this.setTheme(this.themeNext); });
@@ -2034,6 +2061,7 @@ return baseclass.extend({
 			this.applyPower();
 			this.applyUnfocused();
 			this.applyUnits();
+			this.applyRates();
 			this.applyBrand();
 		});
 		/* the dashboard's own picker (Customize), saved as Appearance's */
@@ -2059,6 +2087,7 @@ return baseclass.extend({
 		this.applyPower();
 		this.applyUnfocused();
 		this.applyUnits();
+		this.applyRates();
 		this.applyBrand();
 		this.applyUpdate();
 	},
@@ -2071,7 +2100,7 @@ return baseclass.extend({
 	   scrolling the page close it. */
 	/* one of Appearance's radio groups */
 	appearGroup(name, legend, opts, set) {
-		const look = { 'vt-colour': 'theme', 'vt-logo-name': 'brand', 'vt-login': 'login', 'vt-backdrop': 'backdrop', 'vt-units': 'units', 'vt-power': 'power', 'vt-unfocused': 'unfocused' }[name];
+		const look = { 'vt-colour': 'theme', 'vt-logo-name': 'brand', 'vt-login': 'login', 'vt-backdrop': 'backdrop', 'vt-units': 'units', 'vt-rates': 'rates', 'vt-power': 'power', 'vt-unfocused': 'unfocused' }[name];
 		return E('fieldset', { 'class': 'vt-appear-set' }, [
 			E('legend', {}, [ legend ]),
 			E('div', { 'class': 'vt-appear-track' }, opts.map(o => {
@@ -2093,11 +2122,21 @@ return baseclass.extend({
 	},
 
 	/* the dashboard's groups: its network path's background, its traffic's
-	   unit, and the low-power mode */
+	   unit, how often it rates clients, and the low-power mode */
 	dashboardGroups() {
 		return [ this.backdropGroup(),
 			this.appearGroup('vt-units', _('Speed units'), [ [ 'bits', _('Bits/s') ], [ 'bytes', _('Bytes/s') ] ], v => this.setUnitsPref(v)),
+			this.ratesGroup(),
 			this.appearGroup('vt-power', _('Low-power router'), [ [ 'normal', _('Off') ], [ 'low', _('On') ] ], v => this.setPowerPref(v)) ];
+	},
+
+	/* Client rates, with what goes faster in a line under it */
+	ratesGroup() {
+		const set = this.appearGroup('vt-rates', _('Client rates'), [ [ '5', _('Every 5 s') ], [ '2', _('Every 2 s') ] ], v => this.setRatesPref(v));
+		set.setAttribute('aria-describedby', 'vt-rates-help');
+		set.appendChild(E('p', { 'class': 'vt-appear-note', 'id': 'vt-rates-help' }, [
+			_('Every 2 s for this router\'s Wi-Fi clients and hosts alone on a port; per-device traffic reads every 2 s where it can. Other rates as often as their source reads them. Low-power router turns it off.') ]));
+		return set;
 	},
 
 	appearanceEl() {
@@ -2285,7 +2324,7 @@ return baseclass.extend({
 
 	syncAppearance() {
 		if (!this.appear) return;
-		const now = { 'vt-colour': this.themePref(), 'vt-logo-name': this.brandPref(), 'vt-login': this.loginPref(), 'vt-backdrop': this.backdropPref(), 'vt-units': this.unitsPref(), 'vt-power': this.powerPref(), 'vt-unfocused': this.unfocusedPref(), 'vt-update': this.updatePref() };
+		const now = { 'vt-colour': this.themePref(), 'vt-logo-name': this.brandPref(), 'vt-login': this.loginPref(), 'vt-backdrop': this.backdropPref(), 'vt-units': this.unitsPref(), 'vt-rates': this.ratesPref(), 'vt-power': this.powerPref(), 'vt-unfocused': this.unfocusedPref(), 'vt-update': this.updatePref() };
 		Array.prototype.forEach.call(this.appear.querySelectorAll('input[type="radio"]'), r => { r.checked = (now[r.name] === r.value); });
 		const state = this.lookState();
 		const note = state === 'relogin' ? _('Log in again to save Appearance for every browser.')
@@ -2570,6 +2609,9 @@ return baseclass.extend({
 	},
 
 	decorateForms() {
+		/* a view that rewrote a description took its (i) with it: the box
+		   that button opened has nothing to belong to */
+		if (this.helpBtn && !this.helpBtn.isConnected) this.closeHelp(false);
 		document.querySelectorAll('.cbi-value > .cbi-value-title + .cbi-value-field > .cbi-value-description:not(.vt-help-text)')
 			.forEach(desc => this.addFieldHelp(desc));
 		document.querySelectorAll(':is(.cbi-map-descr, .cbi-section-descr):not(:has(> .vt-help))')
@@ -2787,8 +2829,12 @@ return baseclass.extend({
 	   with one of those never folds.
 	   Field help: the button sits in the label column, after the field,
 	   because LuCI's label click handler finds the widget through
-	   nextElementSibling. */
+	   nextElementSibling. A description that holds a control or one of
+	   LuCI's widgets (HELP_NOT) is part of the form, not help (an app's
+	   "Check update" buttons, #184): it stays as it is, an intro too. One
+	   that is folded already is not looked at again. */
 	addFieldHelp(desc) {
+		if (desc.querySelector(HELP_NOT)) return;
 		const row = desc.parentNode.parentNode;
 		const title = row.querySelector(':scope > .cbi-value-title');
 		row.appendChild(this.helpToggle(desc, row, _('Show full help: %s').format(title.textContent.trim())));
@@ -2801,7 +2847,15 @@ return baseclass.extend({
 	   the next pass adds the button again. The folded line opens the box on
 	   a click too, a bigger target on touch than the icon. */
 	addIntroHelp(desc) {
-		if (desc.closest('.vt-app') || !desc.textContent.trim()) return;
+		if (desc.closest('.vt-app')) return;
+		/* nothing to fold: no text, or a control in it (HELP_NOT). Where a
+		   view rewrote an intro that was folded, the fold's marks go with
+		   the button it lost */
+		if (!desc.textContent.trim() || desc.querySelector(HELP_NOT)) {
+			desc.removeAttribute('data-v-help');
+			desc.removeAttribute('data-v-end');
+			return;
+		}
 		desc.insertBefore(this.helpToggle(desc, desc, _('Show full description')), desc.firstChild);
 		if (desc._vtIntroClick) return;
 		desc._vtIntroClick = true;
@@ -2921,8 +2975,8 @@ return baseclass.extend({
 		/* a click on an intro's folded line toggles the box itself */
 		document.addEventListener('pointerdown', ev => {
 			if (!this.helpBtn || pop.contains(ev.target) || this.helpBtn.contains(ev.target)) return;
-			const intro = this.helpBtn.parentNode;
-			if (intro.matches('.cbi-map-descr, .cbi-section-descr') && intro.contains(ev.target)) return;
+			const intro = this.helpBtn.parentNode;      // none once a view removed the button
+			if (intro && intro.matches('.cbi-map-descr, .cbi-section-descr') && intro.contains(ev.target)) return;
 			this.closeHelp(false);
 		}, true);
 		window.addEventListener('resize', () => this.closeHelp(false));
@@ -2934,7 +2988,7 @@ return baseclass.extend({
 	hoverHelp(btn, desc) {
 		if (this.helpPinned) return;
 		window.clearTimeout(this.helpTimer);
-		this.helpTimer = window.setTimeout(() => this.openHelp(btn, desc, false, false), this.helpBtn ? 0 : 120);
+		this.helpTimer = window.setTimeout(() => { if (btn.isConnected) this.openHelp(btn, desc, false, false); }, this.helpBtn ? 0 : 120);
 	},
 
 	leaveHelp() {
