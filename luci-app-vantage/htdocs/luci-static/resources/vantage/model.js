@@ -66,10 +66,19 @@ var WG_CIDR = /^[0-9A-Fa-f.:]{2,45}[/]\d{1,3}$/;
    now, past it nothing has passed since */
 var WG_RECENT_S = 180;
 
+/* UPnP IGD and PCP/NAT-PMP port maps (luci.upnp get_status, LuCI's
+   own), cut to what a tile can hold: the page never trusts a reply to
+   be smaller. A protocol as the plugin writes it, upper case */
+var MAX_UPNP_MAPS = 256;
+var UPNP_PROTO = /^[A-Z]{2,8}$/;
+
 /* Provider tiles (#129): what another package's provider may hand the
    dashboard (model.tile), version 1 of the contract. Caps and forms the
    page holds every answer to, whatever the provider did */
 var TILE_V = 1, MAX_TILE_ITEMS = 8;
+/* a list item (#188): one a tile, its rows of 1-3 texts, 8 shown; a
+   total it claims is believed up to TILE_TOTAL_MAX */
+var MAX_TILE_ROWS = 8, TILE_ROW_TEXTS = 3, TILE_TOTAL_MAX = 1e6;
 var TILE_LEVELS = [ 'ok', 'warn', 'err', 'off' ];
 var TILE_UNITS = [ '', '%', 'ms', 's', 'dBm', 'dB', 'MHz', 'B', 'bit/s' ];
 /* the dashboard's own icons a provider may name; any other is the first */
@@ -1074,6 +1083,51 @@ return baseclass.extend({
 		return out;
 	},
 
+	/* ------------------------------------------------------------- UPnP */
+
+	/* luci.upnp get_status ({ rules: [ { num, proto, extport, intaddr,
+	   intport, descr, expires, host_hint } ] }, as luci-app-upnp's plugin
+	   reads miniupnpd's maps from nft (or iptables) and their lease
+	   file: descr is the client's own text, '' without a lease; expires
+	   the seconds from the answer to the lease's end, which for a map
+	   without one (its end 0) is below zero; host_hint the name the
+	   host hints give the address; null where none does) -> the maps,
+	   checked here whatever the plugin did, the first MAX_UPNP_MAPS
+	   looked at: { maps: [ { proto, extport, addr, intport, descr, hint,
+	   expires } ] by external port, then protocol, an external port and
+	   protocol once; more: true where the reply had more rules than
+	   were looked at }. expires null where the reply gives no end (none,
+	   or a plugin without the field). No reply in that form (no rules
+	   list), or rules of which none can be read: null, which is not "no
+	   maps". The plugin lists the IPv4 maps only (its nat chain): IPv6
+	   pinholes are in no reply */
+	upnp: function(reply) {
+		var self = this, out = [], seen = Object.create(null);
+		if (!reply || typeof reply !== 'object' || Array.isArray(reply) || !Array.isArray(reply.rules)) return null;
+		function port(v) {
+			if (typeof v === 'string' && /^\d{1,5}$/.test(v)) v = +v;
+			return finite(v) && v % 1 === 0 && v > 0 && v <= 65535 ? v : null;
+		}
+		reply.rules.slice(0, MAX_UPNP_MAPS).forEach(function(r) {
+			r = obj(r);
+			var proto = typeof r.proto === 'string' ? r.proto.toUpperCase() : '', ext = port(r.extport), to = port(r.intport);
+			var addr = typeof r.intaddr === 'string' && self.parseIPv4(r.intaddr) ? r.intaddr : null;
+			if (!UPNP_PROTO.test(proto) || !ext || !to || !addr || seen[proto + ' ' + ext]) return;
+			seen[proto + ' ' + ext] = true;
+			out.push({
+				proto: proto, extport: ext, addr: addr, intport: to,
+				descr: fmt.safeText(typeof r.descr === 'string' ? r.descr.trim() : '', 64),
+				hint: names.cleanHostname(r.host_hint),
+				expires: finite(r.expires) && r.expires > 0 && r.expires <= 0xffffffff ? Math.floor(r.expires) : null
+			});
+		});
+		if (reply.rules.length && !out.length) return null;
+		return {
+			maps: out.sort(function(a, b) { return a.extport - b.extport || (a.proto < b.proto ? -1 : a.proto > b.proto ? 1 : 0); }),
+			more: reply.rules.length > MAX_UPNP_MAPS
+		};
+	},
+
 	/* --------------------------------------------------- provider tiles */
 
 	/* A provider's answer (vantage.tile.<id> status, another package's)
@@ -1091,7 +1145,7 @@ return baseclass.extend({
 	     page   a LuCI page by its menu path ('admin/network/dhcp'),
 	            linked where this login's menu has it
 	     items  at most 8 (more are left out), each
-	            { label, value | text, unit?, rate?, max?, level?, trend? }:
+	            { label, value | text | rows, unit?, rate?, max?, level?, trend?, total? }:
 	            label  1-32 characters, looked up as the title is; one
 	                   item a label (a second one is left out)
 	            value  a number the dashboard writes out by its unit:
@@ -1102,6 +1156,15 @@ return baseclass.extend({
 	                   speed unit picked)
 	            max    above 0: a meter, value of max (not with rate)
 	            text   instead of a value: up to 48 characters, as it is
+	            rows   instead of either (#188): a list, one a tile (a
+	                   second is left out), of rows of 1-3 texts of up
+	                   to 48 characters, as they are: the first 8 rows
+	                   with a first text, of the first 32 looked at. A
+	                   list without one is left out
+	            total  with rows: how many rows there are in all when it
+	                   sends fewer, a whole number from those it sent up
+	                   to 10^6; else the rows sent count, those past the
+	                   32nd unread
 	            level  'ok', 'warn', 'err' or 'off': the value's colour
 	            trend  true: the page keeps its values and draws them
 	   A key it does not know is left out, so a later version can add
@@ -1110,7 +1173,9 @@ return baseclass.extend({
 	   (fmt.safeText), and one with nothing to see is none (TILE_VISIBLE).
 	   -> { title, icon, state, note, every, page: [ step ] | null, items:
 	   [ { label, value, text, unit, rate, max, level, trend } ] }; value
-	   is null for a text, text null for a value */
+	   is null for a text, text null for a value. A list's item has
+	   value and text null, unit '', no rate, max, level or trend, and
+	   rows: [ [ text ] ] and more: the rows not shown */
 	TILE_ICONS: TILE_ICONS,
 	tile: function(reply) {
 		function str(v, max) {
@@ -1120,17 +1185,39 @@ return baseclass.extend({
 		}
 		function level(v) { return TILE_LEVELS.indexOf(v) >= 0 ? v : null; }
 		function value(v) { return finite(v) && Math.abs(v) < TILE_NUM_MAX ? v : null; }
+		/* a list's rows, each a first text to see and up to two more (one
+		   with nothing to see dropped), and how many it does not show */
+		function list(l, total) {
+			var rows = [], found = 0;
+			l.slice(0, MAX_TILE_ROWS * 4).forEach(function(r) {
+				var first = Array.isArray(r) ? str(r[0], 48) : null;
+				if (!first || ++found > MAX_TILE_ROWS) return;
+				rows.push([ first ].concat(r.slice(1, TILE_ROW_TEXTS).map(function(s) { return str(s, 48); }).filter(Boolean)));
+			});
+			var sent = found + Math.max(0, l.length - MAX_TILE_ROWS * 4);
+			var all = finite(total) && total % 1 === 0 && total >= sent && total <= TILE_TOTAL_MAX ? total : sent;
+			return { rows: rows, more: all - rows.length };
+		}
 		if (!reply || typeof reply !== 'object' || Array.isArray(reply) || reply.v !== TILE_V) return null;
 		var title = str(reply.title, 32);
 		if (!title) return null;
 		var every = finite(reply.every) && reply.every % 1 === 0 && reply.every >= TILE_EVERY_MIN && reply.every <= TILE_EVERY_MAX ? reply.every : null;
 		var page = typeof reply.page === 'string' && TILE_PAGE.test(reply.page) ? reply.page.split('/') : null;
-		var seen = Object.create(null), items = [];
+		var seen = Object.create(null), items = [], listed = false;
 		arr(reply.items).slice(0, MAX_TILE_ITEMS * 4).forEach(function(x) {
 			if (items.length >= MAX_TILE_ITEMS || !x || typeof x !== 'object' || Array.isArray(x)) return;
-			var label = str(x.label, 32), v = value(x.value), t = v == null ? str(x.text, 48) : null;
-			var unit = x.unit == null ? '' : x.unit, rate = x.rate === true;
-			if (!label || seen[label.toLowerCase()] || (v == null && t == null) || TILE_UNITS.indexOf(unit) < 0) return;
+			var label = str(x.label, 32), unit = x.unit == null ? '' : x.unit, rate = x.rate === true;
+			if (!label || seen[label.toLowerCase()] || TILE_UNITS.indexOf(unit) < 0) return;
+			/* a list instead of a value: one a tile, with a row to show, no rate */
+			if (x.rows != null) {
+				var l = listed || rate || !Array.isArray(x.rows) ? null : list(x.rows, x.total);
+				if (!l || !l.rows.length) return;
+				listed = seen[label.toLowerCase()] = true;
+				items.push({ label: label, value: null, text: null, unit: '', rate: false, max: null, level: null, trend: false, rows: l.rows, more: l.more });
+				return;
+			}
+			var v = value(x.value), t = v == null ? str(x.text, 48) : null;
+			if (v == null && t == null) return;
 			/* a counter's rate is of a count or of bytes, and never below zero */
 			if (rate && (v == null || v < 0 || (unit !== '' && unit !== 'B'))) return;
 			seen[label.toLowerCase()] = true;
@@ -1407,6 +1494,33 @@ return baseclass.extend({
 			if (n !== 'loopback' && n !== routed) netSubnets[n].forEach(function(s) { if (anySubnets.indexOf(s) < 0) anySubnets.push(s); });
 		});
 		function staSubnets(ss, via) { return via && anySubnets.length ? anySubnets : ssidSubnets(ss); }
+		/* the network a client's address is in (#178), for one whose own
+		   entry names none (a paired access point's, a station on a
+		   VLAN's interface): of the networks that are up, the one with
+		   the longest prefix that holds its first IPv4 address in any,
+		   whatever the dump's order; where two hold it as closely, not
+		   known (null). A guess for the list's groups only (groupNet):
+		   no row, detail or count shows it */
+		var upNets = [];
+		upIfaces(raw.ifaces).forEach(function(i) {
+			arr(i['ipv4-address']).forEach(function(a) {
+				if (a && self.parseIPv4(a.address) && finite(a.mask)) upNets.push({ name: fmt.safeText(i.interface, 32), addr: a.address, mask: a.mask });
+			});
+		});
+		function netOf(ips) {
+			var hit = null;
+			arr(ips).some(function(ip) {
+				var best = -1, on = [];
+				if (self.parseIPv4(ip)) upNets.forEach(function(n) {
+					if (!self.ipv4InSubnet(ip, n.addr, n.mask) || n.mask < best) return;
+					if (n.mask > best) { best = n.mask; on = []; }
+					if (on.indexOf(n.name) < 0) on.push(n.name);
+				});
+				hit = on.length === 1 ? on[0] : null;
+				return on.length > 0;
+			});
+			return hit;
+		}
 
 		function hintOf(mac) { return obj(hints[mac.toUpperCase()] || hints[mac]); }
 		/* a network's stations: its interface's, then those on the
@@ -1684,6 +1798,7 @@ return baseclass.extend({
 					vendor: typeof raw.vendor === 'function' ? raw.vendor(names.ouiKey(mac)) : null
 				});
 				var radio = radios.filter(function(r) { return r.id === ss.radio; })[0];
+				var ssNet = !e.via && typeof ss.networks[0] === 'string' && ss.networks[0] ? fmt.safeText(ss.networks[0], 32) : null;
 				var c = {
 					mac: mac,
 					macLabel: fmt.mac(mac),
@@ -1702,6 +1817,12 @@ return baseclass.extend({
 					ifname: ss.ifname,
 					/* the interface of a VLAN it is on, or null (#164) */
 					vlanIf: e.via,
+					/* its SSID's network, as a wired host has one (#178);
+					   none on a VLAN's interface, whose network
+					   luci.vantage wireless does not name: there only the
+					   list's groups guess it from its address (groupNet) */
+					network: ssNet,
+					groupNet: ssNet ? null : netOf(ips),
 					/* the far end of a mesh interface: another node of the
 					   mesh, listed with the stations and no client (#167) */
 					peer: ss.mode === 'mesh',
@@ -1718,6 +1839,10 @@ return baseclass.extend({
 					rx: wifi.phy(rx),
 					tx: wifi.phy(tx),
 					rxBytes: num(rx.bytes), txBytes: num(tx.bytes),
+					/* whose byte counters: 'driver' where the view put
+					   the driver's in for iwinfo's 0 (qcawificfg80211,
+					   luci.vantage stations), else null (iwinfo's) */
+					bytesFrom: s.counters === 'driver' ? 'driver' : null,
 					rxPackets: num(rx.packets), txPackets: num(tx.packets),
 					txRetries: num(tx.retries), txFailed: num(tx.failed),
 					connected: finite(s.connected_time) ? s.connected_time : null,
@@ -1931,6 +2056,10 @@ return baseclass.extend({
 			if (rivals[mac]) c.ap.also = rivals[mac];
 			remote[mac].c = c;
 			c.ifname = null; c.ssid = n.ssid; c.ssidId = null; c.radio = null;
+			/* for the list's groups only (#178): the network this device
+			   heard it on, else its address's; what network it is on
+			   there, the report does not say */
+			c.groupNet = (localHost[mac] && localHost[mac].network) || netOf(c.ips);
 			c.band = n.band; c.bandLabel = wifi.bandLabel(n.band);
 			c.signal = s.signal; c.signalAvg = null; c.noise = null; c.std = null; c.gen = null;
 			c.rx = link(s.rxRate); c.tx = link(s.txRate);
@@ -1958,8 +2087,9 @@ return baseclass.extend({
 				if (won) { if (won.ap.id !== a.id && (!listed[w.mac] || behind(a, w.mac))) won.ap.also = rival(w.mac, a); return; }
 				if (listed[w.mac]) return;
 				var h = who(w.mac), speed = w.speed ? { mbps: w.speed, duplex: null } : null;
-				/* on no port of this device */
-				h.port = ''; h.bridge = null; h.network = null; h.vlan = null; h.seen = null; h.peers = 1; h.shared = false;
+				/* on no port of this device, on no network of its own; the
+				   list's groups put it under its address's (#178) */
+				h.port = ''; h.bridge = null; h.network = null; h.groupNet = netOf(h.ips); h.vlan = null; h.seen = null; h.peers = 1; h.shared = false;
 				h.speed = speed; h.carrier = null; h.switch = null; h.switchPort = null; h.gateway = false;
 				h.ap = { id: a.id, name: a.name, addr: a.addr, port: w.port, speed: speed, rate: traffic(w) };
 				taken[w.mac] = h;

@@ -937,8 +937,9 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-path-mesh .vt-leaf-ip { display: none; }
 }
 .vt-app .vt-path-mesh .vt-branch-ssids .vt-node-body { flex: 1 1 auto; }
-/* a network has no second column: its rates take that room */
-.vt-app .vt-branch > .vt-node-net { grid-column: 1 / -1; justify-self: start; width: 100%; max-width: 260px; }
+/* a network has no second column: its rates take that room; one that
+   leads to its own port (#178) has, and is in the first like a radio */
+.vt-app .vt-branch > .vt-node-net:only-child { grid-column: 1 / -1; justify-self: start; width: 100%; max-width: 260px; }
 /* with subgrid every branch shares one radio column: 172px, or wider up
    to 240px when the widest radio's own text needs it, so "Ch 128 · 160
    MHz" in a wider font or a larger text size no longer ends in "…"
@@ -948,7 +949,7 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-branches { display: grid; grid-template-columns: minmax(172px, max-content) minmax(0, 1fr); column-gap: 34px; row-gap: 18px; align-content: space-between; }
 	.vt-app .vt-branches > * { grid-column: 1 / -1; }
 	.vt-app .vt-branch { grid-template-columns: subgrid; }
-	.vt-app .vt-branch > .vt-node:first-child:not(.vt-node-net) { max-width: 240px; }
+	.vt-app .vt-branch > .vt-node:first-child:not(.vt-node-net:only-child) { max-width: 240px; }
 }
 
 /* paired access points (wide only): the gateway, link and device give up
@@ -965,7 +966,7 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-path-mesh .vt-node-gw .vt-node-sub { white-space: normal; }
 	/* the client cards at the column's far end: the wires take the slack */
 	.vt-app .vt-path-mesh .vt-branch { grid-template-columns: minmax(230px, 280px) minmax(0, 600px); column-gap: clamp(34px, 4cqi, 96px); justify-content: space-between; }
-	.vt-app .vt-path-mesh .vt-branch > .vt-node, .vt-app .vt-path-mesh .vt-branch > .vt-node:first-child:not(.vt-node-net) { width: 100%; max-width: none; justify-self: stretch; }
+	.vt-app .vt-path-mesh .vt-branch > .vt-node, .vt-app .vt-path-mesh .vt-branch > .vt-node:first-child:not(.vt-node-net:only-child) { width: 100%; max-width: none; justify-self: stretch; }
 	/* as wide as a ~20-character name, the address, signal and rates need */
 	.vt-app .vt-path-mesh .vt-branch-ssids .vt-node { max-width: none; }
 	/* the tree carries more text: a step larger inside its cards */
@@ -1417,6 +1418,12 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-row-enter { animation: vt-in .45s ease both; }
 .vt-app .vt-row-gone td { color: var(--vt-text-3); }
 .vt-app .vt-row-gone .vt-who-label { color: var(--vt-text-3); text-decoration: line-through; text-decoration-color: var(--vt-line-2); }
+/* a network's heading, where the list is grouped (sorted by Network, #178) */
+.vt-app .vt-ctable tr.vt-group th { position: static; height: auto; padding: 16px 10px 6px; border-bottom: 1px solid var(--vt-line-2); background: transparent; }
+.vt-app .vt-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.vt-app .vt-group-name { font-size: var(--vt-fs-base); font-weight: var(--vt-fw-semibold); color: var(--vt-text); overflow-wrap: anywhere; }
+.vt-app .vt-group-addr { font-size: var(--vt-fs-sm); color: var(--vt-text-2); }
+.vt-app .vt-group-n { font-size: var(--vt-fs-sm); color: var(--vt-text-3); }
 @keyframes vt-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 .vt-app .vt-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -1522,12 +1529,27 @@ html[data-darkmode="true"] .vt-app {
 /* a peer without a session now: there, but quieter */
 .vt-app .vt-wg-away .vt-wg-peer-name { color: var(--vt-text-2); }
 .vt-app .vt-wg-away .vt-wg-rate { color: var(--vt-text-3); font-weight: var(--vt-fw-medium); }
-.vt-app .vt-wg-more {
+.vt-app .vt-wg-more, .vt-app .vt-upnp-more {
 	align-self: flex-start; display: inline-flex; align-items: center; margin: 0 0 0 -8px; padding: 4px 8px;
 	border: 0; border-radius: var(--vt-r-sm); background: transparent; box-shadow: none; min-width: 0;
 	color: var(--vt-accent-text); font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-semibold); cursor: pointer;
 }
-.vt-app .vt-wg-more:hover { background: var(--vt-hover); color: var(--vt-text); }
+.vt-app .vt-wg-more:hover, .vt-app .vt-upnp-more:hover { background: var(--vt-hover); color: var(--vt-text); }
+
+/* UPnP: a row per port map, in the WireGuard peers' form, side by side
+   where the tile is wide enough for two */
+.vt-app .vt-upnp { display: flex; flex-direction: column; gap: var(--vt-sp-1); }
+.vt-app .vt-upnp-maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 0 var(--vt-sp-5); }
+.vt-app .vt-upnp-map { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 0; }
+.vt-app .vt-upnp-main, .vt-app .vt-upnp-side { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.vt-app .vt-upnp-main { flex: 1; }
+.vt-app .vt-upnp-side { flex: none; align-items: flex-end; }
+.vt-app .vt-upnp-host, .vt-app .vt-upnp-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vt-app .vt-upnp-host { font-weight: var(--vt-fw-semibold); line-height: 1.3; }
+.vt-app .vt-upnp-desc { font-size: var(--vt-fs-sm); color: var(--vt-text-3); }
+.vt-app .vt-upnp-port { font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-semibold); white-space: nowrap; }
+/* what the tile cannot list (IPv6 openings): a quiet last line */
+.vt-app .vt-upnp-foot { margin: 4px 0 0; }
 
 /* Ports: a cell per Ethernet port, as many in a row as fit and no wider
    than they need, so two ports do not stretch over a wide tile. A port
@@ -1575,6 +1597,22 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-ext-val { font-size: var(--vt-fs-lg); font-weight: var(--vt-fw-semibold); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vt-app .vt-ext-bar { margin-top: 2px; }
 .vt-app .vt-ext-item .vt-spark { height: 22px; }
+/* a list (#188) takes the tile's width; its rows sit side by side where
+   the tile is wide, one under the other where it is not. A row's first
+   text has a line of its own, the others share the next where they fit.
+   A text wraps anywhere rather than lose its end (an IPv6 address) */
+.vt-app .vt-ext-list { grid-column: 1 / -1; }
+.vt-app .vt-ext-rows {
+	list-style: none; margin: 0; padding: 0;
+	display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: var(--vt-sp-1-5) var(--vt-sp-3);
+}
+.vt-app .vt-ext-row {
+	display: flex; flex-wrap: wrap; gap: 1px var(--vt-sp-2); min-width: 0; margin: 0;
+	padding: var(--vt-sp-1-5) var(--vt-sp-2); border-radius: var(--vt-r-sm); background: var(--vt-surface-2);
+	overflow-wrap: anywhere;
+}
+.vt-app .vt-ext-row-main { flex-basis: 100%; font-weight: var(--vt-fw-semibold); line-height: 1.3; }
+.vt-app .vt-ext-row-sub { min-width: 0; font-size: var(--vt-fs-sm); color: var(--vt-text-2); }
 .vt-app .vt-spark-ext { --vt-sc: var(--vt-chart-1); }
 
 /* ------------------------------------------------------------ 11. drawer */
@@ -1809,6 +1847,9 @@ html[data-darkmode="true"] .vt-app {
 		background: var(--vt-surface);
 	}
 	.vt-app .vt-ctable td { display: block; padding: 0; border: 0; background: transparent !important; }
+	/* a network's heading across the cards */
+	.vt-app .vt-ctable tr.vt-group { display: block; grid-column: 1 / -1; }
+	.vt-app .vt-ctable tr.vt-group th { display: block; padding: 10px 2px 0; border: 0; }
 	.vt-app .vt-row:hover { background: var(--vt-hover); }
 	.vt-app .vt-ctable tr.vt-row-sel { background: var(--vt-accent-soft); border-color: var(--vt-accent-line); }
 	.vt-app .vt-ctable td.vt-td-name { grid-column: 1; grid-row: 1; min-width: 0; box-shadow: none !important; }
@@ -1859,7 +1900,7 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-filter .vt-filter-input, .vt-app .vt-rename .vt-rename-input { font-size: 16px; }
 	/* menu items are touch targets, as the theme's dropdown choices */
 	.vt-app .vt-fmenu-item, .vt-app .vt-select option { min-height: var(--vt-ctl); }
-	.vt-app .vt-wg-more { min-height: var(--vt-ctl); }
+	.vt-app .vt-wg-more, .vt-app .vt-upnp-more { min-height: var(--vt-ctl); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -24,6 +24,21 @@ var POLL_S = 5;
    small reads (/proc/stat, the uplink device's counters), where the full
    poll makes eight */
 var FAST_S = 2;
+/* Client rates every 2 s (#178; the Vantage theme's Appearance,
+   data-vt-rates; 5 s unless picked): a lane of its own rates this
+   router's Wi-Fi clients and the hosts alone on a port the kernel counts
+   every FAST_S (refreshRates), by their counters alone: iwinfo assoclist
+   (in rpcd, about 1.2 ms an interface on a four-core access point) and a
+   port's status (netifd), RATES_MAX calls at most; and the traffic
+   add-on where it reads faster than the poll asks: its plugin follows
+   this pick, saved for every browser (takeTraffic, trafficCame). Not the
+   other rates, whose sources read no faster: a switch chip's counters
+   start programs (askSwitch), the collector reads an access point every
+   10 s at most. After an answer that
+   took over RATES_SLOW_MS the next waits ten times as long (slowWait),
+   and the full poll rates them meanwhile */
+var RATES_MAX = 16;
+var RATES_SLOW_MS = 500;
 /* Low-power router (#101; the Vantage theme's Appearance, data-vt-power):
    the live numbers as always, the slow parts (Wi-Fi state, the radios'
    iwinfo, client capabilities, temperatures, wired hosts) once every
@@ -118,6 +133,20 @@ var WG_RETRY_MS = 60 * 1000;
    object (the package is not installed) or method, or access denied */
 var WG_ABSENT = /ubus code [346]\b|error -3200[02]\b/;
 var WG_PEERS = 5;                     /* peers a tunnel lists before "+n more" */
+/* LuCI's UPnP status (luci.upnp get_status) has the router read the
+   maps' lease file, run `nft` and, through a shell, `iptables` to list
+   them, and then read the host hints: the first two inside rpcd, which
+   answers nothing else meanwhile. A map changes when a client asks for
+   one, not by the second, and its time left runs on in the browser:
+   asked with the slow poll at most every UPNP_MS, as the dashboard reads
+   the host hints itself, and after an answer that took over
+   UPNP_SLOW_MS ten times as late (slowWait) */
+var UPNP_MS = 30 * 1000;
+var UPNP_SLOW_MS = 1000;
+var UPNP_ROWS = 6;                    /* maps the tile lists before "+n more" */
+/* how long a poll waits for it (askUpnp), as for a switch chip's
+   counters: a slow answer holds up no poll, and is the next one's */
+var UPNP_WAIT_MS = 2 * 1000;
 /* Provider tiles (#129): tiles another package fills with data, never
    with markup or script. A provider is the ubus object vantage.tile.<id>
    (id: a-z, 1-7 letters) of that package, with one method, status, which
@@ -138,7 +167,7 @@ var TILE_SLOW_MS = 500;
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
-var VERSION = '1.2.2';                /* this package's, as its Makefile has it (tests/version.test.js) */
+var VERSION = '1.3.0';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
 var HOSTAPD_OBJ = /^[A-Za-z0-9_.-]{1,64}$/;
 
@@ -191,6 +220,15 @@ var callSwitchCounters = rpc.declare({ object: 'luci.vantage.ports', method: 'co
    that holds that one is answered (askWireguard). A failed call is
    rejected: {} would read as no tunnels */
 var callWireguard = rpc.declare({ object: 'luci.wireguard', method: 'getWgInstances', expect: { '': {} }, reject: true });
+/* LuCI's own (luci-app-upnp's rpcd plugin, its status page's call): the
+   port maps clients made through UPnP IGD and PCP/NAT-PMP; it takes no
+   argument and writes nothing (delete_rule, which removes one, is not
+   declared). No group of the dashboard grants it: the package's own
+   group does, so only a login that holds that one asks (askUpnp). In a
+   request of its own (nobatch): the plugin runs nft inside rpcd, and a
+   slow answer would hold back every other reply of the poll. A failed
+   call is rejected: {} would read as no maps */
+var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: true, nobatch: true });
 /* LuCI's own (its switch page's): link and speed of a switch's ports, in
    result. The whole reply, and a failed call rejected: a default [] would
    read as every port down */
@@ -204,6 +242,10 @@ var callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: [ '
    iwinfo backend but nl80211's (MediaTek's mtwifi in the mt798x builds,
    #124) */
 var callSurvey = rpc.declare({ object: 'luci.vantage', method: 'survey', params: [ 'device' ], expect: { results: [] } });
+/* the byte and packet counters of the stations named, by MAC, where
+   iwinfo has none: the plugin's, one GET_STATION a station, for the
+   interfaces of Qualcomm's qcawificfg80211 radios only (stationCounters) */
+var callStations = rpc.declare({ object: 'luci.vantage', method: 'stations', params: [ 'device', 'macs' ], expect: { stations: {} } });
 /* reject: a ubus status in the reply (not found, permission denied) is
    an error to read (resolveMore), not an answer without names */
 var callRrdns = rpc.declare({ object: 'network.rrdns', method: 'lookup', params: [ 'addrs', 'timeout', 'limit' ], expect: { '': {} }, reject: true });
@@ -225,6 +267,41 @@ function hostapd(ifname, method) {
 	if (!HOSTAPD_OBJ.test(obj)) return Promise.resolve(null);
 	if (!hostapdCalls[key]) hostapdCalls[key] = rpc.declare({ object: obj, method: method, expect: { '': {} } });
 	return L.resolveDefault(hostapdCalls[key](), null);
+}
+
+/* Qualcomm's qcawificfg80211 (QSDK firmware such as QWRT) answers no
+   station dump, so iwinfo's assoclist gives each of its stations 0
+   bytes. Where every station of an interface reads so, the plugin asks
+   the driver for each one (luci.vantage stations, which answers for that
+   driver's interfaces only) and its counters stand in for iwinfo's. Its
+   byte counters are 32 bits wide: one that goes back, wrapped or after
+   the station joined again, starts that station's rate over
+   (model.rates). Any other list, or no answer, stays as iwinfo gave it.
+   Each station given the driver's counters says so (counters: 'driver',
+   the client's bytesFrom): a station whose counters come from iwinfo one
+   poll and from the driver the next (the call failed, or left it out)
+   starts its rate over too, rather than rating the driver's bytes
+   against iwinfo's 0 */
+function stationCounters(ifname, list) {
+	var none = function(s) { return !!s && typeof s === 'object' && !(+(s.rx && s.rx.bytes) > 0) && !(+(s.tx && s.tx.bytes) > 0); };
+	if (!Array.isArray(list) || !list.length || !list.every(none)) return Promise.resolve(list);
+	var macs = list.map(function(s) { return names.normMac(s.mac); }).filter(function(m) { return !!m; });
+	if (!macs.length) return Promise.resolve(list);
+	return L.resolveDefault(callStations(ifname, macs), null).then(function(got) {
+		if (!got || typeof got !== 'object' || Array.isArray(got)) return list;
+		var count = function(v) { return typeof v === 'number' && isFinite(v) && v >= 0; };
+		var dir = function(own, bytes, packets) {
+			var o = Object.assign({}, own && typeof own === 'object' ? own : {});
+			if (count(bytes)) o.bytes = bytes;
+			if (count(packets)) o.packets = packets;
+			return o;
+		};
+		return list.map(function(s) {
+			var mac = names.normMac(s.mac), c = mac && Object.prototype.hasOwnProperty.call(got, mac) ? got[mac] : null;
+			if (!c || typeof c !== 'object') return s;
+			return Object.assign({}, s, { rx: dir(s.rx, c.rx_bytes, c.rx_packets), tx: dir(s.tx, c.tx_bytes, c.tx_packets), counters: 'driver' });
+		});
+	});
 }
 
 /* A provider's status call: its object made from an id of the session's
@@ -359,7 +436,9 @@ var ICONS = {
 	left: [ 'M14.5 6l-6 6 6 6' ],
 	plus: [ 'M12 5.5v13M5.5 12h13' ],
 	minus: [ 'M5.5 12h13' ],
-	hide: [ 'M3.5 12s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6Z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z', 'M4.5 19.5l15-15' ]
+	hide: [ 'M3.5 12s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6Z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z', 'M4.5 19.5l15-15' ],
+	/* a way in from outside: an arrow into a box (UPnP's port maps) */
+	enter: [ 'M3.5 12h10', 'M10 8.5l3.5 3.5-3.5 3.5', 'M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h7.5A1.5 1.5 0 0 1 20 5v14a1.5 1.5 0 0 1-1.5 1.5H11A1.5 1.5 0 0 1 9.5 19v-2' ]
 };
 
 function svgRoot(cls, viewBox) {
@@ -739,6 +818,18 @@ function tileMeter(x) {
 	setW(f, x.value / x.max * 100);
 	return E('span', { 'class': 'vt-bar vt-ext-bar' }, [ f ]);
 }
+/* a list item (model.tile's rows, #188): its label over its rows, each
+   row's first text over the others, all as they came; "+n more" for the
+   rows it does not show */
+function tileList(x) {
+	return E('div', { 'class': 'vt-ext-item vt-ext-list' }, [
+		E('span', { 'class': 'vt-label' }, [ _(x.label) ]),
+		E('ul', { 'class': 'vt-ext-rows' }, x.rows.map(function(r) {
+			return E('li', { 'class': 'vt-ext-row' }, r.map(function(s, i) { return E('span', { 'class': i ? 'vt-ext-row-sub' : 'vt-ext-row-main' }, [ s ]); }));
+		})),
+		x.more ? E('span', { 'class': 'vt-hint' }, [ _('+%d more').format(x.more) ]) : ''
+	]);
+}
 
 /* LuCI's own landing pages: luci-mod-dashboard's, where the app's menu.d
    file moves it, and Status -> Overview */
@@ -746,6 +837,21 @@ var LUCI_DASHBOARD = [ 'admin', 'status', 'dashboard' ];
 var LUCI_OVERVIEW = [ 'admin', 'status', 'overview' ];
 /* luci-proto-wireguard's status page */
 var LUCI_WIREGUARD = [ 'admin', 'status', 'wireguard' ];
+/* luci-app-upnp's page: the maps, and the service's settings */
+var LUCI_UPNP = [ 'admin', 'services', 'upnp' ];
+/* Is that page in this login's menu (tree: ui.menu.load()'s), each step
+   satisfied? The firewall overview looks for the same entry to say that
+   UPnP is installed. Satisfied, LuCI lets this login open it: its menu.d
+   entry asks for the package's ACL group, the one that grants luci.upnp
+   get_status, and for its config */
+function upnpPage(tree) {
+	var n = tree;
+	for (var i = 0; n && i < LUCI_UPNP.length; i++) {
+		n = n.children && Object.prototype.hasOwnProperty.call(n.children, LUCI_UPNP[i]) ? n.children[LUCI_UPNP[i]] : null;
+		if (n && !n.satisfied) return false;
+	}
+	return !!n;
+}
 
 /* Is luci-theme-vantage installed? A HEAD for its menu script, a static
    file from the server this view came from: no ACL, nothing new on the
@@ -837,7 +943,7 @@ function writeStore(v) {
    dotted numbers, this one and the kept one alike: anything else kept
    counts as nothing kept, and with a VERSION of another form there is
    no line. */
-var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.2.2/CHANGELOG.md';
+var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.0/CHANGELOG.md';
 var SEEN_KEY = 'vantage.seen.v1';
 var VERSION_FORM = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 
@@ -1052,6 +1158,21 @@ function movesUnfocused() {
 function speedUnits() {
 	var root = typeof document !== 'undefined' ? document.documentElement : null;
 	return root && root.getAttribute && root.getAttribute('data-vt-units') === 'bytes' ? 'bytes' : 'bits';
+}
+
+/* Client rates (the Vantage theme's Appearance, data-vt-rates): every
+   2 s where picked; else, and under another theme, every POLL_S */
+function fastRates() {
+	var root = typeof document !== 'undefined' ? document.documentElement : null;
+	return !!(root && root.getAttribute && root.getAttribute('data-vt-rates') === '2');
+}
+
+/* whose a station's byte counters are, and where they were read: the
+   client lane's samples and rates go by it (refreshRates, overRates), so
+   a rate is never of two associations (a station that went to another
+   interface) nor of iwinfo's bytes against the driver's (stationCounters) */
+function counterId(from, ifname) {
+	return (from || 'iwinfo') + ' ' + ifname;
 }
 
 function writeBackdrop(v) {
@@ -1290,6 +1411,54 @@ return view.extend({
 		});
 	},
 
+	/* LuCI's UPnP status for a slow poll, as askWireguard asks for its
+	   WireGuard status: { reply, at } (reply null: the call failed, and
+	   the tile cannot tell) or null, kept in this.upnpLast. Asked only
+	   where LuCI's menu, as it was loaded for this page, has the UPnP
+	   page for this login (upnpPage, looked up once: upnpMay): without
+	   the package, or for a login without its group, the dashboard
+	   makes no request for it at all, and none where the menu did not
+	   load. Where the first answer says the call is not there
+	   (WG_ABSENT) it is not asked again on this page (upnpOff); once it
+	   has answered, an object that went away is asked for again after
+	   WG_RETRY_MS. After an answer the next question waits UPNP_MS,
+	   longer after a slow one; until then a poll gets the last answer.
+	   A call that failed otherwise is asked again with the next slow
+	   poll: the last answer stands while it is under WG_RETRY_MS old,
+	   and after that the reply is none, which the tile says it cannot
+	   read, never "no maps". The poll waits for the call UPNP_WAIT_MS at
+	   most, with the last answer meanwhile; a call that stays out is not
+	   made again beside itself, and its answer, late, is the next
+	   poll's */
+	askUpnp: function() {
+		var self = this, now = Date.now(), w = this.upnpWait;
+		if (this.upnpOff) return Promise.resolve(null);
+		if (this.upnpCall || (w && now >= w.from && now < w.until)) return Promise.resolve(this.upnpLast || null);
+		if (!this.upnpMay) this.upnpMay = L.resolveDefault(ui.menu.load(), null).then(upnpPage);
+		return this.upnpMay.then(function(may) {
+			if (may !== true) { self.upnpOff = true; return null; }
+			var asked = Date.now();
+			var call = self.upnpCall = callUpnp().then(function(v) {
+				return { reply: v && typeof v === 'object' && !Array.isArray(v) ? v : null };
+			}, function(e) {
+				return { absent: WG_ABSENT.test(String(e && e.message)) };
+			}).then(function(a) {
+				var at = Date.now(), took = at - asked, last = self.upnpLast;
+				self.upnpCall = null;
+				if (a.absent && !self.upnpAnswered) { self.upnpOff = true; return null; }
+				if (a.reply) self.upnpAnswered = true;
+				self.upnpLast = a.reply ? { reply: a.reply, at: at } : !a.absent && last && last.reply && at - last.at < WG_RETRY_MS ? last : { reply: null, at: at };
+				var wait = a.absent ? WG_RETRY_MS : Math.max(slowWait(took, UPNP_SLOW_MS), a.reply ? UPNP_MS : 0);
+				self.upnpWait = wait ? { from: at, until: at + wait } : null;
+				return self.upnpLast;
+			});
+			return new Promise(function(resolve) {
+				var timer = setTimeout(function() { resolve(self.upnpLast || null); }, UPNP_WAIT_MS);
+				call.then(function(v) { clearTimeout(timer); resolve(v); });
+			});
+		});
+	},
+
 	/* The provider tiles' answers for a slow poll: { id: { data, at,
 	   failed } }, each model.tile's reading of the last answer (null for
 	   one it cannot read; at: when it came in, 0 before one). The answer
@@ -1384,8 +1553,19 @@ return view.extend({
 		var self = this, got = this.trafficGot, now = Date.now();
 		this.trafficGot = undefined;
 		if (slow && this.canTraffic && !this.trafficCall && !(now < this.trafficNext))
-			this.trafficCall = callTraffic().then(null, function(e) { return self.trafficFailed(e); }).then(function(v) { self.trafficGot = v; self.trafficCall = null; });
+			this.trafficCall = callTraffic().then(null, function(e) { return self.trafficFailed(e); }).then(function(v) { self.trafficGot = v; self.trafficCall = null; self.trafficCame(); });
 		return got;
+	},
+
+	/* an answer, where Client rates is every 2 s (and Low-power router
+	   off): taken in and shown when it comes, not at the next poll, which
+	   then has none to take (one call at a time keeps them in order) */
+	trafficCame: function() {
+		var v = this.trafficGot;
+		if (v === undefined || !fastRates() || lowPower() || !this.m || !this.el || !this.el.root) return;
+		this.trafficGot = undefined;
+		this.noteTraffic(v);
+		this.paintRates();
 	},
 
 	/* a failed call (takeTraffic): none, and the next a minute later
@@ -1414,6 +1594,8 @@ return view.extend({
 		/* and so does LuCI's WireGuard status, for a login that may ask
 		   (askWireguard): its last answer between slow polls */
 		var tunnels = slow ? this.askWireguard() : Promise.resolve(this.wgLast || null);
+		/* and LuCI's UPnP status (askUpnp), likewise */
+		var mapped = slow ? this.askUpnp() : Promise.resolve(this.upnpLast || null);
 		/* and so do the provider tiles (askTiles): their last answers between slow polls */
 		var provided = slow ? this.askTiles() : Promise.resolve(this.tileAnswers());
 		var traffic = this.takeTraffic(slow);
@@ -1441,7 +1623,7 @@ return view.extend({
 			var lost = !(typeof info.uptime === 'number' && isFinite(info.uptime));
 			var wifiDevs = (r[4] && typeof r[4] === 'object') ? r[4] : null;
 			var wiredReply = (r[7] && typeof r[7] === 'object') ? r[7] : {};
-			var ifnames = [], radioFirst = Object.create(null), surveyFor = Object.create(null);
+			var ifnames = [], radioFirst = Object.create(null), surveyFor = Object.create(null), fromConfig = Object.create(null);
 			Object.keys(wifiDevs || {}).forEach(function(rn) {
 				var ifs = (wifiDevs[rn] && Array.isArray(wifiDevs[rn].interfaces)) ? wifiDevs[rn].interfaces : [], first = true;
 				/* a radio read from the config has no run state: each of
@@ -1452,6 +1634,7 @@ return view.extend({
 						ifnames.push(i.ifname);
 						if (first || cfg) radioFirst[i.ifname] = true;
 						if (first) surveyFor[i.ifname] = true;
+						if (cfg) fromConfig[i.ifname] = true;
 						first = false;
 					}
 				});
@@ -1523,7 +1706,10 @@ return view.extend({
 				vlans[of].forEach(function(ifn) { per.push(L.resolveDefault(callAssoc(ifn), []).then(function(v) { return [ 'assoc', ifn, v ]; })); });
 			});
 			ifnames.forEach(function(ifn) {
-				per.push(L.resolveDefault(callAssoc(ifn), []).then(function(v) { return [ 'assoc', ifn, v ]; }));
+				/* a radio read from the config may be Qualcomm's, whose
+				   stations iwinfo gives no traffic (stationCounters) */
+				per.push(L.resolveDefault(callAssoc(ifn), []).then(function(v) { return fromConfig[ifn] ? stationCounters(ifn, v) : v; })
+					.then(function(v) { return [ 'assoc', ifn, v ]; }));
 				if (slow) per.push(hostapd(ifn, 'get_clients').then(function(v) { return [ 'hapd', ifn, v ]; }));
 				per.push(hostapd(ifn, 'get_status').then(function(v) { return [ 'hapdStatus', ifn, v ]; }));
 				if (slow && (radioFirst[ifn] || !hapdKnown[ifn]) && iwDue(ifn))
@@ -1586,9 +1772,9 @@ return view.extend({
 					/* no answer (an older plugin, a lookup not sent, a failed call)
 					   keeps the last one: no tunnel blinking off */
 					routes: r[8] && Array.isArray(r[8].routes) ? (self.kernelRoutes = r[8].routes) : (self.kernelRoutes || null),
-					collector: null, wg: null, provided: null, traffic: traffic,
+					collector: null, wg: null, upnp: null, provided: null, traffic: traffic,
 					assoc: assoc, hapd: hapd, hapdStatus: hapdStatus, iwinfo: iwinfo, survey: survey, at: Date.now(), started: started };
-				return Promise.all([ collected, tunnels, provided, counted ]).then(function(x) { raw.collector = self.collectorAnswer(); raw.wg = x[1]; raw.provided = x[2]; raw.hw = x[3]; return raw; });
+				return Promise.all([ collected, tunnels, provided, counted, mapped ]).then(function(x) { raw.collector = self.collectorAnswer(); raw.wg = x[1]; raw.provided = x[2]; raw.hw = x[3]; raw.upnp = x[4]; return raw; });
 			});
 		});
 	},
@@ -1617,6 +1803,8 @@ return view.extend({
 		this.st = {
 			clock: null, stat: null, cpu: held, cores: held ? held.cores.length : null, cpuMeasured: false,
 			devPrev: null, staPrev: null, devRates: Object.create(null), staRates: Object.create(null), radioRates: Object.create(null), ssidRates: Object.create(null),
+			/* the interfaces whose stations' bytes the driver gave a poll on this page (ratesWant) */
+			driverIfs: Object.create(null),
 			hist: { net: net, cpu: series.valid(stored.cpu, 2, HIST_FAST, now), mem: series.valid(stored.mem, 2, HIST_MAX, now) },
 			clientHist: clientHist, bestStd: Object.create(null),
 			presence: null, isNew: Object.create(null), gone: [], named: Object.create(null),
@@ -1625,6 +1813,7 @@ return view.extend({
 			oui: null, ouiLoading: false,
 			wireless: null,
 			wg: [], wgSeen: false, wgPrev: null, wgRates: Object.create(null),
+			upnp: null, upnpSeen: false,
 			portsSeen: false,
 			traffic: null, trafficRates: null, trafficPrev: null, trafficSeen: 0, trafficNew: 0, trafficAt: null,
 			ext: Object.create(null),
@@ -1632,7 +1821,7 @@ return view.extend({
 			chip: null,
 			lastOk: 0, lastErr: null, paused: false
 		};
-		this.ui = { sorts: readSorts(), kind: 'wifi', filter: '', chip: 'all', drawer: null, editing: null, hover: null, wgOpen: Object.create(null) };
+		this.ui = { sorts: readSorts(), kind: 'wifi', filter: '', chip: 'all', drawer: null, editing: null, hover: null, wgOpen: Object.create(null), upnpOpen: false };
 		this.folds = readFolds();
 		this.foldEls = {};
 		this.foldBtns = {};
@@ -1702,6 +1891,7 @@ return view.extend({
 		this.markWired(m, raw);
 		this.noteTunnels(m, raw.wg, now);
 		this.notePorts(m);
+		this.noteUpnp(m, raw.upnp);
 		this.noteTiles(m, raw.provided, now);
 		if (m.device.memory) series.push(st.hist.mem, [ at, m.device.memory.usedPct ], WINDOW_MS, HIST_MAX);
 
@@ -1742,7 +1932,12 @@ return view.extend({
 		/* station counters */
 		var staCounters = Object.create(null), local = m.clients.filter(function(c) { return !c.ap; });
 		/* a paired access point's stations have no counters here */
-		local.forEach(function(c) { staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes }; });
+		/* src: whose counters (stationCounters), so that a station's rate
+		   is never of iwinfo's bytes against the driver's */
+		local.forEach(function(c) {
+			staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: c.bytesFrom };
+			if (c.bytesFrom === 'driver') st.driverIfs[c.vlanIf || c.ifname] = true;
+		});
 		var sr = model.rates(st.staPrev, staCounters, at);
 		st.staPrev = sr.next;
 		if (Object.keys(sr.rates).length || !local.length) st.staRates = sr.rates;
@@ -1804,6 +1999,9 @@ return view.extend({
 			var r = st.staRates[c.mac];
 			series.push(h, [ at, c.signal != null ? -c.signal : NaN, r ? r.tx : NaN, r ? r.rx : NaN ], 10 * 60 * 1000, 150);
 		});
+		/* shown from here on: the client lane's rates where it rates (the
+		   sums and histories above keep this poll's) */
+		this.overRates(m);
 
 		this.noteTraffic(raw.traffic);
 
@@ -1887,6 +2085,20 @@ return view.extend({
 		var r = model.rates(st.wgPrev, counters, wg ? wg.at : now);
 		st.wgPrev = r.next;
 		if (Object.keys(r.rates).length || !Object.keys(counters).length) st.wgRates = r.rates;
+	},
+
+	/* UPnP: the maps of the poll's answer (upnp: { reply, at } or null),
+	   whether the reply had more than were looked at, and when it came
+	   in; or null where there is none to read (a failed call, a reply
+	   not in the plugin's form, rules of which none can be read): not
+	   "no maps". The first one that can be read makes the tile, which
+	   then stays for the session (m.upnp), as a tunnel keeps the
+	   WireGuard tile */
+	noteUpnp: function(m, u) {
+		var st = this.st, r = u && u.reply ? model.upnp(u.reply) : null;
+		st.upnp = r ? { maps: r.maps, more: r.more, at: u.at } : null;
+		if (r) st.upnpSeen = true;
+		m.upnp = st.upnpSeen === true;
 	},
 
 	/* The named devices in neither list (the model's offline), with what
@@ -2084,6 +2296,117 @@ return view.extend({
 		this.paintChart();
 	},
 
+	/* ----------------------------------------------------- client lane */
+
+	/* Client rates every 2 s (fastRates), Low-power router off, and the
+	   lane answered within the last three of its periods: until then (or
+	   when it stops) the full poll's rates are shown */
+	ratesLive: function() {
+		return fastRates() && !lowPower() && !!(this.st.ratesAt && Date.now() - this.st.ratesAt < FAST_S * 3000);
+	},
+
+	/* every FAST_S where picked: the counters of what ratesWant names,
+	   rated by the browser's clock over the lane's own previous samples
+	   (st.ratesPrev), never mixed with the poll's. One call at a time;
+	   nothing in a hidden tab, under Low-power router or during the wait
+	   after a slow answer */
+	refreshRates: function() {
+		var self = this, st = this.st, m = this.m, asked = Date.now(), w = this.ratesWait;
+		if (this.ratesCall) return this.ratesCall;
+		if (!fastRates() || lowPower() || document.hidden || !this.el || !m || (w && asked >= w.from && asked < w.until)) return Promise.resolve();
+		/* the traffic add-on too, where its last answer (one left from
+		   before taken in first) says it reads faster than the poll asks
+		   (every: the window it really reads by, 2 s with this pick saved
+		   for every browser, longer where a read is slow); never waited
+		   for, its answer shown when it comes (trafficCame) */
+		this.trafficCame();
+		this.takeTraffic(!!st.traffic && st.traffic.every < POLL_S * 1000);
+		var want = this.ratesWant(m);
+		if (!want.ifs.length && !want.ports.length) return Promise.resolve();
+		var p = this.ratesCall = Promise.all(want.ifs.map(function(n) { return L.resolveDefault(callAssoc(n), null); }).concat(want.ports.map(function(n) {
+			return L.resolveDefault(callDev(n), null);
+		}))).then(function(r) {
+			var at = Date.now(), wait = slowWait(at - asked, RATES_SLOW_MS), counters = Object.create(null);
+			self.ratesWait = wait ? { from: at, until: at + wait } : null;
+			/* a station's counters from the interface the poll listed it on,
+			   iwinfo's, by that (src): another starts it over (model.rates) */
+			want.ifs.forEach(function(n, i) {
+				(Array.isArray(r[i]) ? r[i] : []).forEach(function(s) {
+					var mac = s && names.normMac(s.mac), rx = s && s.rx ? s.rx.bytes : null, tx = s && s.tx ? s.tx.bytes : null;
+					if (mac && want.on[mac] === n && typeof rx === 'number' && typeof tx === 'number') counters[mac] = { rx: rx, tx: tx, src: counterId(null, n) };
+				});
+			});
+			want.ports.forEach(function(n, i) {
+				var s = r[want.ifs.length + i] && r[want.ifs.length + i].statistics;
+				if (s) counters['dev ' + n] = { rx: s.rx_bytes, tx: s.tx_bytes };
+			});
+			/* back after a pause or a wait: start over, so the first rate is
+			   no average over the gap */
+			if (!self.ratesLive()) st.ratesPrev = null;
+			var rr = model.rates(st.ratesPrev, counters, at);
+			st.ratesPrev = rr.next;
+			if (Object.keys(counters).length) st.ratesAt = at;
+			st.laneRates = rr.rates;
+			if (!Object.keys(rr.rates).length) return;
+			self.overRates(self.m);
+			self.paintRates();
+		});
+		var done = function() { if (self.ratesCall === p) self.ratesCall = null; };
+		p.then(done, done);
+		return p;
+	},
+
+	/* What the lane reads: the interface each of this router's Wi-Fi
+	   clients is listed on (on: MAC -> that interface), and the ports of
+	   the wired hosts alone on one (portRate's), which the kernel counts:
+	   none on a page that has had a switch chip's counters (askSwitch, the
+	   poll's alone), nor a line's port. No station of an interface where a
+	   poll on this page had one whose bytes the driver gave (st.driverIfs,
+	   noted before any lane step reads that poll's list; stationCounters:
+	   iwinfo has 0 for them): those are the poll's, also after a poll
+	   whose call for them failed and handed over iwinfo's 0, which are not
+	   their traffic. RATES_MAX calls at most */
+	ratesWant: function(m) {
+		var self = this, st = this.st, on = Object.create(null), ifs = [], ports = [];
+		m.clients.forEach(function(c) {
+			var n = c.ap ? null : c.vlanIf || c.ifname;
+			if (!n || st.driverIfs[n]) return;
+			on[c.mac] = n;
+			if (ifs.indexOf(n) < 0) ifs.push(n);
+		});
+		if (!this.hwGot) (m.wiredHosts || []).forEach(function(c) {
+			var p = c.port, prev = typeof p === 'string' && st.devPrev ? st.devPrev[p] : null;
+			if (prev && !prev.src && !c.ap && !c.shared && !c.mixed && !self.linePort(p, m) && ports.indexOf(p) < 0) ports.push(p);
+		});
+		ifs = ifs.slice(0, RATES_MAX);
+		return { on: on, ifs: ifs, ports: ports.slice(0, RATES_MAX - ifs.length) };
+	},
+
+	/* the client lane's last rates in place of the poll's while it rates
+	   (ratesLive): the same counters over a shorter step. A station's only
+	   where the poll lists it as the lane read it (counterId: the same
+	   interface, iwinfo's counters); a port's only while no switch chip
+	   has counted on this page */
+	overRates: function(m) {
+		var st = this.st, r = st.laneRates, prev = st.ratesPrev, chip = this.hwGot;
+		if (!r || !m || !this.ratesLive()) return;
+		m.clients.forEach(function(c) {
+			if (!c.ap && r[c.mac] && prev && prev[c.mac] && prev[c.mac].src === counterId(c.bytesFrom, c.vlanIf || c.ifname)) st.staRates[c.mac] = r[c.mac];
+		});
+		if (!chip) Object.keys(r).forEach(function(k) { if (k.indexOf('dev ') === 0) st.devRates[k.slice(4)] = r[k]; });
+	},
+
+	/* what a lane sample moves: the Clients list, Top talkers and a
+	   client's details */
+	paintRates: function() {
+		var d = this.ui && this.ui.drawer;
+		if (!this.m || !this.el || !this.el.root) return;
+		this.st.talkers = this.talkers(this.m);
+		this.paintClients();
+		this.paintTalkers();
+		if (d && d.kind === 'client') this.paintDrawer();
+	},
+
 	/* names beyond what one poll carries: reverse DNS once per new
 	   address, mDNS every minute when present, the vendor table once;
 	   for Wi-Fi clients and wired hosts alike */
@@ -2175,6 +2498,7 @@ return view.extend({
 		m.wg = st.wgSeen === true;
 		this.markOffline(m, raw, null);
 		this.notePorts(m);
+		m.upnp = st.upnpSeen === true;
 		/* the provider tiles from the poll's answers again: no new sample */
 		this.noteTiles(m, raw.provided, Date.now());
 		this.stickyGen(m);
@@ -2303,6 +2627,9 @@ return view.extend({
 		   is not the router building this page (#101) */
 		this.inputAt = this.fullAt = Date.now();
 		poll.add(L.bind(this.refreshFast, this), FAST_S);
+		/* the client rates' lane, which asks nothing unless picked (its
+		   calls go out with the fast lane's) */
+		poll.add(L.bind(this.refreshRates, this), FAST_S);
 		poll.add(L.bind(this.refresh, this), POLL_S);
 		window.addEventListener('vantage:power', function() { self.applyPower(); });
 		/* the theme's palette asks what fits its query */
@@ -2366,6 +2693,7 @@ return view.extend({
 		this.paintSsids();
 		this.paintWireguard();
 		this.paintPorts();
+		this.paintUpnp();
 		this.paintTiles();
 		this.paintDrawer();
 		this.paintLive();
@@ -2373,11 +2701,11 @@ return view.extend({
 		/* the tiles' ResizeObserver lays out again when a tile changes
 		   size, so a poll lays out only when the tile set may change (the
 		   first one, wired or not, a WireGuard tunnel or none, ports or
-		   none, the provider tiles); one that changes nothing measures
-		   nothing */
+		   none, the provider tiles, UPnP's status or none); one that
+		   changes nothing measures nothing */
 		var extra = (this.m.extra || []).join(' ');
-		if (this.laidWired !== !!this.m.wired || this.laidWg !== !!this.m.wg || this.laidPorts !== !!this.m.portsTile || this.laidExtra !== extra) {
-			this.laidWired = !!this.m.wired; this.laidWg = !!this.m.wg; this.laidPorts = !!this.m.portsTile; this.laidExtra = extra;
+		if (this.laidWired !== !!this.m.wired || this.laidWg !== !!this.m.wg || this.laidPorts !== !!this.m.portsTile || this.laidExtra !== extra || this.laidUpnp !== !!this.m.upnp) {
+			this.laidWired = !!this.m.wired; this.laidWg = !!this.m.wg; this.laidPorts = !!this.m.portsTile; this.laidExtra = extra; this.laidUpnp = !!this.m.upnp;
 			this.scheduleLayout();
 		}
 	},
@@ -2422,11 +2750,13 @@ return view.extend({
 		this.tiles = {
 			hero: this.buildHero(), chart: this.buildChart(), radios: this.buildRadios(), clients: this.buildClients(),
 			ports: this.buildPorts(),
+			upnp: this.buildUpnp(),
 			sys: this.buildSystem(), talk: this.buildTalkers(), ssids: this.buildSsids(), wg: this.buildWireguard()
 		};
 		this.tileNames = {
 			hero: _('Network path'), chart: _('Throughput', 'vantage'), radios: _('Radios'), clients: _('Clients'),
 			ports: _('Ports'),
+			upnp: _('UPnP'),
 			sys: _('System'), talk: _('Top talkers', 'vantage'), ssids: _('Wireless networks', 'vantage'), wg: _('WireGuard')
 		};
 		/* and one for each provider this login may ask (buildProvided) */
@@ -2443,10 +2773,11 @@ return view.extend({
 
 	/* the stored layout for this screen class, or the default; wg: with
 	   the WireGuard tile (a tunnel was seen); ports: with the Ports tile
-	   (two ports were); extra: with these provider tiles */
-	layoutFor: function(tier, wired, wg, ports, extra) {
+	   (two ports were); extra: with these provider tiles; upnp: with the
+	   UPnP tile (LuCI's UPnP status answered) */
+	layoutFor: function(tier, wired, wg, ports, extra, upnp) {
 		var k = layout.key(tier, wired);
-		return layout.normalize(this.layouts[k] || null, tier, wired, wg, ports, extra);
+		return layout.normalize(this.layouts[k] || null, tier, wired, wg, ports, extra, upnp);
 	},
 
 	scheduleLayout: function() {
@@ -2462,8 +2793,8 @@ return view.extend({
 		var self = this, grid = this.el.grid, tiles = this.tiles;
 		var width = grid.clientWidth;
 		if (!width || !this.m) return;
-		var tier = layout.tier(width), cols = layout.cols(tier), wired = !!this.m.wired, wg = !!this.m.wg, ports = !!this.m.portsTile, extra = this.m.extra;
-		var list = this.drag ? this.drag.list : this.layoutFor(tier, wired, wg, ports, extra);
+		var tier = layout.tier(width), cols = layout.cols(tier), wired = !!this.m.wired, wg = !!this.m.wg, ports = !!this.m.portsTile, extra = this.m.extra, upnp = !!this.m.upnp;
+		var list = this.drag ? this.drag.list : this.layoutFor(tier, wired, wg, ports, extra, upnp);
 		var gap = parseFloat(window.getComputedStyle(grid).getPropertyValue('--vt-gap')) || 14;
 		var shown = list.filter(function(e) { return !e.hide; });
 		var on = Object.create(null);
@@ -2519,7 +2850,7 @@ return view.extend({
 			ghost.style.setProperty('--y', g.top.toFixed(1) + 'px');
 			ghost.style.height = g.h.toFixed(1) + 'px';
 		}
-		this.lay = { tier: tier, cols: cols, wired: wired, wg: wg, ports: ports, extra: extra, list: list, rects: p.rects, gap: gap, width: width };
+		this.lay = { tier: tier, cols: cols, wired: wired, wg: wg, ports: ports, extra: extra, upnp: upnp, list: list, rects: p.rects, gap: gap, width: width };
 
 		/* reading and tab order follow the layout; not while dragging,
 		   moving the dragged tile would end the drag */
@@ -2544,7 +2875,7 @@ return view.extend({
 		var l = this.lay;
 		if (!l) return;
 		var k = layout.key(l.tier, l.wired);
-		if (layout.same(list, layout.defaults(l.tier, l.wired, l.wg, l.ports, l.extra))) this.clearLayout(k);
+		if (layout.same(list, layout.defaults(l.tier, l.wired, l.wg, l.ports, l.extra, l.upnp))) this.clearLayout(k);
 		else this.layouts[k] = layout.compact(this.keepAbsent(list, this.layouts[k]));
 		writeLayouts(this.layouts);
 		this.viewChanged(layout.option(k));
@@ -3266,7 +3597,9 @@ return view.extend({
 		/* an SSID node by its interface, 's:' before it: never the wired node's 'w' */
 		var m = this.m, aps = this.aps().map(function(a) { return a.id + (a.parent ? '<' + a.parent.id : '') + '=' + a.nodes.map(function(n) { return 's:' + n.id; }).concat(a.wired ? [ 'w' ] : []).join(','); }).join(';');
 		var tail = (this.pathForm === 'compact' ? '\ncompact' : '') + '\nwired=' + this.wiredPorts().join(',') + '\nlines=' + this.extraLines().map(function(x) { return x.iface; }).join(',') + (aps ? '\naps=' + aps : '');
-		if (m.wired) return 'w\n' + m.networks.filter(function(n) { return n.up; }).slice(0, 8).map(function(n) { return n.name; }).join('\n') + tail;
+		/* a network that leads to its own port (ownPorts) is another tree */
+		var own = m.wired ? this.ownPorts() : null;
+		if (m.wired) return 'w\n' + this.pathNets().map(function(n) { return n.name + (own[n.name] ? '>' + own[n.name] : ''); }).join('\n') + tail;
 		return 'r\n' + m.radios.map(function(r) {
 			return r.id + '=' + m.ssids.filter(function(s) { return s.radio === r.id; }).map(function(s) { return s.id; }).join(',');
 		}).join('\n') + tail;
@@ -3348,6 +3681,25 @@ return view.extend({
 			if (out.indexOf(c.port) < 0) out.push(c.port);
 		});
 		return out.sort().slice(0, 8);
+	},
+
+	/* the networks a device without Wi-Fi shows on the path, eight at most */
+	pathNets: function() {
+		return this.m.networks.filter(function(n) { return n.up; }).slice(0, 8);
+	},
+
+	/* a network on an adapter of its own (#178: lan on eth0, no bridge)
+	   has its hosts on that adapter: on a device without Wi-Fi the path
+	   leads from the network's node to that port, not from the Wired
+	   node. { network: port }, for a network on the path whose port has
+	   hosts; a bridge's ports stay under Wired (with VLANs, one port can
+	   carry several networks) */
+	ownPorts: function() {
+		var m = this.m, ports = this.wiredPorts(), routed = m.routedDevs || [], out = Object.create(null);
+		if (m.wired) this.pathNets().forEach(function(n) {
+			if (n.dev && routed.indexOf(n.dev) >= 0 && ports.indexOf(n.dev) >= 0) out[n.name] = n.dev;
+		});
+		return out;
 	},
 
 	/* the port is one a line to the internet leaves through */
@@ -3483,13 +3835,25 @@ return view.extend({
 		h.branches = E('div', { 'class': 'vt-branches' });
 		h.watch = [ path, h.gw, h.link, h.ap, h.branches ];
 		h.lines.forEach(function(ln) { h.watch.push(ln.el); });
+		/* a port with wired hosts: the Wired node's, or a network's own,
+		   whose traffic is the network's, on the node it hangs from */
+		function portNode(p, own) {
+			var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: own ? null : span('vt-node-sub vt-tn') };
+			sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(p); } }, [
+				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]) ].concat(sn.rate ? [ sn.rate ] : []))
+			]);
+			return sn;
+		}
+		var own = this.ownPorts(), owned = Object.keys(own).map(function(k) { return own[k]; });
 		if (m.wired) {
-			m.networks.filter(function(n) { return n.up; }).slice(0, 8).forEach(function(n) {
+			this.pathNets().forEach(function(n) {
 				var b = { id: n.name, ssids: [], kicker: span('vt-node-kicker'), title: span('vt-node-title'), addr: span('vt-node-sub vt-mono'), sub: span('vt-node-sub vt-tn') };
 				b.el = E('a', { 'class': 'vt-node vt-node-radio vt-node-net', 'href': L.url.apply(L, insight.PAGES.network) }, [
 					E('span', { 'class': 'vt-node-body' }, [ b.kicker, b.title, b.addr, b.sub ])
 				]);
-				b.wrap = E('div', { 'class': 'vt-branch' }, [ b.el ]);
+				/* on an adapter of its own: that port and its hosts under it (#178) */
+				if (own[n.name]) b.ssids.push(portNode(own[n.name], true));
+				b.wrap = E('div', { 'class': 'vt-branch' }, [ b.el ].concat(b.ssids.length ? [ E('div', { 'class': 'vt-branch-ssids' }, [ b.ssids[0].el ]) ] : []));
 				h.radios.push(b);
 			});
 			if (!h.radios.length) h.branches.appendChild(E('div', { 'class': 'vt-empty-inline' }, [ _('No other interfaces are up') ]));
@@ -3518,8 +3882,9 @@ return view.extend({
 			if (!h.radios.length) h.branches.appendChild(E('div', { 'class': 'vt-empty-inline' }, [ _('No radios reported') ]));
 		}
 		/* wired hosts downstream: one branch beside the radios or the
-		   networks, a node per port; its id is no interface's name */
-		var ports = this.wiredPorts();
+		   networks, a node per port but those a network leads to; its id
+		   is no interface's name */
+		var ports = this.wiredPorts().filter(function(p) { return owned.indexOf(p) < 0; });
 		if (ports.length) {
 			var wb = { id: ':wired', wired: true, ssids: [], title: span('vt-node-title vt-tn'), sub: span('vt-node-sub vt-tn') };
 			wb.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-radio', 'click': function() { self.showWired(null); } }, [
@@ -3527,10 +3892,7 @@ return view.extend({
 			]);
 			var wcol = E('div', { 'class': 'vt-branch-ssids' });
 			ports.forEach(function(p) {
-				var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: span('vt-node-sub vt-tn') };
-				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(p); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]), sn.rate ])
-				]);
+				var sn = portNode(p);
 				wb.ssids.push(sn);
 				wcol.appendChild(sn.el);
 			});
@@ -3676,6 +4038,8 @@ return view.extend({
 				b.active = !!(r && r.rx + r.tx > 50e3);
 				b.rate = r ? r.rx + r.tx : 0;
 				if (h.compact) self.paintLine(b, r || null);
+				/* its own port (ownPorts) */
+				self.paintPortNodes(b.ssids);
 			});
 			return;
 		}
@@ -3730,15 +4094,26 @@ return view.extend({
 		});
 	},
 
-	/* the Wired branch of the path: its hosts, and per port the one host
-	   with its link speed or how many share the port, and the port's
-	   traffic: all of its hosts' together, never split between them. A
-	   host behind a paired access point is counted in that one's branch,
-	   not here; the access point itself goes by its pairing name */
+	/* the Wired branch of the path: its hosts, and per port (paintPortNodes) */
 	updateWiredBranch: function(b) {
+		var t = this.paintPortNodes(b.ssids);
+		txt(b.title, t.n === 1 ? _('1 device') : _('%d devices').format(t.n));
+		txt(b.sub, t.seen ? '↓ ' + fmt.bits(t.tx) : fmt.DASH);
+		b.active = !!(t.seen && t.rx + t.tx > 50e3);
+		b.rate = t.seen ? t.rx + t.tx : 0;
+		if (b.dn) this.paintLine(b, t.seen ? { rx: t.rx, tx: t.tx } : null);
+	},
+
+	/* port nodes (the Wired branch's, or a network's own, #178): per port
+	   the one host with its link speed or how many share the port, and the
+	   port's traffic: all of its hosts' together, never split between
+	   them. A host behind a paired access point is counted in that one's
+	   branch, not here; the access point itself goes by its pairing name.
+	   -> their hosts and traffic together, { n, rx, tx, seen } */
+	paintPortNodes: function(list) {
 		var st = this.st, hosts = (this.m.wiredHosts || []).filter(function(c) { return !c.behind; }), n = 0, rx = 0, tx = 0, seen = false;
 		var apHosts = this.m.apHosts || {};
-		b.ssids.forEach(function(sn) {
+		list.forEach(function(sn) {
 			var on = hosts.filter(function(c) { return c.port === sn.port; }), r = st.devRates[sn.port], one = on.length === 1 ? on[0] : null;
 			var peer = one && apHosts[one.mac], oneName = one ? (peer && peer.port === one.port ? peer.name : one.name) : null;
 			var sw = on.length ? on[0].switch : null;
@@ -3749,16 +4124,11 @@ return view.extend({
 				(sw ? '\n' + switchNote(sw) : ''));
 			txt(sn.name, one ? sn.port + ' · ' + oneName : sn.port);
 			txt(sn.count, one ? (one.speed ? fmt.phyRate(one.speed.mbps * 1000) : fmt.DASH) : _('%d devices').format(on.length));
-			txt(sn.rate, r ? fmt.rates(r.tx, r.rx) : fmt.DASH);
+			if (sn.rate) txt(sn.rate, r ? fmt.rates(r.tx, r.rx) : fmt.DASH);
 			sn.active = !!(r && r.rx + r.tx > 50e3);
-		});
-		txt(b.title, n === 1 ? _('1 device') : _('%d devices').format(n));
-		txt(b.sub, seen ? '↓ ' + fmt.bits(tx) : fmt.DASH);
-		b.active = !!(seen && rx + tx > 50e3);
-		b.rate = seen ? rx + tx : 0;
-		if (!b.dn) return;
-		this.paintLine(b, seen ? { rx: rx, tx: tx } : null);
-		b.ssids.forEach(function(sn) { this.paintLine(sn, st.devRates[sn.port] || null); }, this);
+			if (sn.dn) this.paintLine(sn, r || null);
+		}, this);
+		return { n: n, rx: rx, tx: tx, seen: seen };
 	},
 
 	/* a paired access point's branch: its pairing name, address, uptime
@@ -4661,6 +5031,11 @@ return view.extend({
 	noteTraffic: function(reply) {
 		var st = this.st, now = Date.now(), slowMs = lowPower() ? LOW_SLOW_MS : POLL_S * 1000;
 		var t = reply === undefined ? null : model.trafficHosts(reply);
+		/* first by the times before this answer: one after a gap (a hidden
+		   tab, a poll that ran late) finds the last out of date and is a base,
+		   not a rate over the gap */
+		if (st.traffic && !(now - st.trafficSeen <= 2 * slowMs && now - st.trafficNew <= 2 * Math.max(st.traffic.every, slowMs)))
+			st.traffic = st.trafficRates = st.trafficPrev = null;
 		if (t) {
 			st.trafficSeen = now;
 			/* a read the plugin already gave: its rates stand, a while */
@@ -4673,8 +5048,6 @@ return view.extend({
 			}
 			st.traffic = t;
 		}
-		if (st.traffic && !(now - st.trafficSeen <= 2 * slowMs && now - st.trafficNew <= 2 * Math.max(st.traffic.every, slowMs)))
-			st.traffic = st.trafficRates = st.trafficPrev = null;
 	},
 
 	/* a wired host's rate as this router's connection tracking counts it:
@@ -4725,6 +5098,36 @@ return view.extend({
 		case 'seen': return c.seen == null ? Infinity : c.seen;
 		default: return r ? r.rx + r.tx : -1;
 		}
+	},
+
+	/* the network a client is on, for the list's groups (#178), as the
+	   model gives it: a wired host's (else its bridge's) with its VLAN, as
+	   its row shows them; a station's SSID's; for a paired access point's
+	   clients and a station on a VLAN's interface (#164), the model's
+	   guess from their address (groupNet), which only the groups use:
+	   their rows show no network, as before. Without any, not known. key
+	   orders the groups: the networks, then the rest */
+	groupOf: function(c) {
+		var wired = typeof c.port === 'string', net = (wired ? c.network || c.bridge : c.network) || c.groupNet, vlan = wired && c.vlan != null ? c.vlan : null;
+		if (!net) return { key: '1', label: _('Network not known'), net: null, vlan: null };
+		return { key: '0' + String(net).toLowerCase() + '\u0000' + (vlan == null ? '' : ('000' + vlan).slice(-4)), label: net, net: net, vlan: vlan };
+	},
+
+	/* a group's heading row: the network, its VLAN, the address this
+	   device has on it and how many of the list are there */
+	groupRow: function(key, g, n, wired, width) {
+		var tr = this.rowMap.get(key), net = g.net ? (this.m.networks || []).filter(function(x) { return x.name === g.net; })[0] : null;
+		if (!tr) {
+			tr = E('tr', { 'class': 'vt-group' });
+			this.rowMap.set(key, tr);
+		}
+		var cells = [ E('th', { 'colspan': String(width), 'scope': 'colgroup' }, [ E('span', { 'class': 'vt-group-head' }, [
+			E('span', { 'class': 'vt-group-name' }, [ g.label ])
+		].concat(g.vlan != null ? [ pill(_('VLAN %d').format(g.vlan), 'muted') ] : [], net && net.ipv4 ? [ E('span', { 'class': 'vt-group-addr vt-mono' }, [ net.ipv4 ]) ] : [], [
+			E('span', { 'class': 'vt-group-n vt-tn' }, [ wired ? (n === 1 ? _('1 device') : _('%d devices').format(n)) : (n === 1 ? _('1 client') : _('%d clients').format(n)) ])
+		])) ]) ], sig = treeSig(cells);
+		if (this.rowSig.get(key) !== sig) { dom.content(tr, cells); this.rowSig.set(key, sig); }
+		return tr;
 	},
 
 	/* a client (Wi-Fi station or wired host, which has a port) in the
@@ -4899,23 +5302,54 @@ return view.extend({
 		this.headSig = headSig;
 
 		var list = all.filter(L.bind(this.matches, this));
-		list.sort(function(a, b) {
-			var va = self.sortValue(a, so.key), vb = self.sortValue(b, so.key);
-			if (va < vb) return -so.dir;
-			if (va > vb) return so.dir;
-			return a.mac < b.mac ? -1 : 1;
-		});
 		var gone = !wired && (ui.chip === 'all' || ui.chip === 'new') ? st.gone.map(function(g) { return Object.assign({}, g.client, { gone: true, goneAt: g.at }); }).filter(function(c) {
 			return !ui.filter || self.matches(Object.assign({}, c, { isNew: false }));
 		}) : [];
 		if (ui.chip === 'new') gone = [];
+		/* sorted by its Network column, a list that holds clients of two
+		   networks or more is grouped (#178): a heading a network, the
+		   networks in the order picked, the clients of each by name (those
+		   that left last among them); one network shows no heading */
+		var groups = null;
+		if (!off && so.key === (wired ? 'net' : 'ssid') && all.length) {
+			groups = new Map();
+			all.concat(gone).forEach(function(c) { groups.set(c, self.groupOf(c)); });
+			var first = groups.get(all[0]).key;
+			if (all.every(function(c) { return groups.get(c).key === first; })) groups = null;
+		}
+		function order(a, b) {
+			if (groups) {
+				var ga = groups.get(a).key, gb = groups.get(b).key;
+				if (ga !== gb) return ga < gb ? -so.dir : so.dir;
+				if (!a.gone !== !b.gone) return a.gone ? 1 : -1;
+			}
+			var va = self.sortValue(a, so.key), vb = self.sortValue(b, so.key);
+			if (va < vb) return -so.dir;
+			if (va > vb) return so.dir;
+			if (groups) {
+				var na = self.sortValue(a, 'name'), nb = self.sortValue(b, 'name');
+				if (na !== nb) return na < nb ? -1 : 1;
+			}
+			return a.mac < b.mac ? -1 : 1;
+		}
+		var rows = groups ? list.concat(gone).sort(order) : list.sort(order).concat(gone);
+		var counts = Object.create(null);
+		if (groups) list.forEach(function(c) { var k = groups.get(c).key; counts[k] = (counts[k] || 0) + 1; });
 
 		var maxRate = 0;
 		all.forEach(function(c) { var r = wired ? self.listRate(c) : st.staRates[c.mac]; if (r && r.rx + r.tx > maxRate) maxRate = r.rx + r.tx; });
 
-		var keep = new Set(), at = 0;
+		var keep = new Set(), at = 0, under = null;
 		this.rowSig = this.rowSig || new Map();
-		list.concat(gone).forEach(function(c) {
+		rows.forEach(function(c) {
+			var g = groups ? groups.get(c) : null;
+			if (g && g.key !== under) {
+				under = g.key;
+				var gk = 'group:' + (wired ? 'wired:' : '') + g.key, head = self.groupRow(gk, g, counts[g.key] || 0, wired, cols.length);
+				keep.add(gk);
+				if (el.tbody.children[at] !== head) el.tbody.insertBefore(head, el.tbody.children[at] || null);
+				at++;
+			}
 			var key = (off ? 'offline:' : wired ? 'wired:' : '') + (c.gone ? 'gone:' : '') + c.mac;
 			keep.add(key);
 			var tr = self.rowMap.get(key);
@@ -5272,6 +5706,82 @@ return view.extend({
 		if (btn) btn.focus();
 	},
 
+	/* ------------------------------------------------------------- UPnP */
+
+	/* a tile only where LuCI's UPnP status answered this login
+	   (vantage.layout); its link is luci-app-upnp's page, for a login
+	   that has it in its menu */
+	buildUpnp: function() {
+		var el = this.el;
+		el.upnpSum = E('span', { 'class': 'vt-hint vt-tn' });
+		el.upnp = E('div', { 'class': 'vt-upnp' });
+		return E('section', { 'class': 'vt-tile vt-upnp-tile', 'aria-label': _('UPnP') }, [
+			tileHead('enter', _('UPnP'), [ el.upnpSum, pageLink(LUCI_UPNP, _('Status')) ]),
+			el.upnp
+		]);
+	},
+
+	/* the port maps clients on the network asked this router for, as
+	   LuCI's status lists them, by external port: the device the map
+	   leads to, by the name the dashboard gives its address (the
+	   clients, the wired hosts, the named devices), else by the name
+	   LuCI's plugin found in the host hints, else by the address; the
+	   client's description of it, or the address and port; the
+	   protocol and the port opened outside, with the device's port
+	   where it is another; the time left by this browser's clock, where
+	   the map has an end. UPNP_ROWS of them until "+n more" is opened.
+	   Only read, and neutral: each map passed the router's own rules
+	   for them, and a port says nothing certain of what listens there.
+	   A reply that cannot be read, or none, says so in words, never
+	   that there are no maps. LuCI's plugin lists the IPv4 maps only:
+	   the count and the empty tile say IPv4, and a footnote that
+	   openings for IPv6 addresses are not listed. A reply cut at the
+	   model's cap counts "or more" */
+	paintUpnp: function() {
+		if (!this.m.upnp) return;
+		var self = this, u = this.st.upnp, el = this.el, n = u ? u.maps.length : 0;
+		txt(el.upnpSum, !n ? '' : (u.more ? fmt.N_(n, '%d or more IPv4 port map', '%d or more IPv4 port maps') : fmt.N_(n, '%d IPv4 port map', '%d IPv4 port maps')).format(n));
+		var foot = E('p', { 'class': 'vt-hint vt-upnp-foot' }, [ _('Ports opened for IPv6 addresses are not listed here.') ]);
+		if (!n) {
+			patch(el.upnp, [ E('p', { 'class': 'vt-empty-inline' }, [ u ? _('No IPv4 port maps right now.') : _('Can\'t tell right now: the port maps could not be read.') ]), u ? foot : '' ]);
+			return;
+		}
+		var who = Object.create(null), age = (Date.now() - u.at) / 1000, all = this.ui.upnpOpen === true;
+		[ this.m.clients, this.m.wiredHosts, this.m.offline ].forEach(function(l) {
+			(l || []).forEach(function(c) { (c.ips || []).forEach(function(ip) { if (!who[ip]) who[ip] = c; }); });
+		});
+		patch(el.upnp, [
+			E('div', { 'class': 'vt-upnp-maps' }, (all ? u.maps : u.maps.slice(0, UPNP_ROWS)).map(function(x) {
+				var c = who[x.addr] || null, name = c ? c.name : x.hint || x.addr, at = x.addr + ':' + x.intport;
+				var left = x.expires != null ? Math.max(0, x.expires - age) : null;
+				return E('div', { 'class': 'vt-upnp-map', 'title': [ name, at, x.descr, _('External port %s').format(x.proto + ' ' + x.extport) ].filter(Boolean).join('\n') }, [
+					avatar(c || { icon: 'device', mac: x.addr }, true),
+					E('span', { 'class': 'vt-upnp-main' }, [
+						E('span', { 'class': 'vt-upnp-host' }, [ name ]),
+						E('span', { 'class': 'vt-upnp-desc' + (x.descr ? '' : ' vt-mono') }, [ x.descr || at ])
+					]),
+					E('span', { 'class': 'vt-upnp-side' }, [
+						E('span', { 'class': 'vt-upnp-port vt-tn' }, [ x.proto + ' ' + x.extport + (x.intport !== x.extport ? ' → ' + x.intport : '') ]),
+						E('span', { 'class': 'vt-hint vt-tn' }, [ left != null ? _('Expires in %s').format(fmt.duration(left)) : '' ])
+					])
+				]);
+			})),
+			u.maps.length > UPNP_ROWS ? E('button', { 'type': 'button', 'class': 'vt-upnp-more', 'aria-expanded': String(all), 'click': function() { self.toggleUpnp(); } },
+				[ all ? _('Show fewer') : _('+%d more').format(u.maps.length - UPNP_ROWS) ]) : '',
+			foot
+		]);
+	},
+
+	/* all the maps, or the first UPNP_ROWS again; the new height at once,
+	   as a fold's. The button is built anew: the keyboard stays on it */
+	toggleUpnp: function() {
+		this.ui.upnpOpen = this.ui.upnpOpen !== true;
+		if (this.held) delete this.held.upnp;
+		this.paintUpnp();
+		var btn = this.el.upnp.querySelectorAll('.vt-upnp-more')[0];
+		if (btn) btn.focus();
+	},
+
 	/* ------------------------------------------------------------ ports */
 
 	/* a tile only on a device with two Ethernet ports or more
@@ -5432,7 +5942,8 @@ return view.extend({
 	   this login's menu has it, under LuCI's name for that page, a note
 	   and its items. Its words (name, note, labels) are looked up in
 	   LuCI's catalogues, as the dashboard's own are; a text value is a
-	   value (an operator's name) and is shown as it came. A value is
+	   value (an operator's name) and is shown as it came, as are a list's
+	   rows (tileList), across the tile. A value is
 	   written out by its unit, a counter as its rate between two
 	   answers, with a meter or the page's values of it where it asks
 	   for one. Before an answer, after one that cannot be read and when
@@ -5454,6 +5965,7 @@ return view.extend({
 		patch(e.body, [
 			d.note ? E('p', { 'class': 'vt-hint vt-ext-note' }, [ _(d.note) ]) : '',
 			d.items.length ? E('div', { 'class': 'vt-ext-items' }, d.items.map(function(x) {
+				if (x.rows) return tileList(x);
 				var r = x.rate ? t.rates[x.label] : null, level = x.level === 'err' ? ' vt-t-err' : x.level === 'warn' ? ' vt-t-warn' : x.level === 'off' ? ' vt-muted' : '';
 				return E('div', { 'class': 'vt-ext-item' }, [
 					E('span', { 'class': 'vt-label' }, [ _(x.label) ]),
