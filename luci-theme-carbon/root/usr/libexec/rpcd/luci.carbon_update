@@ -45,6 +45,10 @@ opkg_call() (
 	exec 7>"$state_dir/opkg.lock"
 	flock -w 5 7 || exit 1
 	opkg "$@" 7>&-
+	# Keep this shell alive (and fd 7 locked) until opkg exits. BusyBox ash may
+	# otherwise exec the final command and release our lock with its 7>&-.
+	opkg_status=$?
+	exit "$opkg_status"
 )
 installed() {
 	manager=''; current=''; managed=0
@@ -112,7 +116,6 @@ status_reply() {
 	mirror_prefix; json_add_string mirror "$mirror"
 	json_add_string logo "$(logo_url)"
 	json_add_boolean default_home "$(default_home)"
-	json_add_string traffic_source "$(traffic_source)"
 	json_add_boolean dashboard_custom "$(dashboard_custom)"
 	json_add_boolean simple_menu_custom "$(simple_menu_custom)"
 	json_add_int checked_at "$checked"; json_add_boolean busy "$busy"
@@ -283,17 +286,6 @@ set_default_home() {
 		error_reply state; return
 	}
 	json_init; json_add_boolean default_home "$value"; json_dump
-}
-
-traffic_source() {
-	case "$(uci -q get carbon.traffic.source)" in nftables) printf nftables ;; *) printf nlbwmon ;; esac
-}
-set_traffic_source() {
-	json_load "$input" && json_get_var value source || { error_reply invalid_source; return; }
-	case "$value" in nlbwmon|nftables) ;; *) error_reply invalid_source; return ;; esac
-	[ -f /etc/config/carbon ] || touch /etc/config/carbon || { error_reply state; return; }
-	uci set carbon.traffic=traffic && uci set "carbon.traffic.source=$value" && uci commit carbon || { error_reply state; return; }
-	json_init; json_add_string traffic_source "$value"; json_dump
 }
 
 dashboard_custom() {
@@ -590,11 +582,11 @@ logo() {
 }
 
 case "$1" in
-	list) printf '%s\n' '{"status":{},"check":{},"upgrade":{"version":""},"configure":{"mirror":""},"logo":{"action":""},"set_default_home":{"enabled":""},"set_traffic_source":{"source":""},"set_dashboard":{"action":"","hero":"","topology":"","sections":"","monitor":"","tiles":"","details":""},"set_simple_menu":{"action":"","common":"","system":""}}' ;;
+	list) printf '%s\n' '{"status":{},"check":{},"upgrade":{"version":""},"configure":{"mirror":""},"logo":{"action":""},"set_default_home":{"enabled":""},"set_dashboard":{"action":"","hero":"","topology":"","sections":"","monitor":"","tiles":"","details":""},"set_simple_menu":{"action":"","common":"","system":""}}' ;;
 	call)
 		input=$(cat)
 		prepare || { error_reply state; exit 0; }
-		case "$2" in status) status_reply ;; check|upgrade) start_job "$2" ;; configure) configure ;; set_default_home) set_default_home ;; set_traffic_source) set_traffic_source ;; set_dashboard) set_dashboard ;; set_simple_menu) set_simple_menu ;; logo) logo ;; *) error_reply invalid ;; esac
+		case "$2" in status) status_reply ;; check|upgrade) start_job "$2" ;; configure) configure ;; set_default_home) set_default_home ;; set_dashboard) set_dashboard ;; set_simple_menu) set_simple_menu ;; logo) logo ;; *) error_reply invalid ;; esac
 		;;
 	worker)
 		job=${0%/*}; requested=${3:-}; failure=interrupted; complete=0

@@ -127,6 +127,7 @@ msgid "apk/opkg has no record of this Carbon install (for example, it was copied
 msgstr "apk/opkg 中沒有這次 Carbon 安裝的記錄（例如由舊版 carbon-install.sh 複製檔案安裝）。請重新執行一次最新的 carbon-install.sh，或安裝 APK/IPK 套件，以啟用線上升級。"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Appearance"
 msgstr "外觀"
 
@@ -180,10 +181,6 @@ msgstr "檢查 Carbon 最新穩定版。"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Checking for updates…"
 msgstr "正在檢查更新…"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Choose a valid traffic source."
-msgstr "請選擇有效的流量資料來源。"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Choose which pages appear in the Simple sidebar and arrange their order. Saved on this router across devices and firmware upgrades."
@@ -258,6 +255,7 @@ msgid "Current logo"
 msgstr "目前的 Logo"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Customize"
 msgstr "自訂"
 
@@ -307,7 +305,6 @@ msgid "Details"
 msgstr "詳細清單"
 
 #: htdocs/luci-static/carbon/carbon.js
-#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Device speeds"
 msgstr "裝置網速"
 
@@ -402,10 +399,6 @@ msgstr "高負載"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "家用無線"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Homepage"
-msgstr "首頁"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
@@ -549,10 +542,6 @@ msgstr "記憶體"
 msgid "Menu"
 msgstr "選單"
 
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Mirror prefix"
-msgstr "鏡像前綴"
-
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Move down"
 msgstr "下移"
@@ -581,14 +570,6 @@ msgstr "網路裝置"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Network topology"
 msgstr "網路拓撲"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "nftables requires existing counters named carbon_down_MAC and carbon_up_MAC in the inet carbon_acct table. Replace MAC with 12 lowercase hexadecimal digits, without separators."
-msgstr "使用 nftables 時，inet carbon_acct 資料表中必須已有名為 carbon_down_MAC 和 carbon_up_MAC 的計數器。請將 MAC 替換為 12 位小寫十六進位數字，不含分隔符。"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "nlbwmon (default)"
-msgstr "nlbwmon（預設）"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No configured pages are currently installed."
@@ -694,10 +675,6 @@ msgstr "管理密碼"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Permission denied. Log out and log in again once after updating Carbon, then retry."
 msgstr "權限不足。升級 Carbon 後請先登出並重新登入一次，再試一次。"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Personalise the logo and update the theme without changing your router configuration."
-msgstr "自訂 Logo、線上更新主題，保留路由器設定。"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Phone"
@@ -915,14 +892,6 @@ msgstr "此 SVG 含有指令碼、事件處理、連結或內嵌文件，已被�
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Traffic interface"
 msgstr "流量統計介面"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Traffic source"
-msgstr "流量資料來源"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Traffic source saved."
-msgstr "已儲存流量資料來源。"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "TV"

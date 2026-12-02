@@ -4775,6 +4775,8 @@
 				let collapsed = false;
 				let rowListboxes = [];
 				let lastPickerKey = '';
+				let activeDrag = null;
+				let pendingDrag = null;
 
 				const closeListboxes = () => { rowListboxes.forEach((lb) => lb.close(false)); rowListboxes = []; };
 				const titleId = uid();
@@ -4791,7 +4793,7 @@
 				const cancelBtn = h('button', { type: 'button', class: 'cbi-button', text: t('Cancel') });
 				const saveBtn = h('button', { type: 'button', class: 'cbi-button cbi-button-save', text: t('Save') });
 
-				const sheet = h('aside', { class: 'cb-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId }, [
+				const sheet = h('aside', { class: 'cb-sheet cb-sheet-dashboard', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId }, [
 					collapseBtn,
 					h('div', { class: 'cb-sheet-head' }, [
 						h('h3', { id: titleId, text: t('Customize dashboard') }),
@@ -4850,8 +4852,64 @@
 					return b;
 				};
 				const swap = (arr, i, j) => { const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp; };
+				const move = (arr, from, to) => arr.splice(to, 0, arr.splice(from, 1)[0]);
+				const makeDragHandle = () => h('span', { class: 'cb-drag-handle', 'aria-hidden': 'true', html: icon('grip') });
+
+				function cancelDrag() {
+					if (pendingDrag) pendingDrag();
+					if (activeDrag) activeDrag.cancel();
+				}
+
+				function bindDrag(handle, item, container, itemSel, reorder) {
+					handle.addEventListener('pointerdown', (e) => {
+						if (saving || collapsed || activeDrag || pendingDrag || e.isPrimary === false || e.button !== 0) return;
+						e.preventDefault();
+						const pointerId = e.pointerId;
+						const startX = e.clientX, startY = e.clientY;
+						const stopWait = () => {
+							window.removeEventListener('pointermove', onMove, true);
+							window.removeEventListener('pointerup', onUp, true);
+							window.removeEventListener('pointercancel', onUp, true);
+							pendingDrag = null;
+						};
+						const onUp = (ev) => { if (ev.pointerId === pointerId) stopWait(); };
+						const onMove = (ev) => {
+							if (ev.pointerId !== pointerId || Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
+							stopWait();
+							closeListboxes();
+							const snapshot = L.clone(draft);
+							activeDrag = startSortableDrag({
+								item, pointerId, grabX: startX, grabY: startY,
+								startX: ev.clientX, startY: ev.clientY,
+								scrollEl: body,
+								getContainers: () => [{ el: container, itemSel, group: 'dashboard' }],
+								ghostClass: 'cb-drag-ghost-dashboard',
+								onMove: (_fromGroup, from, _toGroup, to) => {
+									reorder(from, to);
+									statusEl.textContent = '';
+									presetSeg._selectExact(L.matchPreset(draft));
+									resetBtn.disabled = L.isDefault(draft);
+									renderLayout(draft, true);
+								},
+								onEnd: (_changed, cancelled) => {
+									activeDrag = null;
+									if (cancelled) Object.assign(draft, snapshot);
+									suppressNextClick();
+									// Refresh controls whose callbacks capture row indices and arrays.
+									applyDraft(false);
+								}
+							});
+						};
+						pendingDrag = stopWait;
+						window.addEventListener('pointermove', onMove, true);
+						window.addEventListener('pointerup', onUp, true);
+						window.addEventListener('pointercancel', onUp, true);
+					});
+				}
 
 				function paintDrawer(animate) {
+					if (activeDrag) return;
+					if (pendingDrag) pendingDrag();
 					const scrollTop = body.scrollTop;
 					const doRowAnim = !!(animate && canWaapi() && !reducedMotion());
 					const prevGroups = new Map();
@@ -5031,8 +5089,19 @@
 							});
 						}
 
-						body.appendChild(h('div', { class: 'cb-sheet-group', 'data-sec-key': sec }, [
+						// Keep disabled modules and the add button outside the sortable list.
+						const activeRows = sec === 'topology' ? [] : rows.splice(0, draft[sec].length);
+						const sortable = h('div', { class: 'cb-sheet-list cb-sheet-sortable-list' }, activeRows);
+						activeRows.forEach((row) => {
+							const handle = makeDragHandle();
+							row.classList.add('cb-sheet-row-sortable');
+							row.insertBefore(handle, row.firstChild);
+							bindDrag(handle, row, sortable, '.cb-sheet-row-sortable', (from, to) => move(draft[sec], from, to));
+						});
+						const groupHandle = makeDragHandle();
+						const group = h('div', { class: 'cb-sheet-group', 'data-sec-key': sec }, [
 							h('div', { class: 'cb-sheet-group-head' }, [
+								groupHandle,
 								h('span', { class: 'cb-sheet-group-title', text: t(SECTION_META[sec]) }),
 								h('div', { class: 'cb-sheet-ctrl' }, [
 									makeMoveBtn(-1, visIdx === 0, t('Move up'), () => {
@@ -5047,8 +5116,15 @@
 									})
 								])
 							]),
-							h('div', { class: 'cb-sheet-list' }, rows)
-						]));
+							h('div', { class: 'cb-sheet-list' }, activeRows.length ? [sortable].concat(rows) : rows)
+						]);
+						bindDrag(groupHandle, group, body, '.cb-sheet-group[data-sec-key]', (from, to) => {
+							const order = draft.sections.filter((s) => topoAvailable || s !== 'topology');
+							move(order, from, to);
+							let i = 0;
+							draft.sections = draft.sections.map((s) => topoAvailable || s !== 'topology' ? order[i++] : s);
+						});
+						body.appendChild(group);
 					});
 
 					resetBtn.disabled = saving || L.isDefault(draft);
@@ -5112,6 +5188,7 @@
 				function setCollapsed(on) {
 					on = !!on;
 					if (collapsed === on) return;
+					cancelDrag();
 					collapsed = on;
 					if (drawer) drawer.collapsed = on;
 					closeListboxes();
@@ -5140,7 +5217,9 @@
 
 				function close(commit) {
 					if (!drawer) return;
+					cancelDrag();
 					closeListboxes();
+					window.removeEventListener('blur', cancelDrag);
 					document.removeEventListener('keydown', onKey);
 					scrim.remove();
 					sheet.remove();
@@ -5157,6 +5236,7 @@
 
 				async function doSave() {
 					if (saving) return;
+					cancelDrag();
 					saving = true;
 					statusEl.textContent = t('Saving…');
 					paintDrawer();
@@ -5181,6 +5261,7 @@
 
 				resetBtn.addEventListener('click', () => {
 					if (saving) return;
+					cancelDrag();
 					Object.assign(draft, L.defaultLayout());
 					statusEl.textContent = '';
 					applyDraft();
@@ -5201,7 +5282,7 @@
 					expand: () => setCollapsed(false),
 					sync: () => paintDrawer(false),
 					refreshSources: () => {
-						if (!drawer || saving) return;
+						if (!drawer || saving || activeDrag) return;
 						const info = buildTrafficPickerInfo();
 						if (info.key === lastPickerKey) return;
 						if (rowListboxes.some((lb) => lb.el.getAttribute('aria-expanded') === 'true')) return;
@@ -5221,6 +5302,7 @@
 				document.body.classList.add('cb-sheet-open');
 				if (appEl) appEl.setAttribute('inert', '');
 				document.addEventListener('keydown', onKey);
+				window.addEventListener('blur', cancelDrag);
 				requestAnimationFrame(() => {
 					scrim.classList.add('show');
 					sheet.classList.add('show');

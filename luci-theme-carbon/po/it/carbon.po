@@ -127,6 +127,7 @@ msgid "apk/opkg has no record of this Carbon install (for example, it was copied
 msgstr "apk/opkg non ha traccia di questa installazione di Carbon (ad esempio è stata copiata da un vecchio carbon-install.sh). Esegui una volta l’ultimo carbon-install.sh, o installa il pacchetto APK/IPK, per attivare gli aggiornamenti online."
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Appearance"
 msgstr "Aspetto"
 
@@ -180,10 +181,6 @@ msgstr "Controlla l’ultima versione stabile di Carbon."
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Checking for updates…"
 msgstr "Ricerca aggiornamenti…"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Choose a valid traffic source."
-msgstr "Scegli una fonte valida per i dati di traffico."
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Choose which pages appear in the Simple sidebar and arrange their order. Saved on this router across devices and firmware upgrades."
@@ -258,6 +255,7 @@ msgid "Current logo"
 msgstr "Logo attuale"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Customize"
 msgstr "Personalizza"
 
@@ -307,7 +305,6 @@ msgid "Details"
 msgstr "Dettagli"
 
 #: htdocs/luci-static/carbon/carbon.js
-#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Device speeds"
 msgstr "Velocità dei dispositivi"
 
@@ -402,10 +399,6 @@ msgstr "Alto"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "Wi-Fi casa"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Homepage"
-msgstr "Pagina iniziale"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
@@ -549,10 +542,6 @@ msgstr "Memoria"
 msgid "Menu"
 msgstr "Menu"
 
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Mirror prefix"
-msgstr "Prefisso mirror"
-
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Move down"
 msgstr "Sposta giù"
@@ -581,14 +570,6 @@ msgstr "Dispositivi di rete"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Network topology"
 msgstr "Topologia di rete"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "nftables requires existing counters named carbon_down_MAC and carbon_up_MAC in the inet carbon_acct table. Replace MAC with 12 lowercase hexadecimal digits, without separators."
-msgstr "nftables richiede contatori esistenti denominati carbon_down_MAC e carbon_up_MAC nella tabella inet carbon_acct. Sostituisci MAC con 12 cifre esadecimali minuscole senza separatori."
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "nlbwmon (default)"
-msgstr "nlbwmon (predefinito)"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No configured pages are currently installed."
@@ -694,10 +675,6 @@ msgstr "Password"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Permission denied. Log out and log in again once after updating Carbon, then retry."
 msgstr "Permesso negato. Dopo l’aggiornamento di Carbon esci ed effettua di nuovo l’accesso una volta, poi riprova."
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Personalise the logo and update the theme without changing your router configuration."
-msgstr "Personalizza il logo e aggiorna il tema senza modificare la configurazione del router."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Phone"
@@ -915,14 +892,6 @@ msgstr "Questo SVG contiene script, gestori di eventi, link o documenti incorpor
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Traffic interface"
 msgstr "Interfaccia del traffico"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Traffic source"
-msgstr "Fonte dei dati di traffico"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Traffic source saved."
-msgstr "Fonte dei dati di traffico salvata."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "TV"

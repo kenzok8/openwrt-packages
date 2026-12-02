@@ -127,6 +127,7 @@ msgid "apk/opkg has no record of this Carbon install (for example, it was copied
 msgstr "apk/opkg에 이 Carbon 설치 기록이 없습니다(예: 이전 carbon-install.sh가 파일을 복사한 경우). 온라인 업데이트를 사용하려면 최신 carbon-install.sh를 한 번 실행하거나 APK/IPK 패키지를 설치하세요."
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Appearance"
 msgstr "모양"
 
@@ -180,10 +181,6 @@ msgstr "Carbon 최신 안정 버전을 확인합니다."
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Checking for updates…"
 msgstr "업데이트 확인 중…"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Choose a valid traffic source."
-msgstr "유효한 트래픽 데이터 소스를 선택하세요."
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Choose which pages appear in the Simple sidebar and arrange their order. Saved on this router across devices and firmware upgrades."
@@ -258,6 +255,7 @@ msgid "Current logo"
 msgstr "현재 로고"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Customize"
 msgstr "사용자 지정"
 
@@ -307,7 +305,6 @@ msgid "Details"
 msgstr "상세 목록"
 
 #: htdocs/luci-static/carbon/carbon.js
-#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Device speeds"
 msgstr "기기 통신 속도"
 
@@ -402,10 +399,6 @@ msgstr "높음"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "가정용 Wi-Fi"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Homepage"
-msgstr "홈페이지"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
@@ -549,10 +542,6 @@ msgstr "메모리"
 msgid "Menu"
 msgstr "메뉴"
 
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Mirror prefix"
-msgstr "미러 접두사"
-
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Move down"
 msgstr "아래로 이동"
@@ -581,14 +570,6 @@ msgstr "네트워크 장치"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Network topology"
 msgstr "네트워크 토폴로지"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "nftables requires existing counters named carbon_down_MAC and carbon_up_MAC in the inet carbon_acct table. Replace MAC with 12 lowercase hexadecimal digits, without separators."
-msgstr "nftables를 사용하려면 inet carbon_acct 테이블에 carbon_down_MAC 및 carbon_up_MAC 카운터가 있어야 합니다. MAC을 구분 기호 없이 소문자 16진수 12자리로 바꾸세요."
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "nlbwmon (default)"
-msgstr "nlbwmon (기본값)"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No configured pages are currently installed."
@@ -694,10 +675,6 @@ msgstr "비밀번호"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Permission denied. Log out and log in again once after updating Carbon, then retry."
 msgstr "권한이 없습니다. Carbon을 업데이트한 뒤 한 번 로그아웃했다가 다시 로그인하고 다시 시도하세요."
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Personalise the logo and update the theme without changing your router configuration."
-msgstr "라우터 설정을 바꾸지 않고 로고를 꾸미고 테마를 업데이트합니다."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Phone"
@@ -915,14 +892,6 @@ msgstr "이 SVG에는 스크립트, 이벤트 핸들러, 링크 또는 포함된
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Traffic interface"
 msgstr "트래픽 인터페이스"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Traffic source"
-msgstr "트래픽 데이터 소스"
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Traffic source saved."
-msgstr "트래픽 데이터 소스를 저장했습니다."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "TV"

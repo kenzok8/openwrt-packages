@@ -126,6 +126,7 @@ msgid "apk/opkg has no record of this Carbon install (for example, it was copied
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Appearance"
 msgstr ""
 
@@ -178,10 +179,6 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Checking for updates…"
-msgstr ""
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Choose a valid traffic source."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -257,6 +254,7 @@ msgid "Current logo"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Customize"
 msgstr ""
 
@@ -306,7 +304,6 @@ msgid "Details"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
-#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Device speeds"
 msgstr ""
 
@@ -400,10 +397,6 @@ msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
-msgstr ""
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Homepage"
 msgstr ""
 
 #: htdocs/luci-static/carbon/topology.js
@@ -548,10 +541,6 @@ msgstr ""
 msgid "Menu"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Mirror prefix"
-msgstr ""
-
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Move down"
 msgstr ""
@@ -579,14 +568,6 @@ msgstr ""
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Network topology"
-msgstr ""
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "nftables requires existing counters named carbon_down_MAC and carbon_up_MAC in the inet carbon_acct table. Replace MAC with 12 lowercase hexadecimal digits, without separators."
-msgstr ""
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "nlbwmon (default)"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -692,10 +673,6 @@ msgstr ""
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Permission denied. Log out and log in again once after updating Carbon, then retry."
-msgstr ""
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Personalise the logo and update the theme without changing your router configuration."
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -913,14 +890,6 @@ msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Traffic interface"
-msgstr ""
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Traffic source"
-msgstr ""
-
-#: htdocs/luci-static/resources/view/system/carbon-update.js
-msgid "Traffic source saved."
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js

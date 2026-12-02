@@ -35,7 +35,7 @@ https://github.com/user-attachments/assets/e3786af2-336f-4d6b-86bc-396e26679d6b
 
 - **Dashboard**: live traffic charts, CPU / memory / storage gauges, temperature, Wi‑Fi, and interface status panels; supports presets, toggling, and reordering (saved in UCI) while keeping LuCI's original status view.
 - **Homepage behaviour**: Carbon appears above **Status → Overview**, and the logo always opens that page. Firmware homepages remain the default. If the firmware starts on another page, **System → Carbon Theme Settings → Homepage** offers an optional **Use Carbon as the homepage** switch (off by default). Direct firmware and plugin links stay accessible.
-- **Device upload/download speeds**: uses `nlbwmon` by default, with optional 5-second `nftables` named-counter sampling ([setup guide](docs/device-traffic.md)).
+- **Device upload/download speeds**: prefers `nlbwmon` and automatically falls back to existing `nftables` named counters (5-second sampling) when unavailable ([setup guide](docs/device-traffic.md)).
 - **Discovered devices**: merges DHCP leases, Wi‑Fi stations (band and signal), and ARP neighbours by MAC, works without local DHCP, and recognises 35 device brands.
 - **Simple / Pro navigation**: *Simple* keeps everyday pages up front and lets you pin, remove, and reorder any installed LuCI page or plugin (saved in UCI); *Pro* shows the full LuCI menu with an icon for every page.
 - **Frosted-glass sidebar**: collapses into an icon rail (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>\\</kbd>) with hover or click sub-menus.
@@ -189,6 +189,10 @@ npx playwright install chromium && npm run test:browser
 ```
 
 See [tests/README.md](tests/README.md) for the Docker-based updater and template tests.
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/chart?repos=mrjoechen/luci-theme-carbon&type=date&legend=top-left)](https://www.star-history.com/?repos=mrjoechen%2Fluci-theme-carbon&type=date&legend=top-left)
 
 ## Notices
 

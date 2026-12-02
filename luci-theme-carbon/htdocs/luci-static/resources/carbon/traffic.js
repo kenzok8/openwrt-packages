@@ -3,7 +3,7 @@
 'require fs';
 'require rpc';
 
-/* Only query the configured read-only collector. Existing installations use nlbwmon. */
+/* Prefer nlbwmon; only read existing nft counters when nlbwmon is unavailable. */
 const callConfig = rpc.declare({ object: 'uci', method: 'get', params: ['config'], expect: { values: {} } });
 let config = null, configAt = 0;
 
@@ -25,7 +25,17 @@ async function nlbwSample() {
 	const seconds = interval(config);
 	if (seconds == null) return null;
 	const result = await fs.exec_direct('/usr/sbin/nlbw', ['-c', 'json', '-g', 'mac', '-n'], 'json');
-	return { source: 'nlbwmon', interval: seconds, columns: result && result.columns, data: result && result.data };
+	if (!result || !Array.isArray(result.columns) || !Array.isArray(result.data)) return null;
+	const fields = ['mac', 'rx_bytes', 'tx_bytes'].map(key => result.columns.indexOf(key));
+	if (fields.some(i => i < 0)) return null;
+	for (const row of result.data) {
+		if (!Array.isArray(row)) return null;
+		const mac = String(row[fields[0]] || '').toLowerCase();
+		// nlbwmon may include unassigned records; the rate tracker ignores them too.
+		if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac) || mac === '00:00:00:00:00:00') continue;
+		if (fields.slice(1).some(i => !Number.isSafeInteger(row[i]) || row[i] < 0)) return null;
+	}
+	return { source: 'nlbwmon', interval: seconds, columns: result.columns, data: result.data };
 }
 
 async function nftSample() {
@@ -57,7 +67,14 @@ async function nftSample() {
 }
 
 return baseclass.extend({
-	read(source) {
-		return source === 'nftables' ? nftSample() : nlbwSample();
+	async read() {
+		try {
+			const sample = await nlbwSample();
+			if (sample) return sample;
+		} catch (e) { /* Missing or failed collector: try the fallback. */ }
+		// Recheck unavailable configuration on the next poll, including new installs.
+		config = null;
+		try { return await nftSample(); }
+		catch (e) { return null; }
 	}
 });
