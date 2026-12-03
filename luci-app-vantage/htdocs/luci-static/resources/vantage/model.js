@@ -76,9 +76,9 @@ var UPNP_PROTO = /^[A-Z]{2,8}$/;
    dashboard (model.tile), version 1 of the contract. Caps and forms the
    page holds every answer to, whatever the provider did */
 var TILE_V = 1, MAX_TILE_ITEMS = 8;
-/* a list item (#188): one a tile, its rows of 1-3 texts, 8 shown; a
-   total it claims is believed up to TILE_TOTAL_MAX */
-var MAX_TILE_ROWS = 8, TILE_ROW_TEXTS = 3, TILE_TOTAL_MAX = 1e6;
+/* a list item (#188): two a tile (#194; one before 1.3.1), its rows of
+   1-3 texts, 8 shown; a total it claims is believed up to TILE_TOTAL_MAX */
+var MAX_TILE_LISTS = 2, MAX_TILE_ROWS = 8, TILE_ROW_TEXTS = 3, TILE_TOTAL_MAX = 1e6;
 var TILE_LEVELS = [ 'ok', 'warn', 'err', 'off' ];
 var TILE_UNITS = [ '', '%', 'ms', 's', 'dBm', 'dB', 'MHz', 'B', 'bit/s' ];
 /* the dashboard's own icons a provider may name; any other is the first */
@@ -1156,8 +1156,8 @@ return baseclass.extend({
 	                   speed unit picked)
 	            max    above 0: a meter, value of max (not with rate)
 	            text   instead of a value: up to 48 characters, as it is
-	            rows   instead of either (#188): a list, one a tile (a
-	                   second is left out), of rows of 1-3 texts of up
+	            rows   instead of either (#188): a list, two a tile (a
+	                   third is left out), of rows of 1-3 texts of up
 	                   to 48 characters, as they are: the first 8 rows
 	                   with a first text, of the first 32 looked at. A
 	                   list without one is left out
@@ -1203,16 +1203,17 @@ return baseclass.extend({
 		if (!title) return null;
 		var every = finite(reply.every) && reply.every % 1 === 0 && reply.every >= TILE_EVERY_MIN && reply.every <= TILE_EVERY_MAX ? reply.every : null;
 		var page = typeof reply.page === 'string' && TILE_PAGE.test(reply.page) ? reply.page.split('/') : null;
-		var seen = Object.create(null), items = [], listed = false;
+		var seen = Object.create(null), items = [], lists = 0;
 		arr(reply.items).slice(0, MAX_TILE_ITEMS * 4).forEach(function(x) {
 			if (items.length >= MAX_TILE_ITEMS || !x || typeof x !== 'object' || Array.isArray(x)) return;
 			var label = str(x.label, 32), unit = x.unit == null ? '' : x.unit, rate = x.rate === true;
 			if (!label || seen[label.toLowerCase()] || TILE_UNITS.indexOf(unit) < 0) return;
-			/* a list instead of a value: one a tile, with a row to show, no rate */
+			/* a list instead of a value: two a tile, with a row to show, no rate */
 			if (x.rows != null) {
-				var l = listed || rate || !Array.isArray(x.rows) ? null : list(x.rows, x.total);
+				var l = lists >= MAX_TILE_LISTS || rate || !Array.isArray(x.rows) ? null : list(x.rows, x.total);
 				if (!l || !l.rows.length) return;
-				listed = seen[label.toLowerCase()] = true;
+				lists++;
+				seen[label.toLowerCase()] = true;
 				items.push({ label: label, value: null, text: null, unit: '', rate: false, max: null, level: null, trend: false, rows: l.rows, more: l.more });
 				return;
 			}

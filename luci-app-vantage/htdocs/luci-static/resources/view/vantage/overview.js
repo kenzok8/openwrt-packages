@@ -88,6 +88,7 @@ var HIST_MAX = 90;
 var HIST_FAST = 160;                  /* five minutes at FAST_S, and some */
 var GONE_KEEP_MS = 5 * 60 * 1000;     /* disconnected stations stay listed */
 var COPIED_MS = 2000;                 /* a Copy button reads "Copied" this long */
+var PORT_HOSTS = 12;                  /* wired hosts a port's drawer lists; the Clients list has them all */
 var TALKERS = 3;                      /* top talkers shown; the tile keeps room for all */
 var SWITCH_MS = 30 * 1000;            /* LuCI runs swconfig for each switch's link state: at most this often */
 /* how long a poll waits for the paired access points' report (the add-on's
@@ -252,6 +253,8 @@ var callRrdns = rpc.declare({ object: 'network.rrdns', method: 'lookup', params:
 var callMdns = rpc.declare({ object: 'umdns', method: 'hosts' });
 var callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config' ], expect: { values: {} } });
 var callSetAlias = rpc.declare({ object: 'luci.vantage', method: 'set_alias', params: [ 'mac', 'name', 'icon' ] });
+/* a port's name (#196), stored as a station's is: checked and written by the plugin */
+var callSetPort = rpc.declare({ object: 'luci.vantage', method: 'set_port', params: [ 'device', 'name', 'icon' ] });
 var callSetQuiet = rpc.declare({ object: 'luci.vantage', method: 'set_quiet', params: [ 'mac', 'quiet' ] });
 var callAccess = rpc.declare({ object: 'session', method: 'access', params: [ 'scope', 'object', 'function' ], expect: { access: false } });
 /* the session's own ACL as rpcd keeps it: session access without an
@@ -1290,8 +1293,37 @@ return view.extend({
 			var of = function(t) { return list.filter(function(s) { return s && s['.type'] === t; }); };
 			self.aliases = names.aliasMap(of('client').slice(0, names.ALIAS_MAX + 1));
 			self.quiet = names.quietSet(of('quiet').slice(0, names.QUIET_MAX + 1));
+			self.portNames = names.portMap(of('port').slice(0, names.PORT_MAX + 1));
 			return self.aliases;
 		});
+	},
+
+	/* the user's name for what the port on this device leads to (config
+	   port: { name, icon }), or null */
+	portName: function(dev) {
+		return (this.portNames && typeof dev === 'string' && this.portNames[dev]) || null;
+	},
+
+	/* whether id is a port to show: one of the Ports tile's, or the device
+	   a wired host of this device was learned on */
+	portKnown: function(id) {
+		var m = this.m || {};
+		return (m.ports || []).some(function(p) { return p.id === id; }) || (m.wiredHosts || []).some(function(c) { return !c.ap && c.port === id; });
+	},
+
+	/* a port by its device, as the control that opens its details
+	   (drawerPort): with its name before it where it has one */
+	portRef: function(dev) {
+		var self = this, named = this.portName(dev);
+		return E('button', { 'type': 'button', 'class': 'vt-port-ref', 'click': function() { self.openDrawer('port', dev); } }, [ named ? named.name + ' · ' + dev : dev ]);
+	},
+
+	/* the named ports' icons, for heroKey: a port box gets its icon when
+	   the path is built */
+	portIconKey: function() {
+		var p = this.portNames || {};
+		var list = Object.keys(p).filter(function(d) { return p[d].icon; }).map(function(d) { return d + ':' + p[d].icon; });
+		return list.length ? '\nporticons=' + list.join(',') : '';
 	},
 
 	/* The paired access points' report for a slow poll, kept in
@@ -1932,10 +1964,10 @@ return view.extend({
 		/* station counters */
 		var staCounters = Object.create(null), local = m.clients.filter(function(c) { return !c.ap; });
 		/* a paired access point's stations have no counters here */
-		/* src: whose counters (stationCounters), so that a station's rate
-		   is never of iwinfo's bytes against the driver's */
+		/* src: whose counters (stationCounters), of which interface: never
+		   iwinfo's bytes against the driver's, nor two associations' */
 		local.forEach(function(c) {
-			staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: c.bytesFrom };
+			staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: counterId(c.bytesFrom, c.vlanIf || c.ifname) };
 			if (c.bytesFrom === 'driver') st.driverIfs[c.vlanIf || c.ifname] = true;
 		});
 		var sr = model.rates(st.staPrev, staCounters, at);
@@ -3596,7 +3628,7 @@ return view.extend({
 	heroKey: function() {
 		/* an SSID node by its interface, 's:' before it: never the wired node's 'w' */
 		var m = this.m, aps = this.aps().map(function(a) { return a.id + (a.parent ? '<' + a.parent.id : '') + '=' + a.nodes.map(function(n) { return 's:' + n.id; }).concat(a.wired ? [ 'w' ] : []).join(','); }).join(';');
-		var tail = (this.pathForm === 'compact' ? '\ncompact' : '') + '\nwired=' + this.wiredPorts().join(',') + '\nlines=' + this.extraLines().map(function(x) { return x.iface; }).join(',') + (aps ? '\naps=' + aps : '');
+		var tail = (this.pathForm === 'compact' ? '\ncompact' : '') + '\nwired=' + this.wiredPorts().join(',') + '\nlines=' + this.extraLines().map(function(x) { return x.iface; }).join(',') + (aps ? '\naps=' + aps : '') + this.portIconKey();
 		/* a network that leads to its own port (ownPorts) is another tree */
 		var own = m.wired ? this.ownPorts() : null;
 		if (m.wired) return 'w\n' + this.pathNets().map(function(n) { return n.name + (own[n.name] ? '>' + own[n.name] : ''); }).join('\n') + tail;
@@ -3838,10 +3870,14 @@ return view.extend({
 		/* a port with wired hosts: the Wired node's, or a network's own,
 		   whose traffic is the network's, on the node it hangs from */
 		function portNode(p, own) {
-			var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: own ? null : span('vt-node-sub vt-tn') };
-			sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(p); } }, [
-				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]) ].concat(sn.rate ? [ sn.rate ] : []))
-			]);
+			var named = self.portName(p);
+			var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: own ? null : span('vt-node-sub vt-tn'),
+				/* one named as an access point's looks like a paired one */
+				cls: named && named.icon === 'ap' ? ' vt-node-port-ap' : '' };
+			sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid' + sn.cls, 'click': function() { self.showWired(p); } },
+				(named && named.icon ? [ E('span', { 'class': 'vt-node-ico' }, [ icon(named.icon) ]) ] : []).concat([
+					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]) ].concat(sn.rate ? [ sn.rate ] : []))
+				]));
 			return sn;
 		}
 		var own = this.ownPorts(), owned = Object.keys(own).map(function(k) { return own[k]; });
@@ -4119,10 +4155,12 @@ return view.extend({
 			var sw = on.length ? on[0].switch : null;
 			n += on.length;
 			if (r) { rx += r.rx; tx += r.tx; seen = true; }
-			setClass(sn.el, 'vt-node vt-node-ssid' + (on.length ? '' : ' vt-node-idle'));
+			/* a port the user named shows that name; its device stays in the tooltip */
+			var named = this.portName(sn.port), label = named ? named.name : sn.port;
+			setClass(sn.el, 'vt-node vt-node-ssid' + (sn.cls || '') + (on.length ? '' : ' vt-node-idle'));
 			setTitle(sn.el, _('Show the devices on %s').format(sn.port) + (r ? '\n' + _('Port total: %s').format('↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx)) : '') +
 				(sw ? '\n' + switchNote(sw) : ''));
-			txt(sn.name, one ? sn.port + ' · ' + oneName : sn.port);
+			txt(sn.name, one ? label + ' · ' + oneName : label);
 			txt(sn.count, one ? (one.speed ? fmt.phyRate(one.speed.mbps * 1000) : fmt.DASH) : _('%d devices').format(on.length));
 			if (sn.rate) txt(sn.rate, r ? fmt.rates(r.tx, r.rx) : fmt.DASH);
 			sn.active = !!(r && r.rx + r.tx > 50e3);
@@ -5139,7 +5177,7 @@ return view.extend({
 			/* here: what this device lists, a host behind an access point too */
 			if (chip === 'here' && c.ap) return false;
 			if (/^ap:/.test(chip) && !this.behindAp(c, chip.slice(3))) return false;
-			hay = [ c.name, c.macLabel, c.mac, c.vendor, c.port, c.network, c.nameSourceLabel ].concat(this.apWords(c));
+			hay = [ c.name, c.macLabel, c.mac, c.vendor, c.port, (this.portName(c.port) || {}).name, c.network, c.nameSourceLabel ].concat(this.apWords(c));
 		}
 		else {
 			if (chip === 'weak' && !this.isWeak(c)) return false;
@@ -5177,7 +5215,8 @@ return view.extend({
 			out = [ [ 'all', _('All'), hosts.length ] ];
 			/* a host behind a paired access point is on no port here */
 			hosts.forEach(function(h) { if (!h.ap && ports.indexOf(h.port) < 0) ports.push(h.port); });
-			if (ports.length > 1) ports.sort().forEach(function(p) { out.push([ 'port:' + p, p, hosts.filter(function(h) { return h.port === p; }).length ]); });
+			/* a named port's chip goes by its name (config port) */
+			if (ports.length > 1) ports.sort().forEach(function(p) { out.push([ 'port:' + p, (self.portName(p) || { name: p }).name, hosts.filter(function(h) { return h.port === p; }).length ]); });
 			var via = this.aps().map(function(a) { return [ 'ap:' + a.id, _('Via %s').format(a.name), hosts.filter(function(h) { return self.behindAp(h, a.id); }).length ]; })
 				.filter(function(d) { return d[2] > 0; });
 			if (via.length) out = out.concat([ [ 'here', _('This device'), hosts.filter(function(h) { return !h.ap; }).length ] ], via);
@@ -5807,23 +5846,21 @@ return view.extend({
 	   swconfig switch's port has a link and no counters here. Errors,
 	   drops and collisions since boot only where there are any: a line
 	   each in the cell, and the same words in its tooltip, so they are
-	   there without a pointer too. A port with hosts opens the Clients
-	   tile's wired list on them, as its node on the path does.
-	   The cells are built when the ports or what a click opens change
-	   and written to in place by every poll, tooltip and all: a cell
-	   under the keyboard or the pointer stays the same element */
+	   there without a pointer too. A port opens its details (drawerPort:
+	   its hosts, and its name to set).
+	   The cells are built when the ports change and written to in place
+	   by every poll, tooltip and all: a cell under the keyboard or the
+	   pointer stays the same element */
 	paintPorts: function() {
 		var self = this, m = this.m, st = this.st, ports = m.ports || [];
 		if (!m.portsTile) return;
 		var known = ports.length > 0 && ports.every(function(p) { return p.link !== null; });
 		txt(this.el.portsSum, known ? _('%d of %d connected').format(ports.filter(function(p) { return p.link; }).length, ports.length) : '');
-		function opens(p) { return p.hosts && p.dev ? p.dev : null; }
-		var shape = JSON.stringify(ports.map(function(p) { return [ p.id, opens(p) ]; }));
+		var shape = JSON.stringify(ports.map(function(p) { return p.id; }));
 		if (shape !== this.portsShape) {
 			this.portsShape = shape;
 			this.portCells = ports.map(function(p) {
-				var dev = opens(p);
-				return dev ? E('button', { 'type': 'button', 'click': function() { self.showWired(dev); } }) : E('div');
+				return E('button', { 'type': 'button', 'click': function() { self.openDrawer('port', p.id); } });
 			});
 			dom.content(this.el.ports, ports.length ? this.portCells : [ E('p', { 'class': 'vt-empty-inline' }, [ _('No Ethernet ports are reported right now.') ]) ]);
 		}
@@ -5840,18 +5877,20 @@ return view.extend({
 			if (c && (c.rxErrors || c.txErrors)) counted.push(_('Errors: %s in · %s out').format(fmt.count(c.rxErrors), fmt.count(c.txErrors)));
 			if (c && (c.rxDropped || c.txDropped)) counted.push(_('Dropped: %s in · %s out').format(fmt.count(c.rxDropped), fmt.count(c.txDropped)));
 			if (c && c.collisions) counted.push(_('Collisions: %s').format(fmt.count(c.collisions)));
+			/* a named port (config port, by its device; not a switch chip's) shows that name */
+			var named = p.sw ? null : self.portName(p.id), label = named ? named.name : p.name;
 			var el = self.portCells[i];
 			setClass(el, 'vt-port' + (p.link ? '' : ' vt-port-off'));
 			setTitle(el, [
-				p.sw ? p.name + ' · ' + _('Port %s of %s').format(p.sw.num, p.sw.name) : p.name,
+				p.sw ? p.name + ' · ' + _('Port %s of %s').format(p.sw.num, p.sw.name) : named ? label + ' · ' + p.name : p.name,
 				p.link === null ? null : !p.link ? _('No link') : p.speed ? model.speedLabel(p.speed) : _('link up'),
 				line ? _('Uplink · %s').format(p.lines.join(', ')) : null,
 				r ? _('Received %s, sent %s').format(fmt.bits(r.rx), fmt.bits(r.tx)) : null
-			].concat(counted, opens(p) ? [ _('Show the devices on %s').format(p.dev) ] : []).filter(Boolean).join('\n'));
+			].concat(counted).filter(Boolean).join('\n'));
 			patch(el, [
 				E('span', { 'class': 'vt-port-top' }, [
 					E('span', { 'class': 'vt-status vt-status-' + (p.link ? 'ok' : 'off'), 'aria-hidden': 'true' }),
-					E('span', { 'class': 'vt-port-name' }, [ p.name ]),
+					E('span', { 'class': 'vt-port-name' }, [ label ]),
 					line ? pill(several ? p.lines.join(', ') : _('Uplink', 'vantage'), 'accent') : ''
 				]),
 				E('span', { 'class': 'vt-port-link vt-tn' }, [ p.link === null ? fmt.DASH : !p.link ? _('No link')
@@ -6034,11 +6073,12 @@ return view.extend({
 
 	/* A deep link names an existing thing or nothing: a client by a
 	   station MAC, a radio this device reports, a line to the internet by
-	   its interface (#uplink alone: the main one, whichever it is); the
-	   device takes no id. Anything else is dropped from the address bar,
+	   its interface (#uplink alone: the main one, whichever it is), a
+	   port this device has or a wired host was learned on; the device
+	   takes no id. Anything else is dropped from the address bar,
 	   so a crafted link cannot put its own text in the drawer title. */
 	openFromHash: function() {
-		var hash = location.hash || '', m = /^#(client|radio|uplink|device)=(.{1,128})$/.exec(hash), id = null;
+		var hash = location.hash || '', m = /^#(client|radio|uplink|device|port)=(.{1,128})$/.exec(hash), id = null;
 		if (hash === '#uplink') { this.openDrawer('uplink', ''); return; }
 		if (m) {
 			try { id = decodeURIComponent(m[2]); } catch (e) { id = null; }
@@ -6046,10 +6086,11 @@ return view.extend({
 			else if (m[1] === 'client') id = names.normMac(id);
 			else if (m[1] === 'radio') id = this.m && this.m.radios.some(function(r) { return r.id === id; }) ? id : null;
 			else if (m[1] === 'uplink') id = ((this.m && this.m.uplinks) || []).some(function(x) { return x.iface === id; }) ? id : '';
+			else if (m[1] === 'port') id = this.portKnown(id) ? id : null;
 			else id = m[1];
 		}
 		if (id != null) { this.openDrawer(m[1], id); return; }
-		if (/^#(client|radio|uplink|device)=/.test(hash)) {
+		if (/^#(client|radio|uplink|device|port)=/.test(hash)) {
 			try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
 		}
 	},
@@ -6065,6 +6106,7 @@ return view.extend({
 		if (d.kind === 'client') content = this.drawerClient(d.id);
 		else if (d.kind === 'radio') content = this.drawerRadio(d.id);
 		else if (d.kind === 'uplink') content = this.drawerUplink(d.id);
+		else if (d.kind === 'port') content = this.drawerPort(d.id);
 		else content = this.drawerDevice();
 		/* a poll's rebuild takes the focus with the old controls: the one
 		   in the same place (a Copy button say) has it again */
@@ -6288,7 +6330,7 @@ return view.extend({
 				kv(_('Link', 'vantage'), c.ap.speed ? model.speedLabel(c.ap.speed) : fmt.DASH),
 				kv(_('Traffic'), r ? '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx) : E('span', { 'class': 'vt-muted' }, [ _('not reported') ]))
 			]) ]) : this.section(_('Connection'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('Port'), c.port, true),
+				kv(_('Port'), typeof c.port === 'string' && c.port ? this.portRef(c.port) : c.port, true),
 				kv(_('Link', 'vantage'), c.carrier === false ? _('down') : c.shared ? [ _('Shared by %d devices').format(c.peers),
 					E('small', {}, [ c.switch ? _('behind %s, VLAN %d').format(c.switch.name, c.switch.vlan) : _('the port: %s').format(speed) ]) ]
 					: c.switchPort ? [ speed, E('small', {}, [ _('switch port %s').format(c.switchPort) ]) ] : speed),
@@ -6371,15 +6413,35 @@ return view.extend({
 
 	/* inline alias editor; Enter saves, Escape cancels, empty clears */
 	startRename: function(c) {
-		var self = this, slot = this.el.renameSlot, chosen = { icon: (this.aliases[c.mac] && this.aliases[c.mac].icon) || null };
+		var self = this;
+		this.nameForm({ editing: { mac: c.mac }, value: c.alias || '', icon: (this.aliases[c.mac] && this.aliases[c.mac].icon) || null, icons: names.ICONS,
+			placeholder: _('e.g. Living room TV', 'vantage'), label: _('Device name'), group: _('Device type'),
+			save: function(name, ic) { return self.saveAlias(c.mac, name, ic); } });
+	},
+
+	/* a port's name (#196), in the same form: what the port leads to, its
+	   icon a station's or an access point's */
+	startPortRename: function(dev) {
+		var self = this, named = this.portName(dev);
+		this.nameForm({ editing: { port: dev }, value: named ? named.name : '', icon: named ? named.icon : null, icons: names.PORT_ICONS,
+			placeholder: _('e.g. Upstairs access point'), label: _('Port name'), group: _('What the port leads to'),
+			save: function(name, ic) { return self.savePort(dev, name, ic); } });
+	},
+
+	/* The name form in the drawer's slot. o: editing (what ui.editing
+	   holds while it is open), value and icon (the stored ones), icons
+	   (to pick from), placeholder, label, group (the picks' name), save
+	   (name, icon) -> Promise<true | false | error text> */
+	nameForm: function(o) {
+		var self = this, slot = this.el.renameSlot, chosen = { icon: o.icon };
 		/* this editor, and no other one opened later (for another client,
 		   or for this one again) */
-		var me = this.ui.editing = { mac: c.mac };
+		var me = this.ui.editing = o.editing;
 		var err = E('p', { 'class': 'vt-form-err', 'role': 'alert', 'hidden': 'hidden' });
 		var input = E('input', { 'type': 'text', 'class': 'vt-rename-input', 'maxlength': String(names.NAME_MAX * 2), 'autocomplete': 'off',
-			'placeholder': _('e.g. Living room TV', 'vantage'), 'aria-label': _('Device name') });
-		input.value = c.alias || '';
-		var iconBtns = names.ICONS.map(function(ic) {
+			'placeholder': o.placeholder, 'aria-label': o.label });
+		input.value = o.value;
+		var iconBtns = o.icons.map(function(ic) {
 			return E('button', { 'type': 'button', 'class': 'vt-icon-pick', 'title': ic, 'aria-label': ic, 'aria-pressed': String(chosen.icon === ic),
 				'click': function(ev) {
 					chosen.icon = chosen.icon === ic ? null : ic;
@@ -6392,7 +6454,7 @@ return view.extend({
 			var v = names.validateAlias(input.value);
 			if (!v.ok) { txt(err, v.error); err.hidden = false; input.focus(); return; }
 			saveBtn.disabled = true;
-			self.saveAlias(c.mac, v.value, chosen.icon).then(function(ok) {
+			o.save(v.value, chosen.icon).then(function(ok) {
 				saveBtn.disabled = false;
 				if (typeof ok === 'string') { txt(err, ok); err.hidden = false; return; }
 				if (!ok) { txt(err, _('Could not save the name (no permission or the device refused it).')); err.hidden = false; return; }
@@ -6411,12 +6473,12 @@ return view.extend({
 		var saveBtn = E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-primary', 'click': save }, [ _('Save') ]);
 		dom.content(slot, [ E('div', { 'class': 'vt-rename' }, [
 			E('label', { 'class': 'vt-rename-label' }, [ _('Name'), input ]),
-			E('div', { 'class': 'vt-icon-picks', 'role': 'group', 'aria-label': _('Device type') }, iconBtns),
+			E('div', { 'class': 'vt-icon-picks', 'role': 'group', 'aria-label': o.group }, iconBtns),
 			err,
 			E('div', { 'class': 'vt-rename-actions' }, [
 				saveBtn,
 				E('button', { 'type': 'button', 'class': 'vt-btn', 'click': cancel }, [ _('Cancel') ]),
-				c.alias ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { input.value = ''; save(); } }, [ _('Remove name') ]) : '',
+				o.value ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { input.value = ''; save(); } }, [ _('Remove name') ]) : '',
 				E('span', { 'class': 'vt-hint' }, [ _('Stored on this device in /etc/config/vantage') ])
 			])
 		]) ]);
@@ -6440,6 +6502,22 @@ return view.extend({
 		var icon = value ? (names.validIcon(iconName) || '') : '';
 		return Promise.resolve(callSetAlias(key, value, icon)).then(function(r) {
 			return (r && typeof r === 'object' && r.ok === true) ? true : self.aliasError(r);
+		}, function() { return false; }).then(function(res) {
+			return self.loadAliases().then(function() { return res; }, function() { return res; });
+		});
+	},
+
+	/* A port's name to luci.vantage set_port, checked here first as the
+	   plugin checks it again; a port section a device, committed at once
+	   as a station's name is. The names are read again after every
+	   attempt. -> Promise<true | false | string (error text)> */
+	savePort: function(dev, name, iconName) {
+		var self = this, v = names.validateAlias(name);
+		if (!names.validPortDev(dev)) return Promise.resolve(false);
+		if (!v.ok) return Promise.resolve(v.error);
+		var ic = v.value ? (names.validPortIcon(iconName) || '') : '';
+		return Promise.resolve(callSetPort(dev, v.value, ic)).then(function(r) {
+			return (r && typeof r === 'object' && r.ok === true) ? true : self.aliasError(r, names.PORT_MAX);
 		}, function() { return false; }).then(function(res) {
 			return self.loadAliases().then(function() { return res; }, function() { return res; });
 		});
@@ -6503,13 +6581,13 @@ return view.extend({
 
 	/* set_alias refusal -> message; false for anything else (no grant, no
 	   plugin, transport error) */
-	aliasError: function(r) {
+	aliasError: function(r, max) {
 		switch (r && typeof r === 'object' ? r.error : null) {
 		case 'invalid-mac': return _('Not a station MAC address');
 		case 'invalid-name': return _('Name contains invisible or control characters');
 		case 'name-too-long': return _('Name is longer than %d characters').format(names.NAME_MAX);
 		case 'invalid-icon': return _('Unknown device type');
-		case 'too-many': return _('This device already stores %d names; remove some first.').format(names.ALIAS_MAX);
+		case 'too-many': return _('This device already stores %d names; remove some first.').format(max || names.ALIAS_MAX);
 		case 'failed': return _('The device could not write /etc/config/vantage.');
 		}
 		return false;
@@ -6548,6 +6626,54 @@ return view.extend({
 						E('span', { 'class': 'vt-signal' }, [ signalGlyph(c.level), E('span', { 'class': 'vt-tn' }, [ fmt.dbm(c.signal) ]) ])
 					]);
 				})) ] : [ E('p', { 'class': 'vt-empty-inline' }, [ _('No clients connected') ]) ])
+			]
+		};
+	},
+
+	/* A port (#196): what its cell of the Ports tile says, in full, the
+	   wired hosts learned on it, and its name: what it leads to, set or
+	   removed here by a login that may name things (startPortRename). id:
+	   a port of the tile, or the device a wired host was learned on where
+	   that is none of them (a swconfig VLAN's, a network's own port). The
+	   name is the device's: a swconfig chip's port has none, its hosts
+	   being its VLAN's device's. Where the hosts cannot be told apart by
+	   port, none are listed */
+	drawerPort: function(id) {
+		var self = this, m = this.m, st = this.st;
+		var p = (m.ports || []).filter(function(x) { return x.id === id; })[0] || null;
+		var dev = p ? p.dev : id, key = p && p.sw ? null : id;
+		var hosts = dev ? (m.wiredHosts || []).filter(function(c) { return !c.ap && c.port === dev; }) : [];
+		var named = key ? this.portName(key) : null;
+		var title = function(name, sub) {
+			return [ E('span', { 'class': 'vt-drawer-ico' }, [ icon(named && named.icon ? named.icon : 'port') ]), E('div', { 'class': 'vt-drawer-titles' }, [
+				E('div', { 'class': 'vt-drawer-name' }, [ name ]), E('div', { 'class': 'vt-drawer-sub vt-mono' }, [ sub ]) ]) ];
+		};
+		if (!p && !hosts.length) return { title: title(named ? named.name : id, _('Port')), body: [ E('p', { 'class': 'vt-empty-inline' }, [ _('No Ethernet ports are reported right now.') ]) ] };
+		var line = !!p && p.lines.length > 0, c = p ? p.counters : null, counted = [];
+		var r = p ? (p.link && !p.sw ? st.devRates[p.id] || null : null) : st.devRates[id] || null;
+		if (c && (c.rxErrors || c.txErrors)) counted.push(_('Errors: %s in · %s out').format(fmt.count(c.rxErrors), fmt.count(c.txErrors)));
+		if (c && (c.rxDropped || c.txDropped)) counted.push(_('Dropped: %s in · %s out').format(fmt.count(c.rxDropped), fmt.count(c.txDropped)));
+		if (c && c.collisions) counted.push(_('Collisions: %s').format(fmt.count(c.collisions)));
+		var rename = this.canWrite && key && names.validPortDev(key) ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.startPortRename(key); } },
+			[ icon('pencil'), E('span', {}, [ named ? _('Rename', 'vantage') : _('Name this port') ]) ]) : '';
+		return {
+			title: title(named ? named.name : p ? p.name : id, p && p.sw ? _('Port %s of %s').format(p.sw.num, p.sw.name) : named ? id : _('Port')),
+			body: [
+				E('div', { 'class': 'vt-dactions' }, [ rename, pageLink(insight.PAGES.network, _('Interfaces')) ]),
+				this.el.renameSlot = E('div', { 'class': 'vt-rename-slot' }),
+				this.section(_('Connection'), [ E('dl', { 'class': 'vt-kvs' }, [
+					p ? kv(_('Link', 'vantage'), p.link === null ? fmt.DASH : !p.link ? _('No link') : p.speed ? model.speedLabel(p.speed) : _('link up')) : '',
+					/* as the cell counts: ↓ to the devices on the port; on a line's port, from the internet */
+					p && p.sw ? '' : kv(_('Traffic'), r ? (line ? '↓ ' + fmt.bits(r.rx) + ' · ↑ ' + fmt.bits(r.tx) : '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx)) : fmt.DASH),
+					line ? kv(_('Uplink', 'vantage'), p.lines.join(', ')) : ''
+				]) ]),
+				counted.length ? this.section(_('Counters since boot'), counted.map(function(t) { return E('p', { 'class': 'vt-dline vt-tn' }, [ t ]); })) : '',
+				dev ? this.section(_('Devices on this port'), hosts.length ? [ E('div', { 'class': 'vt-dlist' }, hosts.slice(0, PORT_HOSTS).map(function(h) {
+					return E('button', { 'type': 'button', 'class': 'vt-dlist-row', 'click': function() { self.openDrawer('client', h.mac); } }, [ avatar(h, true), E('span', { 'class': 'vt-dlist-name' }, [ h.name ]) ]);
+				})), E('div', { 'class': 'vt-dactions' }, [
+					E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.closeDrawer(); self.showWired(dev); } }, [ _('Show the devices on %s').format(dev) ]),
+					hosts.length > PORT_HOSTS ? E('span', { 'class': 'vt-hint' }, [ _('+%d more').format(hosts.length - PORT_HOSTS) ]) : ''
+				]) ] : [ E('p', { 'class': 'vt-empty-inline' }, [ _('No devices heard on this port') ]) ]) : ''
 			]
 		};
 	},

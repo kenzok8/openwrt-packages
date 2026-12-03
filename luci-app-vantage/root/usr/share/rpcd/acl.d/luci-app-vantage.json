@@ -31,7 +31,7 @@
 		}
 	},
 	"luci-app-vantage-names": {
-		"description": "Vantage dashboard: name stations and keep a station's weak signal out of the warnings (luci.vantage set_alias and set_quiet: validated names and quiet MACs in /etc/config/vantage only, at most 512 each)",
+		"description": "Vantage dashboard: name stations and ports, and keep a station's weak signal out of the warnings (luci.vantage set_alias, set_port and set_quiet: validated names and quiet MACs in /etc/config/vantage only, at most 512 station names, 64 port names and 512 quiet MACs)",
 		"read": {
 			"ubus": {
 				"uci": [ "get" ]
@@ -40,7 +40,7 @@
 		},
 		"write": {
 			"ubus": {
-				"luci.vantage": [ "set_alias", "set_quiet" ]
+				"luci.vantage": [ "set_alias", "set_port", "set_quiet" ]
 			}
 		}
 	}

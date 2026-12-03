@@ -78,14 +78,19 @@
 //              with name ''. Validated here, whatever the browser did, and
 //              written to /etc/config/vantage only. Write group
 //              luci-app-vantage-names.
+//   set_port   { device, name, icon }: name what one port leads to (#196),
+//              or remove its name with name ''. Validated here, whatever
+//              the browser did, and written to /etc/config/vantage only:
+//              a port section a device, at most MAX_PORT_NAMES. Write
+//              group luci-app-vantage-names.
 //   set_quiet  { mac, quiet }: whether the dashboard leaves one station's
 //              weak signal out of its warnings (#110): a quiet section
 //              with its MAC in /etc/config/vantage, at most MAX_QUIET.
 //              Write group luci-app-vantage-names.
 //
 // Keep the validation in step with names.js (validateAlias, normMac,
-// ICONS) and with dev/replay/vantage-plugin.js; tests/plugin.test.js runs
-// all three against the same cases.
+// ICONS, PORT_DEV) and with dev/replay/vantage-plugin.js;
+// tests/plugin.test.js runs all three against the same cases.
 
 'use strict';
 
@@ -110,6 +115,7 @@ const NAME_MAX_UNITS = NAME_MAX * 8; // raw input cap, in UTF-16 code units (as 
 const NAME_MAX_BYTES = NAME_MAX_UNITS * 3; // the most bytes that many units take in UTF-8
 const MAX_ALIASES = 512;          // client sections; bounds /etc/config/vantage
 const MAX_QUIET = 512;            // quiet sections, likewise
+const MAX_PORT_NAMES = 64;        // port sections, likewise; a board has far fewer ports
 const ICONS = [ 'phone', 'laptop', 'tablet', 'desktop', 'tv', 'speaker', 'printer', 'camera', 'console', 'watch', 'iot', 'router', 'device' ];
 const THERMAL = '/sys/class/thermal';
 const MAX_ZONES = 16;
@@ -540,7 +546,78 @@ function with_vlans(radios) {
 	return radios;
 }
 
-/* ---------------------------------------------------------- set_alias */
+/* ---------------------------------------------- set_alias, set_port */
+
+// One named section of CONFIG a key: a station's client section by its
+// MAC, a port's port section by its device. Adds it (max of its kind at
+// most), updates the first and drops its duplicates, or removes it for
+// name ''. opt: the option that holds the key; same(s): whether section
+// s is the key's. -> { ok, op } or { ok: false, error }
+function store_name(kind, opt, key, same, name, icon, max) {
+	let uci = cursor();
+	let mine = [], total = 0;
+
+	uci.load(CONFIG);
+	uci.foreach(CONFIG, kind, (s) => {
+		total++;
+
+		if (same(s))
+			push(mine, s['.name']);
+	});
+
+	let op;
+
+	if (name == '') {
+		if (!length(mine))
+			return { ok: true, op: 'none' };
+
+		for (let sid in mine)
+			uci.delete(CONFIG, sid);
+
+		op = 'delete';
+	}
+	else if (length(mine)) {
+		// one section a key: update the first, drop duplicates
+		uci.set(CONFIG, mine[0], opt, key);
+		uci.set(CONFIG, mine[0], 'name', name);
+
+		if (icon != '')
+			uci.set(CONFIG, mine[0], 'icon', icon);
+		else
+			uci.delete(CONFIG, mine[0], 'icon');
+
+		for (let sid in slice(mine, 1))
+			uci.delete(CONFIG, sid);
+
+		op = 'set';
+	}
+	else {
+		if (total >= max)
+			return { ok: false, error: 'too-many' };
+
+		let sid = uci.add(CONFIG, kind);
+
+		if (!sid)
+			return { ok: false, error: 'failed' };
+
+		uci.set(CONFIG, sid, opt, key);
+		uci.set(CONFIG, sid, 'name', name);
+
+		if (icon != '')
+			uci.set(CONFIG, sid, 'icon', icon);
+
+		op = 'add';
+	}
+
+	if (!uci.commit(CONFIG)) {
+		// a failed commit leaves the change in libuci's delta, where the
+		// next commit of this config would apply it: drop it
+		uci.revert(CONFIG);
+		return { ok: false, error: 'failed' };
+	}
+
+	return { ok: true, op };
+}
 
 function set_alias(args) {
 	let mac = norm_mac(args.mac);
@@ -558,69 +635,33 @@ function set_alias(args) {
 	if (icon != '' && !(icon in ICONS))
 		return { ok: false, error: 'invalid-icon' };
 
-	let uci = cursor();
-	let mine = [], total = 0;
+	let r = store_name('client', 'mac', mac, (s) => norm_mac(s.mac) == mac, v.value, icon, MAX_ALIASES);
 
-	uci.load(CONFIG);
-	uci.foreach(CONFIG, 'client', (s) => {
-		total++;
+	return r.ok ? { ...r, mac } : r;
+}
 
-		if (norm_mac(s.mac) == mac)
-			push(mine, s['.name']);
-	});
+// A port by its network device's name, never looked up: a name for a
+// device this board does not have shows nowhere. Its icon: a station's,
+// or 'ap' (the dashboard draws such a port's box as a paired AP's).
+function set_port(args) {
+	let device = args.device;
 
-	let op;
+	if (type(device) != 'string' || !match(device, RE_NETDEV))
+		return { ok: false, error: 'invalid-device' };
 
-	if (v.value == '') {
-		if (!length(mine))
-			return { ok: true, op: 'none', mac };
+	let v = validate_name(args.name);
 
-		for (let sid in mine)
-			uci.delete(CONFIG, sid);
+	if (!v.ok)
+		return v;
 
-		op = 'delete';
-	}
-	else if (length(mine)) {
-		// one section per MAC: update the first, drop duplicates
-		uci.set(CONFIG, mine[0], 'mac', mac);
-		uci.set(CONFIG, mine[0], 'name', v.value);
+	let icon = args.icon ?? '';
 
-		if (icon != '')
-			uci.set(CONFIG, mine[0], 'icon', icon);
-		else
-			uci.delete(CONFIG, mine[0], 'icon');
+	if (icon != '' && icon != 'ap' && !(icon in ICONS))
+		return { ok: false, error: 'invalid-icon' };
 
-		for (let sid in slice(mine, 1))
-			uci.delete(CONFIG, sid);
+	let r = store_name('port', 'device', device, (s) => s.device == device, v.value, icon, MAX_PORT_NAMES);
 
-		op = 'set';
-	}
-	else {
-		if (total >= MAX_ALIASES)
-			return { ok: false, error: 'too-many' };
-
-		let sid = uci.add(CONFIG, 'client');
-
-		if (!sid)
-			return { ok: false, error: 'failed' };
-
-		uci.set(CONFIG, sid, 'mac', mac);
-		uci.set(CONFIG, sid, 'name', v.value);
-
-		if (icon != '')
-			uci.set(CONFIG, sid, 'icon', icon);
-
-		op = 'add';
-	}
-
-	if (!uci.commit(CONFIG)) {
-		// a failed commit leaves the change in libuci's delta, where the
-		// next commit of this config would apply it: drop it
-		uci.revert(CONFIG);
-		return { ok: false, error: 'failed' };
-	}
-
-	return { ok: true, op, mac };
+	return r.ok ? { ...r, device } : r;
 }
 
 /* ---------------------------------------------------------- set_quiet */
@@ -1239,6 +1280,13 @@ const methods = {
 		args: { mac: 'mac', name: 'name', icon: 'icon' },
 		call: function(request) {
 			return set_alias(request.args);
+		}
+	},
+
+	set_port: {
+		args: { device: 'device', name: 'name', icon: 'icon' },
+		call: function(request) {
+			return set_port(request.args);
 		}
 	},
 

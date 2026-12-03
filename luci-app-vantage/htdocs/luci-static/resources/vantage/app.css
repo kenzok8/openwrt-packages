@@ -809,6 +809,9 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-node-gw { justify-self: stretch; align-self: center; }
 .vt-app .vt-node-ap { justify-self: stretch; align-self: center; padding: 12px; border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); }
 .vt-app .vt-node-ap .vt-node-ico { background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
+/* a port named as an access point's (config port, icon 'ap'): styled as a paired one */
+.vt-app .vt-node-port-ap { border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); }
+.vt-app .vt-node-port-ap .vt-node-ico { background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
 .vt-app .vt-node-ap .vt-node-title { font-size: var(--vt-fs-md); }
 /* plain text, unlike a radio's: a wider font or language stays inside */
 .vt-app .vt-node-ap .vt-node-kicker { display: block; overflow: hidden; text-overflow: ellipsis; }
@@ -1711,6 +1714,13 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-copyline > span { padding: 5px 0; }
 .vt-app .vt-btn.vt-copy { flex: none; font-family: var(--vt-font); font-size: var(--vt-fs-sm); letter-spacing: 0; }
 .vt-app .vt-dlist { display: flex; flex-direction: column; }
+/* a port's drawer (#196): its counters' lines, and the port named in a wired host's details, which opens it */
+.vt-app .vt-dline { margin: 0 0 4px; font-size: var(--vt-fs-sm); }
+.vt-app .vt-port-ref {
+	min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: inherit;
+	cursor: pointer; text-decoration: underline; text-decoration-color: var(--vt-line); text-underline-offset: 3px;
+}
+.vt-app .vt-port-ref:hover { color: var(--vt-accent-text); }
 .vt-app .vt-dlist-name { flex: 1; min-width: 0; font-weight: var(--vt-fw-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .vt-app .vt-rename { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--vt-r); background: var(--vt-surface-2); border: 1px solid var(--vt-line); }
