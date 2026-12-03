@@ -108,6 +108,8 @@
   --dropdown-control-bg: transparent;
   --neutral-button-bg: #f0f0f0;
   --neutral-action-bg: #8898aa;
+  --primary-button-bg: var(--light-primary-button-bg, #576bdc);
+  --primary-button-text: var(--light-primary-button-text, var(--text-on-accent));
   --action-muted-solid: #8898aa;
   --status-neutral-bg: #32325d;
   --plain-button-bg: #f0f0f0;
@@ -142,7 +144,7 @@
   --wallpaper-alpha-floor: 0.8;
   --login-text: #101828;
   --login-input-border: #fff;
-  --positive-bg: var(--primary);
+  --positive-bg: var(--primary-button-bg);
   --danger-bg: var(--danger);
   --success-bg: var(--success);
   --feedback-text: inherit;
@@ -272,6 +274,8 @@
   --dropdown-control-bg: var(--input-bg);
   --neutral-button-bg: var(--primary);
   --neutral-action-bg: var(--primary);
+  --primary-button-bg: var(--primary);
+  --primary-button-text: var(--accent-text);
   --action-muted-solid: #5b5b5b;
   --plain-button-bg: #707070;
   --plain-button-text: #fff;
@@ -416,6 +420,8 @@
     --dropdown-control-bg: var(--input-bg);
     --neutral-button-bg: var(--primary);
     --neutral-action-bg: var(--primary);
+    --primary-button-bg: var(--primary);
+    --primary-button-text: var(--accent-text);
     --action-muted-solid: #5b5b5b;
     --plain-button-bg: #707070;
     --plain-button-text: #fff;
@@ -1591,9 +1597,9 @@ input:where([type="button"], [type="submit"], [type="reset"]):focus-visible {
 .cbi-button[value^="Back"],
 .cbi-button-neutral[onclick="handleConfig(event)"] {
   font-weight: normal;
-  color: var(--accent-text) !important;
-  border: thin solid var(--button-bg, var(--primary));
-  background-color: var(--button-bg, var(--primary));
+  color: var(--primary-button-text) !important;
+  border: thin solid var(--button-bg, var(--primary-button-bg));
+  background-color: var(--button-bg, var(--primary-button-bg));
 }
 .cbi-page-actions .cbi-button-save,
 .cbi-page-actions .cbi-button-apply + .cbi-button-save,
@@ -1614,9 +1620,9 @@ input:where([type="button"], [type="submit"], [type="reset"]):focus-visible {
 .cbi-button[value$="Apply"],
 .cbi-button[onclick="addKey(event)"] {
   font-weight: normal;
-  color: var(--accent-text) !important;
-  border: thin solid var(--primary);
-  background-color: var(--primary);
+  color: var(--primary-button-text) !important;
+  border: thin solid var(--primary-button-bg);
+  background-color: var(--primary-button-bg);
 }
 /* red */
 .btn.danger,
@@ -1707,9 +1713,6 @@ input:where([type="button"], [type="submit"], [type="reset"]):focus-visible {
   min-width: 0;
   max-width: 100%;
   gap: inherit;
-}
-.cbi-page-actions .cbi-dropdown .open {
-  color: var(--accent-text);
 }
 .a-to-btn {
   text-decoration: none;

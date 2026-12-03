@@ -114,6 +114,9 @@
   dropdown-control-bg: transparent, var(--input-bg);
   neutral-button-bg: #f0f0f0, var(--primary);
   neutral-action-bg: @neutral-500, var(--primary);
+  // The default button blue is darker than the theme accent for white labels.
+  primary-button-bg: var(--light-primary-button-bg, #576bdc), var(--primary);
+  primary-button-text: var(--light-primary-button-text, var(--text-on-accent)), var(--accent-text);
   action-muted-solid: @neutral-500, @neutral-650;
   status-neutral-bg: #32325d;
   plain-button-bg: #f0f0f0, #707070;
@@ -153,7 +156,7 @@
   login-input-border: @neutral-0, @neutral-400;
 
   // Feedback and pending changes
-  positive-bg: var(--primary);
+  positive-bg: var(--primary-button-bg);
   danger-bg: var(--danger), @red-600;
   success-bg: var(--success), @green-700;
   feedback-text: inherit, var(--text-on-accent);

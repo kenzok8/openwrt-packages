@@ -779,6 +779,9 @@ span.spinning {
   gap: var(--section-gap);
   container-type: inline-size;
 }
+form > .cbi-map + .cbi-page-actions {
+  margin-block-start: var(--section-gap);
+}
 .cbi-map-descr {
   font-size: small;
   line-height: 1.5;
@@ -1908,9 +1911,9 @@ body:not(.Interfaces) .cbi-rowstyle-2:first-child {
   padding: 0.5rem 0 !important;
   font-weight: normal;
   font-size: 1.2rem;
-  color: var(--accent-text);
-  background-color: var(--primary);
-  border: 1px solid var(--primary);
+  color: var(--primary-button-text);
+  background-color: var(--primary-button-bg);
+  border: 1px solid var(--primary-button-bg);
 }
 .cbi-dynlist > .add-item:not([ondrop]) > input {
   overflow: hidden;
@@ -1972,12 +1975,6 @@ body:not(.Interfaces) .cbi-rowstyle-2:first-child {
 }
 .cbi-button-apply > ul.preview {
   display: none;
-}
-.cbi-button-apply > ul.preview li {
-  color: var(--accent-text);
-}
-.cbi-button-apply > ul:first-child li {
-  color: var(--accent-text);
 }
 .cbi-dropdown > .open {
   display: flex;
@@ -2099,9 +2096,6 @@ body:not(.Interfaces) .cbi-rowstyle-2:first-child {
 }
 .cbi-dropdown[open] > ul.dropdown > li .hide-close {
   display: initial;
-}
-.cbi-dropdown.cbi-button-positive > ul:not(.dropdown) > li[display="0"] {
-  color: var(--accent-text);
 }
 .cbi-dropdown[disabled] {
   pointer-events: none;
@@ -4963,9 +4957,6 @@ pre.command-output {
 }
 [data-page="admin-network-diagnostics"] .diag-action .cbi-dropdown:not([multiple]) > .more {
   display: none;
-}
-[data-page="admin-network-diagnostics"] .cbi-dropdown .open {
-  color: var(--accent-text);
 }
 [data-page="admin-network-firewall-custom"] #view p,
 [data-page="admin-status-routes"] #view p {

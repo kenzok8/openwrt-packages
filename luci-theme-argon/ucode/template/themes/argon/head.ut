@@ -65,6 +65,7 @@
 		blur_opacity_dark = blur_opacity;
 	}
 	const bar_color = mode == 'dark' ? dark_primary : primary;
+	const uses_default_primary = lc(primary) == default_primary;
 
 -%}
 <!DOCTYPE html>
@@ -99,7 +100,11 @@
 		:root {
 			--light-primary: {{ primary }};
 			--light-on-primary: {{ on_primary(primary) }};
-			--light-menu-highlight-text: {{ lc(primary) == default_primary ? 'var(--text-on-accent)' : 'var(--light-on-primary)' }};
+			--light-menu-highlight-text: {{ uses_default_primary ? 'var(--text-on-accent)' : 'var(--light-on-primary)' }};
+			{% if (!uses_default_primary): %}
+			--light-primary-button-bg: var(--light-primary);
+			--light-primary-button-text: var(--light-on-primary);
+			{% endif %}
 			--dark-primary: {{ dark_primary }};
 			--dark-on-primary: {{ palette.on_primary }};
 			--dark-link-color: {{ palette.link }};

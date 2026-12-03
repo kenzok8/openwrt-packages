@@ -55,6 +55,11 @@
   container-type: inline-size;
 }
 
+// Legacy CBI places the action row beside the map inside a plain form.
+form > .cbi-map + .cbi-page-actions {
+  margin-block-start: var(--section-gap);
+}
+
 .cbi-map-descr {
   font-size: small;
   line-height: 1.5;

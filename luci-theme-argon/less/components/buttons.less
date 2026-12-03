@@ -109,10 +109,10 @@ input:where([type="button"], [type="submit"], [type="reset"]):focus-visible {
 .cbi-button[value^="Back"],
 .cbi-button-neutral[onclick="handleConfig(event)"] {
   font-weight: normal;
-  color: var(--accent-text) !important;
+  color: var(--primary-button-text) !important;
   // Button edges follow their fill; the brighter accent border is for controls.
-  border: thin solid var(--button-bg, var(--primary));
-  background-color: var(--button-bg, var(--primary));
+  border: thin solid var(--button-bg, var(--primary-button-bg));
+  background-color: var(--button-bg, var(--primary-button-bg));
 }
 
 .cbi-page-actions .cbi-button-save,
@@ -135,10 +135,9 @@ input:where([type="button"], [type="submit"], [type="reset"]):focus-visible {
 .cbi-button[value$="Apply"],
 .cbi-button[onclick="addKey(event)"] {
   font-weight: normal;
-  color: var(--accent-text) !important;
-  border: thin solid var(--primary);
-
-  background-color: var(--primary);
+  color: var(--primary-button-text) !important;
+  border: thin solid var(--primary-button-bg);
+  background-color: var(--primary-button-bg);
 }
 
 /* red */
@@ -239,12 +238,6 @@ input:where([type="button"], [type="submit"], [type="reset"]):focus-visible {
     min-width: 0;
     max-width: 100%;
     gap: inherit;
-  }
-
-  .cbi-dropdown {
-    .open {
-      color: var(--accent-text);
-    }
   }
 }
 
