@@ -261,7 +261,7 @@
 	/* Top-level LuCI menu categories → line icon */
 	const CATEGORY_ICON = {
 		status: 'gauge', system: 'gear', services: 'grid', network: 'globe', vpn: 'lock',
-		nas: 'disk', statistics: 'chart', control: 'shield', docker: 'docker', logout: 'logout'
+		nas: 'disk', statistics: 'chart', control: 'shield', docker: 'docker', store: 'box', logout: 'logout'
 	};
 
 	/* Second-level pages → icon (exact node name first, then keyword match).
@@ -284,7 +284,7 @@
 		gpon: 'fiber', xpon: 'fiber', sqm: 'sliders', qos: 'sliders', eqos: 'sliders', mwan3: 'route',
 		turboacc: 'zap', flowoffload: 'zap', flowcone: 'zap',
 		/* services */
-		ddns: 'refresh', upnp: 'link', wol: 'power', samba4: 'folder', samba: 'folder', ksmbd: 'folder',
+		fastnet: 'gauge', ddns: 'refresh', upnp: 'link', wol: 'power', samba4: 'folder', samba: 'folder', ksmbd: 'folder',
 		nfs: 'folder', vsftpd: 'folder', adblock: 'shield', adguardhome: 'shield', smartdns: 'server',
 		mosdns: 'server', 'https-dns-proxy': 'server', acme: 'lock', users: 'users', openvpn: 'lock',
 		zerotier: 'lock', tailscale: 'lock', frpc: 'cloud', frps: 'cloud', nps: 'cloud', cloudflared: 'cloud',
@@ -326,7 +326,7 @@
 		if (own && own[name]) return own[name];
 		if (PAGE_ICON[name]) return PAGE_ICON[name];
 		for (const k of PAGE_KEYWORDS) if (k[0].test(name)) return k[1];
-		return 'dot';
+		return 'carbon';
 	};
 	C.pageIcon = pageIcon;
 
