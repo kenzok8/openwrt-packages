@@ -7,6 +7,43 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## 1.3.1 - unreleased
+
+- **Dashboard: name a port** (#196,
+  [@Avinava](https://github.com/Avinava)). A port can carry a name for
+  what it leads to, such as an access point that can't be paired or a
+  switch: the name shows in place of `lan3` in the network path, the
+  Ports tile and the wired filter, and the search finds its devices by
+  it. With the access point icon the port's box in the path looks like a
+  paired access point's.
+- **Dashboard: a port's details.** A port in the Ports tile now opens its
+  details: link, traffic, error counters, the devices heard on it, and
+  its name, set there in the form a device's name has. Before, a port
+  with devices jumped to the wired list; that is one control further, in
+  the details. A wired device's details lead to its port's by their Port
+  line. Naming a port needs the permission that naming devices needs,
+  `luci-app-vantage-names`, which now also covers
+  `luci.vantage set_port`: a checked name for a port in
+  `/etc/config/vantage`, at most 64.
+- **Tailscale add-on: the subnets other devices route** (#194,
+  [@bakaranadnan-a11y](https://github.com/bakaranadnan-a11y)). The tile
+  lists each subnet an online device of the tailnet serves, with that
+  device's name, under the devices. It lists what they serve, whether or
+  not this router accepts routes. The router's own subnet routes stay
+  where they were.
+- **Provider tiles: two lists.** A tile may carry two lists instead of
+  one ([TILES.md](docs/TILES.md)).
+- **System Log and Kernel Log on phones: Scroll to tail and Scroll to
+  head reach the log's ends again** (#195,
+  [@HyperdrivzZ](https://github.com/HyperdrivzZ)). The theme wraps the
+  log's long lines on a narrow screen, and the wrapped log scrolled
+  inside its box, so the two buttons stopped at the box's edge. The log
+  now grows to its text. Browsers without CSS `field-sizing` (before
+  Chrome and Edge 123, Firefox 152, Safari 26.2) behave as before.
+- **Dashboard: a client that moved between two of the router's Wi-Fi
+  networks** no longer shows one wrong traffic rate right after the move
+  (the difference between the two connections' counters).
+
 ## 1.3.0 - 2026-12-01
 
 - **New optional package `luci-app-vantage-tailscale`: a Tailscale tile**

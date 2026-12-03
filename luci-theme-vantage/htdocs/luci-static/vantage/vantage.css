@@ -3592,6 +3592,10 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	/* read-only output (logs, Diagnostics) wraps instead of showing each
 	   line's first 40 characters (LuCI: wrap="off", inline white-space) */
 	.vt-main textarea[readonly] { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+	/* the System and Kernel Log get a row per line, and their Scroll to
+	   tail/head move the page past them: wrapped, they grow to their text
+	   rather than scroll inside (#195) */
+	#content_syslog > textarea { field-sizing: content; }
 	.cbi-progressbar { max-width: none; }
 	.network-status-table > .ifacebox { max-width: none; }
 

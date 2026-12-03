@@ -50,7 +50,8 @@ port, and a fifth, optional, a Tailscale tile.
 - **Your tailnet** (optional add-on `luci-app-vantage-tailscale`). A tile
   with the router's Tailscale state as tailscaled reports it: its
   addresses, subnet routes, exit node, DERP region, peers online,
-  warnings and the devices online with their addresses. Read-only.
+  warnings, the devices online with their addresses and the subnets
+  other devices route. Read-only.
 - **Every client, by name.** Your alias, a name from DHCP, mDNS, WPS or
   reverse DNS, or else the vendor. You get signal, link rate, Wi-Fi
   generation, live traffic and an experience score that explains itself.
