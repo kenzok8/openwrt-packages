@@ -111,10 +111,23 @@ function encodeWSFrame(data, opcode = 0x01) {
   return Buffer.concat([header, payload]);
 }
 
+function loadLuciLang() {
+  try {
+    const { execSync } = require('child_process');
+    return execSync('uci -q get luci.main.lang 2>/dev/null', { encoding: 'utf8', timeout: 2000 }).trim().toLowerCase();
+  } catch { return ''; }
+}
+
+function isZhLang(lang) {
+  const v = String(lang || loadLuciLang() || '').toLowerCase();
+  return v.startsWith('zh');
+}
+
 // ── PTY 进程管理 ──
 class PtySession {
-  constructor(socket) {
+  constructor(socket, lang) {
     this.socket = socket;
+    this.isZh = isZhLang(lang);
     this.proc = null;
     this.cols = 80;
     this.rows = 24;
@@ -256,12 +269,18 @@ class PtySession {
       this._spawnFailCount++;
       if (this._spawnFailCount > this._MAX_SPAWN_RETRIES) {
         console.log(`[oc-config] Script failed ${this._spawnFailCount} times, stopping retries`);
-        this.socket.write(encodeWSFrame(`\r\n\x1b[31m配置脚本连续启动失败 ${this._spawnFailCount} 次，已停止重试。\r\n请检查是否已安装 script 工具: opkg install script-utils 或 apk add script-utils\x1b[0m\r\n`, 0x01));
+        const msg = this.isZh
+          ? `\r\n\x1b[31m配置脚本连续启动失败 ${this._spawnFailCount} 次，已停止重试。\r\n请检查是否已安装 script 工具: opkg install script-utils 或 apk add script-utils\x1b[0m\r\n`
+          : `\r\n\x1b[31mConfig script failed to start ${this._spawnFailCount} times in a row, stopping retries.\r\nCheck that script is installed: opkg install script-utils or apk add script-utils\x1b[0m\r\n`;
+        this.socket.write(encodeWSFrame(msg, 0x01));
         this.proc = null;
         return;
       }
       console.log(`[oc-config] Script exited with code ${code}, auto-restarting (attempt ${this._spawnFailCount}/${this._MAX_SPAWN_RETRIES})...`);
-      this.socket.write(encodeWSFrame(`\r\n\x1b[33m配置脚本已退出 (code: ${code})，正在自动重启...\x1b[0m\r\n`, 0x01));
+      const exitMsg = this.isZh
+        ? `\r\n\x1b[33m配置脚本已退出 (code: ${code})，正在自动重启...\x1b[0m\r\n`
+        : `\r\n\x1b[33mConfig script exited (code: ${code}), restarting automatically...\x1b[0m\r\n`;
+      this.socket.write(encodeWSFrame(exitMsg, 0x01));
       this.proc = null;
       // 自动重启脚本，保持 WebSocket 连接
       setTimeout(() => {
@@ -272,7 +291,12 @@ class PtySession {
     });
     this.proc.on('error', (err) => {
       this._spawnFailCount++;
-      if (this.alive) this.socket.write(encodeWSFrame(`\r\n\x1b[31m启动失败: ${err.message}\x1b[0m\r\n`, 0x01));
+      if (this.alive) {
+        const errMsg = this.isZh
+          ? `\r\n\x1b[31m启动失败: ${err.message}\x1b[0m\r\n`
+          : `\r\n\x1b[31mStartup failed: ${err.message}\x1b[0m\r\n`;
+        this.socket.write(encodeWSFrame(errMsg, 0x01));
+      }
     });
   }
 
@@ -343,6 +367,7 @@ function handleUpgrade(req, socket, head) {
     socket.destroy();
     return;
   }
+  let reqLang = '';
   {
     let url;
     try {
@@ -358,6 +383,7 @@ function handleUpgrade(req, socket, head) {
       socket.destroy();
       return;
     }
+    reqLang = url.searchParams.get('lang') || '';
   }
 
   // 并发会话限制
@@ -380,7 +406,7 @@ function handleUpgrade(req, socket, head) {
 
   socket.write(handshake, () => {
     if (head && head.length > 0) socket.unshift(head);
-    new PtySession(socket);
+    new PtySession(socket, reqLang);
     console.log('[oc-config] PTY session started');
   });
 }

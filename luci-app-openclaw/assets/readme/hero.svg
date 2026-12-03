@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">luci-app-openclaw — OpenWrt LuCI plugin for OpenClaw AI Gateway</title>
+  <desc id="desc">Hero banner showing the OpenClaw mascot, luci-app-openclaw title, key platform tags, and the OpenWrt LuCI to OpenClaw Gateway topology.</desc>
+  <defs>
+    <linearGradient id="lobster-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff4d4d"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+    <radialGradient id="coral-glow" cx="12%" cy="28%" r="36%">
+      <stop offset="0%" stop-color="#ff4d4d" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ff4d4d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cyan-glow" cx="85%" cy="76%" r="32%">
+      <stop offset="0%" stop-color="#00e5cc" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#00e5cc" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="360" rx="24" fill="#0d1117"/>
+  <rect width="1200" height="360" rx="24" fill="url(#coral-glow)"/>
+  <rect width="1200" height="360" rx="24" fill="url(#cyan-glow)"/>
+  <rect x="1" y="1" width="1198" height="358" rx="23" fill="none" stroke="#262c36" stroke-width="2"/>
+
+  <!-- Left: Official OpenClaw mascot + Title + Value + Metadata -->
+  <g id="hero-identity">
+    <!-- Static official OpenClaw mascot vector -->
+    <g transform="translate(56 48) scale(0.58)">
+      <path d="M60 10 C30 10 15 35 15 55 C15 75 30 95 45 100 L45 110 L55 110 L55 100 C55 100 60 102 65 100 L65 110 L75 110 L75 100 C90 95 105 75 105 55 C105 35 90 10 60 10Z" fill="url(#lobster-grad)"/>
+      <path d="M20 45 C5 40 0 50 5 60 C10 70 20 65 25 55 C28 48 25 45 20 45Z" fill="url(#lobster-grad)"/>
+      <path d="M100 45 C115 40 120 50 115 60 C110 70 100 65 95 55 C92 48 95 45 100 45Z" fill="url(#lobster-grad)"/>
+      <path d="M45 15 Q35 5 30 8" fill="none" stroke="#ff4d4d" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M75 15 Q85 5 90 8" fill="none" stroke="#ff4d4d" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="45" cy="35" r="6" fill="#050810"/>
+      <circle cx="75" cy="35" r="6" fill="#050810"/>
+      <circle cx="46" cy="34" r="2.5" fill="#00e5cc"/>
+      <circle cx="76" cy="34" r="2.5" fill="#00e5cc"/>
+    </g>
+
+    <text x="142" y="70" fill="#00e5cc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" letter-spacing="1.2">OPENWRT LUCI PLUGIN</text>
+    <text x="140" y="116" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="48" font-weight="700" letter-spacing="-0.6">luci-app-openclaw</text>
+
+    <text x="56" y="182" fill="#e6edf3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="24" font-weight="600">OpenWrt 路由器上的 OpenClaw AI Gateway 管理界面</text>
+    <text x="56" y="218" fill="#8b949e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="19">默认零负担连接远端 Gateway，高配软路由可选源码本机运行</text>
+
+    <!-- Compact technical specs -->
+    <g transform="translate(56 266)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#c9d1d9">
+      <rect x="0" y="0" width="228" height="40" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+      <text x="114" y="26" text-anchor="middle">OpenWrt 24.10 / 25.12</text>
+
+      <rect x="240" y="0" width="114" height="40" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+      <text x="297" y="26" text-anchor="middle">IPK · APK</text>
+
+      <rect x="366" y="0" width="132" height="40" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+      <text x="432" y="26" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif">EN · 简体中文</text>
+
+      <rect x="510" y="0" width="150" height="40" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+      <text x="585" y="26" text-anchor="middle">x86_64 · arm64</text>
+    </g>
+  </g>
+
+  <!-- Right: Native LuCI to Gateway topology proof -->
+  <g id="hero-topology" transform="translate(724 38)">
+    <rect x="0" y="0" width="420" height="284" rx="16" fill="#131820" stroke="#2a313c" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="5" fill="#ff5f56"/>
+    <circle cx="42" cy="24" r="5" fill="#ffbd2e"/>
+    <circle cx="60" cy="24" r="5" fill="#27c93f"/>
+    <text x="396" y="29" text-anchor="end" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14">GATEWAY TOPOLOGY</text>
+    <line x1="0" y1="46" x2="420" y2="46" stroke="#21262d" stroke-width="1.5"/>
+
+    <!-- Node 1: OpenWrt Router -->
+    <g transform="translate(22 64)">
+      <rect x="0" y="0" width="376" height="78" rx="12" fill="#1b222c" stroke="#30363d" stroke-width="1.5"/>
+      <circle cx="22" cy="28" r="5" fill="#2ea043"/>
+      <text x="36" y="34" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="20" font-weight="600">OpenWrt LuCI</text>
+      <rect x="278" y="13" width="82" height="28" rx="7" fill="#0d1117" stroke="#263b39" stroke-width="1"/>
+      <text x="319" y="32" text-anchor="middle" fill="#00e5cc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">JS / Lua</text>
+      <text x="20" y="62" fill="#8b949e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18">概况 · 设置 · 控制台 · 配置终端</text>
+    </g>
+
+    <!-- Connector -->
+    <line x1="120" y1="142" x2="120" y2="180" stroke="#00e5cc" stroke-width="2" stroke-dasharray="4 4"/>
+    <polygon points="114,174 126,174 120,183" fill="#00e5cc"/>
+    <text x="138" y="168" fill="#00e5cc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">HTTP(S) :18789  ·  PTY :18793</text>
+
+    <!-- Node 2: OpenClaw Gateway -->
+    <g transform="translate(22 184)">
+      <rect x="0" y="0" width="376" height="80" rx="12" fill="#1e1518" stroke="#ff4d4d" stroke-opacity="0.65" stroke-width="1.5"/>
+      <circle cx="22" cy="28" r="5" fill="#ff4d4d"/>
+      <text x="36" y="34" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="20" font-weight="600">OpenClaw Gateway</text>
+      <rect x="272" y="13" width="88" height="28" rx="7" fill="#2d1619" stroke="#ff4d4d" stroke-opacity="0.4" stroke-width="1"/>
+      <text x="316" y="32" text-anchor="middle" fill="#ff7b72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="15" font-weight="600">默认远端</text>
+      <text x="20" y="63" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18">NAS / PVE / Linux  ·  或本机 Node 24</text>
+    </g>
+  </g>
+</svg>

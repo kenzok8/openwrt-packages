@@ -1,196 +1,205 @@
-# luci-app-openclaw
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="luci-app-openclaw — OpenWrt 路由器上的 OpenClaw AI Gateway LuCI 管理界面，默认轻量化连接远端 Gateway，高配软路由可选源码本机运行">
+</p>
 
-OpenWrt LuCI 插件，为 [OpenClaw AI Gateway](https://openclaw.ai) 提供 Web 管理界面。默认使用远端 Gateway 模式，不在路由器上启动 Node.js/OpenClaw。
+<div align="center">
 
-[![Release](https://img.shields.io/github/v/release/kenzok8/luci-app-openclaw)](https://github.com/kenzok8/luci-app-openclaw/releases)
-[![Build IPK](https://img.shields.io/github/actions/workflow/status/kenzok8/luci-app-openclaw/build-ipk.yml?label=build-ipk)](https://github.com/kenzok8/luci-app-openclaw/actions/workflows/build-ipk.yml)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/kenzok8/luci-app-openclaw?style=flat-square&color=ff4d4d)](https://github.com/kenzok8/luci-app-openclaw/releases)
+[![Downloads](https://img.shields.io/github/downloads/kenzok8/luci-app-openclaw/total?style=flat-square&color=00bfa5)](https://github.com/kenzok8/luci-app-openclaw/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/kenzok8/luci-app-openclaw/build-ipk.yml?style=flat-square&label=build)](https://github.com/kenzok8/luci-app-openclaw/actions/workflows/build-ipk.yml)
+[![Last Commit](https://img.shields.io/github/last-commit/kenzok8/luci-app-openclaw?style=flat-square)](https://github.com/kenzok8/luci-app-openclaw/commits/main)
+[![Stars](https://img.shields.io/github/stars/kenzok8/luci-app-openclaw?style=flat-square)](https://github.com/kenzok8/luci-app-openclaw/stargazers)
+[![Closed Issues](https://img.shields.io/github/issues-closed/kenzok8/luci-app-openclaw?style=flat-square)](https://github.com/kenzok8/luci-app-openclaw/issues?q=is%3Aissue+is%3Aclosed)
+[![License](https://img.shields.io/github/license/kenzok8/luci-app-openclaw?style=flat-square&color=blue)](LICENSE)
 
-## 功能特性
+**简体中文** | [English](README_EN.md)
 
-- **默认轻量模式**：默认连接远端 Gateway，路由器只运行 LuCI 插件
-- **源码安装（高级）**：可选下载 Node.js musl 版本 + npm 安装 OpenClaw，带资源预检
-- **Web 管理界面**：概况、设置、Web 控制台、配置终端 全中文 UI
-- **配置终端**：内嵌 xterm.js + WebSocket PTY，支持完整交互式配置
-- **资源保护**：源码安装要求 `/opt/openclaw` 至少 2GB 可用空间、根分区至少 300MB 可用空间，并限制低内存设备启动本机服务
-- **磁盘空间优化**：安装前预检空间，双 registry 重试（npmmirror → npmjs.org）
-- **BusyBox 兼容**：完整适配 OpenWrt BusyBox 环境（无 `usleep`、`stat`、`ldd` 等）
-- **libstdc++ 自动修复**：opkg 失败时从 Alpine 镜像自动提取安装
-- **OpenWrt 安全**：LuCI 鉴权保护，跳过 Gemini CLI（防止资源耗尽崩溃）
+[界面预览](#界面预览) · [运行模式](#运行模式与特性) · [快速安装](#快速安装) · [校验文件](#安装校验) · [使用与配置](#安装后配置) · [常见问题](#常见问题)
 
-## 支持架构
-
-| 架构 | 说明 |
-|------|------|
-| x86_64 | 主要测试平台（ImmortalWrt x86_64）|
-| aarch64 | 树莓派、R4S、R5S 等 ARM64 设备 |
+</div>
 
 ---
 
-## 安装（推荐）
+## 界面预览
 
-在 OpenWrt 路由器上执行一条命令即可完成安装：
+以下截图采集自 ImmortalWrt `25.12`（Argon 主题）真机运行界面，完整适配深浅色主题与移动端，支持 LuCI 原生英文 / 简体中文自动切换：
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="./assets/readme/screenshot-overview-zh.png" alt="luci-app-openclaw 概览主界面，展示服务状态、网关端口、系统信息与启停操作">
+      <p align="center"><sub>概览主界面（状态卡片、系统信息与服务控制）</sub></p>
+    </td>
+    <td width="50%">
+      <img src="./assets/readme/screenshot-settings-zh.png" alt="luci-app-openclaw 基本设置界面，支持切换远端 Gateway 与源码本机模式">
+      <p align="center"><sub>基本设置（运行模式、远端地址、端口与监听接口）</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 运行模式与特性
+
+`luci-app-openclaw` 为 [OpenClaw AI Gateway](https://openclaw.ai) 提供 OpenWrt LuCI 管理面板。为避免低配路由器存储与内存被压垮，默认采用 **远端 Gateway 模式**，不在路由器上运行 Node.js。
+
+<p align="center">
+  <img src="./assets/readme/architecture.svg" width="100%" alt="远端 Gateway 轻量模式与源码本机模式对比图：远端模式仅在路由器运行约 200 KB 插件，本机模式带存储与内存预检">
+</p>
+
+- **双模式按需切换**：默认零负担连接 NAS / PVE / Linux 上的远端 Gateway；高配软路由可在 LuCI 中一键拉起带资源预检的源码本机安装。
+- **全周期 LuCI 与包格式兼容**：同时提供现代 LuCI JS 视图（OpenWrt `24.10` / `25.12`）与 Lua CBI 兼容层（`18.06`），自动发布 `.ipk`（`opkg`）与 `.apk`（`apk`）。
+- **原生多语言支持**：LuCI 界面遵循原生英文源码 + `po/zh_Hans/openclaw.po`（`.lmo`）机制，Web 终端外壳与 `web-pty.js` 随系统语言自动切换中英文。
+- **内嵌 Web 控制台与配置终端**：在浏览器内直接打开 Gateway 控制台；本机模式下内置 `xterm.js` + WebSocket PTY 配置终端，强制 `pty_token` 鉴权。
+- **专为 OpenWrt 打磨的可靠性**：适配 BusyBox 环境、`npm` 缓存重定向至 `/tmp`、双 registry 回退（`npmmirror` → `npmjs.org`）、`libstdc++.so.6` 自动从 Alpine 镜像补齐。
+
+---
+
+## 快速安装
+
+### 方式一：一键脚本（推荐）
+
+在 OpenWrt 路由器终端执行以下命令，脚本会自动识别 `apk`（OpenWrt `25.12+`）或 `opkg`（OpenWrt `24.10` 及以前），下载最新 Release 并刷新 LuCI 缓存：
 
 ```sh
 sh -c "$(wget -qO- https://cdn.jsdelivr.net/gh/kenzok8/luci-app-openclaw@main/scripts/install.sh)"
 ```
 
-> 脚本会自动识别 `apk`（OpenWrt 25.12+）或 `opkg`（OpenWrt 24.10 及以前），下载最新版安装包并清除 LuCI 缓存。
+### 方式二：手动下载安装包
 
----
-
-### 方式二：手动下载安装
-
-OpenWrt 24.10 及以前（`opkg`）：
+OpenWrt `24.10` 及以前（`opkg`）：
 
 ```sh
 wget -O /tmp/luci-app-openclaw.ipk \
-  https://github.com/kenzok8/luci-app-openclaw/releases/download/v2026.11.30/luci-app-openclaw_2026.11.30_all.ipk
+  https://github.com/kenzok8/luci-app-openclaw/releases/download/v2026.12.03/luci-app-openclaw_2026.12.03_all.ipk
 opkg install --force-reinstall /tmp/luci-app-openclaw.ipk
 ```
 
-OpenWrt 25.12+（`apk`）：
+OpenWrt `25.12+`（`apk`）：
 
 ```sh
 wget -O /tmp/luci-app-openclaw.apk \
-  https://github.com/kenzok8/luci-app-openclaw/releases/download/v2026.11.30/luci-app-openclaw-2026.11.30.apk
+  https://github.com/kenzok8/luci-app-openclaw/releases/download/v2026.12.03/luci-app-openclaw-2026.12.03.apk
 apk add --allow-untrusted /tmp/luci-app-openclaw.apk
 ```
 
-### 方式三：作为 OpenWrt feeds
+### 方式三：作为 OpenWrt Feeds 编译
 
-```bash
-# 在 feeds.conf.default 中添加
+```sh
+# 添加到 feeds.conf.default
 src-git openclaw https://github.com/kenzok8/luci-app-openclaw.git
 
-# 更新并安装
 ./scripts/feeds update openclaw
 ./scripts/feeds install luci-app-openclaw
 make package/luci-app-openclaw/compile V=s
+```
+
+### 支持平台
+
+| 维度 | 说明 |
+| --- | --- |
+| 固件系统 | OpenWrt / ImmortalWrt `24.10`（`opkg`）、`25.12+`（`apk`），兼容旧版 `18.06` Lua LuCI |
+| 插件包架构 | `all` / `noarch`（远端模式不限路由器 CPU 架构） |
+| 源码本机架构 | `x86_64`（主测平台）、`aarch64`（树莓派 / R4S / R5S 等 ARM64 软路由） |
+
+---
+
+## 安装校验
+
+每个 GitHub Release 均附带 `SHA256SUMS`。手动安装前建议下载并核对校验值：
+
+```sh
+wget -O /tmp/SHA256SUMS \
+  https://github.com/kenzok8/luci-app-openclaw/releases/download/v2026.12.03/SHA256SUMS
+cd /tmp && sha256sum -c SHA256SUMS --ignore-missing
 ```
 
 ---
 
 ## 安装后配置
 
-1. 打开 LuCI → **服务** → **OpenClaw AI Gateway**
-2. 默认运行模式为 **远端 Gateway（推荐）**
-3. 在 **设置** 中填写远端 Gateway 地址和 token
-4. 打开 **Web 控制台** 连接远端 Gateway
+### 远端 Gateway 模式（默认推荐）
 
-### 源码安装（高级）
+1. 打开 LuCI → **服务** → **OpenClaw**。
+2. 切到 **设置** 标签页，保持 **运行模式** 为 **远端 Gateway（推荐）**。
+3. 填写远端主机地址（例如 `http://192.168.3.10:18789/`）与可选 Token，点击 **保存并应用**。
+4. 切到 **Web 控制台** 即可直接访问远端 OpenClaw。
 
-仅在设备存储和内存足够时使用。源码安装会下载 Node.js 和 npm 包，对软路由资源压力较大。
+### 源码本机模式（高配软路由可选）
 
-- `/opt/openclaw` 所在分区可用空间必须不少于 2GB
-- 根分区可用空间必须不少于 300MB
-- 内存低于 768MB 且 swap 低于 1GB 时会拒绝安装
-- 安装完成后不会自动启用或启动本机服务，需要手动确认后再启用
+点击概览页右下角齿轮菜单 → **源码安装（高级）**，安装前会自动校验以下硬门槛：
 
-### 高级选项
+- `/opt/openclaw` 所在分区可用空间 `≥ 2 GB`
+- 根分区可用空间 `≥ 300 MB`
+- 物理内存 `≥ 768 MB` 或 swap `≥ 1 GB`（不满足会拒绝安装或启动）
+- 安装完成后不会自动启用或拉起本机服务，需手动在 **设置** 中切换并确认启动
 
-| 项 | 默认 | 说明 |
+> 请勿把 `/opt/openclaw` 挂载到 `tmpfs`，否则既占用内存又会在重启后丢失数据。
+
+### 常用 UCI 配置与环境变量
+
+| 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `openclaw.main.bind` | `lan` | 配置终端（PTY，默认 18793）的监听地址：`lan` 绑 LAN IP、`all` 绑 0.0.0.0、`loopback` 只绑 127.0.0.1 |
-| `openclaw.main.update_repo` | `kenzok8/luci-app-openclaw` | 检查更新与插件升级使用的 GitHub 仓库 |
-| `OC_SKIP_VERIFY=1` | 关 | 源码安装时跳过 Node.js 压缩包的 sha256 校验，仅在确认网络受限时临时使用 |
+| `openclaw.main.mode` | `remote` | 运行模式：`remote`（远端）、`source`（源码本机）、`local`（预置本机运行时） |
+| `openclaw.main.bind` | `lan` | 配置终端（PTY，默认 `:18793`）监听地址：`lan`、`all` 或 `loopback` |
+| `openclaw.main.pty_token` | 自动生成 | Web PTY 访问令牌；未设置时拒绝所有 WebSocket 连接，不退化为免鉴权 |
+| `openclaw.main.update_repo` | `kenzok8/luci-app-openclaw` | 插件检查更新与在线升级使用的 GitHub 仓库 |
+| `OC_SKIP_VERIFY=1` | 关闭 | 源码安装时跳过 Node.js 压缩包 sha256 校验，仅限受限网络临时排障 |
 
-PTY 的访问口令是 `openclaw.main.pty_token`，未设置时服务会拒绝所有连接（不会退化成免口令）。
+### Node.js musl 二进制
 
-## 磁盘空间不足解决方案
-
-OpenWrt 设备 root 分区通常很小。推荐优先使用 **远端 Gateway 模式**，把 OpenClaw 运行在 NAS、PVE LXC/VM、Linux 主机或内存/存储更充足的设备上。
-
-不建议把 `/opt/openclaw` bind 到 tmpfs；这会占用内存并且重启后数据丢失，低内存设备容易卡死。
-
----
-
-## 目录结构
-
-```
-luci-app-openclaw/
-├── .github/workflows/
-│   ├── build-ipk.yml        # 自动编译 IPK，推送 tag 时触发
-│   └── node-bins.yml        # 同步 Node.js musl 二进制到 node-bins release
-├── htdocs/
-│   └── luci-static/resources/view/
-│       └── openclaw.js      # LuCI JS 视图（主 UI）
-├── luasrc/
-│   ├── controller/openclaw.lua  # LuCI 路由控制器
-│   ├── model/cbi/openclaw.lua   # CBI 配置模型（兼容旧版 LuCI）
-│   └── view/openclaw/           # Lua 视图模板
-├── root/
-│   ├── etc/
-│   │   ├── config/openclaw      # UCI 默认配置
-│   │   ├── init.d/openclaw      # procd 服务脚本
-│   │   └── uci-defaults/        # 首次安装初始化
-│   └── usr/
-│       ├── bin/openclaw-env     # 安装/管理脚本（核心）
-│       └── share/openclaw/
-│           ├── luci-helper      # LuCI RPC 辅助脚本
-│           ├── oc-config.sh     # 配置终端交互脚本
-│           ├── web-pty.js       # WebSocket PTY 服务器
-│           └── ui/              # 配置终端 Web UI
-├── scripts/
-│   └── install.sh               # 一键安装脚本
-├── po/zh_Hans/openclaw.po       # 中文翻译
-├── Makefile
-└── VERSION
-```
-
----
-
-## Node.js 二进制
-
-Node.js musl 静态编译版本托管在：
-- [kenzok8/luci-app-openclaw/releases/tag/node-bins](https://github.com/kenzok8/luci-app-openclaw/releases/tag/node-bins)
+源码本机模式使用的静态编译 Node.js 托管在 [node-bins Release](https://github.com/kenzok8/luci-app-openclaw/releases/tag/node-bins)，由 [node-bins.yml](.github/workflows/node-bins.yml) 每周自动同步 LTS 版本：
 
 | 文件 | 架构 | 说明 |
-|------|------|------|
-| `node-v24.18.0-linux-x64-musl.tar.gz` | x86_64 | musl libc 静态编译 |
-| `node-v24.18.0-linux-arm64-musl.tar.gz` | aarch64 | musl libc 静态编译 |
-
-由 [node-bins.yml](.github/workflows/node-bins.yml) 每周自动同步最新 LTS 版本。
+| --- | --- | --- |
+| `node-v24.18.0-linux-x64-musl.tar.gz` | `x86_64` | musl libc 静态编译 |
+| `node-v24.18.0-linux-arm64-musl.tar.gz` | `aarch64` | musl libc 静态编译 |
 
 ---
 
 ## 常见问题
 
-**Q: 安装时提示 libstdc++.so.6 找不到**
-A: 插件会自动从 Alpine Linux 镜像下载安装，无需手动操作。
+<details>
+<summary><strong>安装时提示缺少 <code>libstdc++.so.6</code> 或 <code>opkg update</code> 格式不兼容？</strong></summary>
 
-**Q: opkg update 失败，提示格式不兼容**
-A: ImmortalWrt 新版仓库已切换为 apk v3 格式，与 opkg 不兼容。libstdc++ 走 Alpine 回退路径安装。
+插件已内置 Alpine Linux 镜像回退路径，当固件仓库切到 `apk` 或 `opkg` 安装失败时，会自动拉取并补齐 `libstdc++.so.6`，无需手动处理。
 
-**Q: 安装完成后 Gateway 不启动**
-A: 源码安装完成后默认不会自动启用或启动本机服务。请确认设备资源充足，再在设置中切换到源码本机模式并启用本机服务。
+</details>
 
-**Q: 内存不足设备如何使用**
-A: 使用默认的远端 Gateway 模式。源码本机模式会在低内存设备上拒绝安装或启动，避免把路由器拖死。
+<details>
+<summary><strong>源码安装完成后，为什么 Gateway 没有自动启动？</strong></summary>
 
-**Q: npm 安装时 ENOSPC 错误**
-A: openclaw-env 已将 npm logs 和 cache 全部重定向到 `/tmp`，避免写满根分区。如仍出现，手动执行 `df -h` 确认 `/tmp` 空间充足（建议 > 300MB）。
+这是主动保护行为。请先确认设备内存和存储余量，再到 LuCI → **服务** → **OpenClaw** → **设置** 中启用本机服务并保存应用。
 
-**Q: 配置终端无法输入**
-A: 确保点击终端区域使其获得焦点，然后输入数字并按 Enter。路由器不需要安装额外的 `script` 包，插件已内置 sh 模式兼容。
+</details>
+
+<details>
+<summary><strong>低内存或小闪存路由器怎么用？</strong></summary>
+
+保持默认的 **远端 Gateway 模式**，把 OpenClaw 部署在 NAS、PVE LXC/VM 或 Linux 主机上，路由器仅承载约 200 KB 的 LuCI 管理界面。
+
+</details>
+
+<details>
+<summary><strong><code>npm</code> 安装报 <code>ENOSPC</code> 空间不足？</strong></summary>
+
+`openclaw-env` 已将 npm 日志和缓存重定向到 `/tmp`。若仍报空间不足，执行 `df -h` 确认 `/tmp` 剩余空间大于 300 MB、`/opt/openclaw` 所在分区大于 2 GB。
+
+</details>
+
+<details>
+<summary><strong>配置终端点击后无法输入？</strong></summary>
+
+先点击终端黑色区域使其获取键盘焦点，再输入菜单编号并按 Enter。无需额外安装 `script` 包，内置了无 PTY 的 `sh` 回显兼容模式。
+
+</details>
 
 ---
 
-## 版本历史
+## 致谢与许可证
 
-| 版本 | 日期 | 主要变更 |
-|------|------|---------|
-| 2026.03.30 | 2026-03-30 | 终端输入修复（server-side echo）、npm ENOSPC 修复、双 registry 重试、磁盘空间预检、Box 对齐修复、菜单文字优化 |
-| 2026.03.29 | 2026-03-29 | 初始发布，支持 x86_64/aarch64 musl |
+- [OpenClaw AI Gateway](https://openclaw.ai) — 上游 AI 网关核心与官方品牌图标
+- [ImmortalWrt](https://immortalwrt.org) / [OpenWrt](https://openwrt.org) — 路由器固件与 LuCI 框架
+- [unofficial-builds.nodejs.org](https://unofficial-builds.nodejs.org/) — Node.js musl 构建来源
 
----
-
-## 致谢
-
-- [OpenClaw AI Gateway](https://openclaw.ai) — AI 网关核心
-- [ImmortalWrt](https://immortalwrt.org) — 主要测试平台
-- [unofficial-builds.nodejs.org](https://unofficial-builds.nodejs.org/) — Node.js musl 二进制
-
-## License
-
-GPL-3.0 © [kenzok8](https://github.com/kenzok8)
+本项目基于 [GPL-3.0](LICENSE) 开源许可发布 © [kenzok8](https://github.com/kenzok8)

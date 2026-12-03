@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="352" viewBox="0 0 1200 352" role="img" aria-labelledby="title desc">
+  <title id="title">luci-app-openclaw 两种运行模式对比</title>
+  <desc id="desc">对比远端 Gateway 轻量模式与源码本机模式的运行拓扑、存储和内存要求。</desc>
+
+  <rect width="1200" height="352" rx="24" fill="#0d1117"/>
+  <rect x="1" y="1" width="1198" height="350" rx="23" fill="none" stroke="#262c36" stroke-width="2"/>
+
+  <text x="48" y="48" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="24" font-weight="700">两种运行模式对比</text>
+  <text x="1152" y="48" text-anchor="end" fill="#8b949e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18">按路由器存储与内存选择</text>
+
+  <!-- Left: Remote Gateway Mode -->
+  <g id="mode-remote" transform="translate(48 74)">
+    <rect x="0" y="0" width="532" height="236" rx="16" fill="#101918" stroke="#00e5cc" stroke-opacity="0.45" stroke-width="1.5"/>
+    <rect x="24" y="22" width="174" height="30" rx="8" fill="#0f2d2a"/>
+    <text x="111" y="42" text-anchor="middle" fill="#00e5cc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="16" font-weight="600">推荐默认 · 轻量化</text>
+
+    <text x="24" y="88" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="24" font-weight="700">远端 Gateway 模式</text>
+
+    <rect x="24" y="108" width="484" height="48" rx="10" fill="#0d1117" stroke="#223633" stroke-width="1.5"/>
+    <text x="42" y="138" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18" font-weight="600">OpenWrt LuCI</text>
+    <text x="248" y="138" text-anchor="middle" fill="#00e5cc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">── :18789 ──▶</text>
+    <text x="490" y="138" text-anchor="end" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18" font-weight="600">NAS / PVE / 主机</text>
+
+    <text x="24" y="186" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18">• 路由器仅装 ~200 KB 插件，不跑 Node.js</text>
+    <text x="24" y="212" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18">• 任意 OpenWrt 设备可用，填入地址即连控制台</text>
+  </g>
+
+  <!-- Right: Source Local Mode -->
+  <g id="mode-source" transform="translate(620 74)">
+    <rect x="0" y="0" width="532" height="236" rx="16" fill="#181316" stroke="#ff4d4d" stroke-opacity="0.45" stroke-width="1.5"/>
+    <rect x="24" y="22" width="166" height="30" rx="8" fill="#2d1619"/>
+    <text x="107" y="42" text-anchor="middle" fill="#ff7b72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="16" font-weight="600">高配软路由 · 可选</text>
+
+    <text x="24" y="88" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="24" font-weight="700">源码本机模式</text>
+
+    <rect x="24" y="108" width="484" height="48" rx="10" fill="#0d1117" stroke="#382226" stroke-width="1.5"/>
+    <text x="42" y="138" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">LuCI</text>
+    <text x="244" y="138" text-anchor="middle" fill="#ff7b72" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17">▶ Node 24 + OpenClaw</text>
+    <text x="490" y="138" text-anchor="end" fill="#c9d1d9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">PTY :18793</text>
+
+    <text x="24" y="186" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18">• 自动资源预检：/opt ≥ 2 GB，根分区 ≥ 300 MB</text>
+    <text x="24" y="212" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18">• 内存 ≥ 768 MB 或 swap ≥ 1 GB，安装后手动启用</text>
+  </g>
+</svg>

@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>OpenClaw 配置管理</title>
+<title>OpenClaw Config</title>
+<link rel="icon" type="image/svg+xml" href="/images/logo.svg">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{width:100%;height:100%;overflow:hidden;background:#1a1b26;font-family:system-ui,-apple-system,sans-serif}
@@ -11,7 +12,7 @@
   #loading.hidden{opacity:0;pointer-events:none}
   #loading .spinner{width:40px;height:40px;border:3px solid #2a2b3d;border-top:3px solid #ff9e64;border-radius:50%;animation:spin .8s linear infinite;margin-bottom:16px}
   @keyframes spin{to{transform:rotate(360deg)}}
-  #loading h2{font-size:18px;font-weight:500;margin-bottom:8px}
+  #loading h2{font-size:18px;font-weight:500;margin-bottom:8px;display:inline-flex;align-items:center;gap:8px}
   #loading p{font-size:13px;color:#565f89}
   #loading .debug{display:none}
   #terminal-container{width:100%;height:calc(100% - 36px);position:absolute;top:36px;left:0;right:0;bottom:0;padding:4px;overflow:hidden}
@@ -20,7 +21,8 @@
   .xterm-viewport::-webkit-scrollbar-thumb{background:#2a2b3d;border-radius:4px}
   .xterm-viewport::-webkit-scrollbar-thumb:hover{background:#3b3d57}
   #topbar{position:fixed;top:0;left:0;right:0;height:36px;background:#16161e;border-bottom:1px solid #2a2b3d;display:flex;align-items:center;padding:0 12px;z-index:50;gap:8px}
-  #topbar .logo{font-size:14px;color:#ff9e64;font-weight:600}
+  #topbar .logo{font-size:14px;color:#ff9e64;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+  .brand-icon{display:block;flex-shrink:0}
   #topbar .status{font-size:11px;padding:2px 8px;border-radius:10px;background:#2a2b3d}
   #topbar .status.connected{color:#9ece6a}
   #topbar .status.disconnected{color:#f7768e}
@@ -35,24 +37,24 @@
 <body>
 
 <div id="topbar">
-  <span class="logo">🦞 OpenClaw 配置管理</span>
-  <span id="status" class="status disconnected">● 连接中...</span>
-  <button class="btn" onclick="location.reload()" title="重新启动配置脚本">🔄 重启</button>
+  <span class="logo"><img class="brand-icon" src="/images/logo.svg" width="18" height="18" alt="" onerror="this.onerror=null;this.src='/images/icon_64.png'"><span id="brand-title">OpenClaw Config</span></span>
+  <span id="status" class="status disconnected">● Connecting...</span>
+  <button id="btn-restart" class="btn" onclick="location.reload()">Restart</button>
 </div>
 
 <div id="loading">
   <div class="spinner"></div>
-  <h2>🦞 OpenClaw 配置管理</h2>
-  <p id="loading-msg">正在连接终端...</p>
+  <h2><img class="brand-icon" src="/images/logo.svg" width="24" height="24" alt="" onerror="this.onerror=null;this.src='/images/icon_64.png'"><span id="loading-title">OpenClaw Config</span></h2>
+  <p id="loading-msg">Connecting to terminal...</p>
   <div id="loading-debug" class="debug"></div>
 </div>
 
 <div id="terminal-container"></div>
 
 <div id="reconnect-overlay">
-  <p style="font-size:16px;margin-bottom:4px">⚡ 连接已断开</p>
-  <p style="font-size:13px;color:#565f89">配置脚本已退出或连接中断</p>
-  <button onclick="location.reload()">🔄 重新启动</button>
+  <p id="reconnect-title" style="font-size:16px;margin-bottom:4px">Connection lost</p>
+  <p id="reconnect-sub" style="font-size:13px;color:#565f89">Config script exited or connection interrupted</p>
+  <button id="reconnect-btn" onclick="location.reload()">Restart</button>
 </div>
 
 <link rel="stylesheet" href="/lib/xterm.min.css">
@@ -62,12 +64,67 @@
 
 <script>
 (function() {
+  const urlParams = new URLSearchParams(location.search);
+  const rawLang = (urlParams.get('lang') || navigator.language || 'en').toLowerCase();
+  const isZh = rawLang.startsWith('zh');
+  const T = isZh ? {
+    title: 'OpenClaw 配置管理',
+    connecting: '● 连接中...',
+    connected: '● 已连接',
+    disconnected: '● 已断开',
+    reconnecting: '● 重连中...',
+    connFailed: '● 连接失败',
+    restart: '重启',
+    restartTitle: '重新启动配置脚本',
+    loadingConn: '正在连接终端...',
+    loadingRetry: (n) => '正在重新连接... (第 ' + n + ' 次)',
+    loadingWait: (s) => '等待服务就绪... ' + s + ' 秒后重试',
+    loadingFail: '连接失败，请检查服务状态',
+    loadingFailDetail: (n) => '已重试 ' + n + ' 次，请刷新页面重试。',
+    reconnectTitle: '连接已断开',
+    reconnectSub: '配置脚本已退出或连接中断',
+    reconnectBtn: '重新启动',
+    reconnectedBanner: '\x1b[33m⚡ 已重新连接，配置脚本已重新启动\x1b[0m\r\n\r\n'
+  } : {
+    title: 'OpenClaw Config',
+    connecting: '● Connecting...',
+    connected: '● Connected',
+    disconnected: '● Disconnected',
+    reconnecting: '● Reconnecting...',
+    connFailed: '● Connection failed',
+    restart: 'Restart',
+    restartTitle: 'Restart config script',
+    loadingConn: 'Connecting to terminal...',
+    loadingRetry: (n) => 'Reconnecting... (attempt ' + n + ')',
+    loadingWait: (s) => 'Waiting for service... retrying in ' + s + 's',
+    loadingFail: 'Connection failed, check service status',
+    loadingFailDetail: (n) => 'Retried ' + n + ' times. Refresh the page to retry.',
+    reconnectTitle: 'Connection lost',
+    reconnectSub: 'Config script exited or connection interrupted',
+    reconnectBtn: 'Restart',
+    reconnectedBanner: '\x1b[33m⚡ Reconnected, config script restarted\x1b[0m\r\n\r\n'
+  };
+
+  document.documentElement.lang = isZh ? 'zh-CN' : 'en';
+  document.title = T.title;
+  document.getElementById('brand-title').textContent = T.title;
+  document.getElementById('loading-title').textContent = T.title;
+  const restartBtn = document.getElementById('btn-restart');
+  restartBtn.textContent = T.restart;
+  restartBtn.title = T.restartTitle;
+  document.getElementById('reconnect-title').textContent = T.reconnectTitle;
+  document.getElementById('reconnect-sub').textContent = T.reconnectSub;
+  document.getElementById('reconnect-btn').textContent = T.reconnectBtn;
+
   const statusEl = document.getElementById('status');
   const loadingEl = document.getElementById('loading');
   const reconnectEl = document.getElementById('reconnect-overlay');
   const containerEl = document.getElementById('terminal-container');
   const loadingMsg = document.getElementById('loading-msg');
   const loadingDebug = document.getElementById('loading-debug');
+
+  statusEl.textContent = T.connecting;
+  loadingMsg.textContent = T.loadingConn;
 
   // ── 创建终端 ──
   const term = new window.Terminal({
@@ -127,9 +184,11 @@
 
   // ── WebSocket 连接 ──
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const urlParams = new URLSearchParams(location.search);
   const ptyToken = urlParams.get('pty_token') || '';
-  const wsUrl = proto + '//' + location.host + '/ws' + (ptyToken ? '?token=' + encodeURIComponent(ptyToken) : '');
+  const wsQuery = [];
+  if (ptyToken) wsQuery.push('token=' + encodeURIComponent(ptyToken));
+  wsQuery.push('lang=' + encodeURIComponent(isZh ? 'zh_cn' : 'en'));
+  const wsUrl = proto + '//' + location.host + '/ws?' + wsQuery.join('&');
   let ws = null;
   let connected = false;
   let retryCount = 0;
@@ -142,13 +201,12 @@
   // LuCI 用 display:none 隐藏非活动面板，iframe 在隐藏状态下 fit 得到 0 宽度
   // 必须等容器真正可见（cols > 40）才建立 WebSocket，否则 shell 按错误列宽渲染菜单
   var _readyToConnect = false;
-  var _connectPending = false;
   function _tryConnect() {
     if (_readyToConnect) return;
     try { fitAddon.fit(); } catch(e) {}
     if (term.cols > 40) {
       _readyToConnect = true;
-      connect();  // 首次就绪时直接连接，不依赖 _connectPending
+      connect();
     }
   }
   // ResizeObserver 监听容器尺寸变化（切换到本 Tab 时触发）
@@ -171,8 +229,8 @@
     retryCount++;
     console.log('[oc-config] Connecting to', wsUrl, '(attempt', retryCount + ')');
     loadingMsg.textContent = retryCount > 1
-      ? '正在重新连接... (第 ' + retryCount + ' 次)'
-      : '正在连接终端...';
+      ? T.loadingRetry(retryCount)
+      : T.loadingConn;
     loadingDebug.textContent = wsUrl;
 
     // 先做一个 HTTP 预检确认服务器可达
@@ -183,7 +241,6 @@
       doWebSocket();
     }).catch(function(err) {
       console.log('[oc-config] Health check failed:', err.message || err);
-      // 服务器不可达，稍后重试
       scheduleRetry();
     });
   }
@@ -216,12 +273,12 @@
       retryCount = 0;
       loadingEl.classList.add('hidden');
       reconnectEl.classList.remove('show');
-      statusEl.textContent = '● 已连接';
+      statusEl.textContent = T.connected;
       statusEl.className = 'status connected';
       // 重连时清屏，避免旧内容和新菜单混在一起
       if (isReconnect) {
         term.clear();
-        term.write('\x1b[33m⚡ 已重新连接，配置脚本已重新启动\x1b[0m\r\n\r\n');
+        term.write(T.reconnectedBanner);
       }
       // 连接后重新 fit，确保尺寸正确
       setTimeout(doFit, 50);
@@ -240,7 +297,6 @@
 
     ws.onmessage = function(ev) {
       if (typeof ev.data === 'string') {
-        // 过滤掉服务端的 pong 心跳消息，不写入终端
         if (ev.data.indexOf('"type":"pong"') !== -1) return;
         term.write(ev.data, function() { term.scrollToBottom(); });
       } else if (ev.data instanceof Blob) {
@@ -255,19 +311,17 @@
       clearTimeout(connectTimeout);
       if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
       connected = false;
-      statusEl.textContent = '● 已断开';
+      statusEl.textContent = T.disconnected;
       statusEl.className = 'status disconnected';
       console.log('[oc-config] WebSocket closed, code:', ev.code, 'reason:', ev.reason);
       if (wasEverConnected) {
-        // 自动重连，不显示断连覆盖层
         console.log('[oc-config] Auto-reconnecting in 2s...');
-        statusEl.textContent = '● 重连中...';
+        statusEl.textContent = T.reconnecting;
         retryCount = 0;
         setTimeout(function() {
           connect();
         }, 2000);
       } else {
-        // 从未连接成功过，自动重试
         scheduleRetry();
       }
     };
@@ -276,21 +330,19 @@
       clearTimeout(connectTimeout);
       connected = false;
       console.error('[oc-config] WebSocket error, will retry');
-      // 不要在这里做UI更新, onclose 会紧跟着触发
     };
   }
 
   function scheduleRetry() {
     if (retryCount >= MAX_RETRY) {
-      loadingMsg.textContent = '连接失败，请检查服务状态';
-      loadingDebug.textContent = '已重试 ' + MAX_RETRY + ' 次。请刷新页面重试。';
-      statusEl.textContent = '● 连接失败';
+      loadingMsg.textContent = T.loadingFail;
+      loadingDebug.textContent = T.loadingFailDetail(MAX_RETRY);
+      statusEl.textContent = T.connFailed;
       statusEl.className = 'status disconnected';
       return;
     }
-    // 逐步增加重试间隔: 1s, 1s, 2s, 2s, 3s, 3s, ...
     var delay = Math.min(Math.floor(retryCount / 2) + 1, 5) * 1000;
-    loadingMsg.textContent = '等待服务就绪... ' + Math.ceil(delay/1000) + '秒后重试';
+    loadingMsg.textContent = T.loadingWait(Math.ceil(delay / 1000));
     console.log('[oc-config] Retry in', delay, 'ms');
     retryTimer = setTimeout(connect, delay);
   }
@@ -311,7 +363,6 @@
   function _onLoad() {
     doFit();
     _tryConnect();
-    // 若容器不可见（cols<=40），等 ResizeObserver 触发后 _tryConnect 会自动 connect()
   }
   if (document.readyState === 'complete') {
     _onLoad();

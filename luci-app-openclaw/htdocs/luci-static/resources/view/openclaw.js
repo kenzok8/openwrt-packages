@@ -24,9 +24,9 @@ function fmtMem(kb) {
 }
 
 function modeLabel(mode) {
-	if (mode === 'source') return _('源码本机模式');
-	if (mode === 'local') return _('本机运行模式');
-	return _('远端 Gateway 模式');
+	if (mode === 'source') return _('Source (local) mode');
+	if (mode === 'local') return _('Local runtime mode');
+	return _('Remote Gateway mode');
 }
 
 function buildTokenUrl(base, tokenName, token) {
@@ -56,15 +56,74 @@ function validPort(v) {
 	return n >= 1 && n <= 65535;
 }
 
-/* ── Logo: reuse bundled OpenClaw icon ── */
+function currentLang() {
+	var lang = (typeof L !== 'undefined' && L.env && L.env.lang) ||
+		(document.documentElement && document.documentElement.lang) || '';
+	return String(lang).trim();
+}
+
+/* ── Logo: official transparent vector mascot with PNG fallback ── */
 function logoNode() {
 	var img = E('img', {
-		'src': '/luci-static/openclaw/icon_64.png',
+		'src': '/luci-static/openclaw/logo.svg',
+		'class': 'oc-logo',
 		'width': '44', 'height': '44',
-		'style': 'vertical-align:middle;border-radius:8px'
+		'alt': 'OpenClaw'
 	});
-	img.addEventListener('error', function() { img.style.display = 'none'; });
+	var fallbackTried = false;
+	img.addEventListener('error', function() {
+		if (!fallbackTried) {
+			fallbackTried = true;
+			img.src = '/luci-static/openclaw/icon_64.png';
+		} else {
+			img.style.display = 'none';
+		}
+	});
 	return img;
+}
+
+/* Crisp inline SVG icons so buttons look consistent across OSes and themes */
+var ICON_PATHS = {
+	play:    { fill: 'currentColor', stroke: 'none', paths: ['M6 4l14 8-14 8z'] },
+	stop:    { fill: 'currentColor', stroke: 'none', paths: ['M6 6h12v12H6z'] },
+	refresh: { paths: ['M21 12a9 9 0 1 1-2.64-6.36', 'M21 3v6h-6'] },
+	gear:    { paths: ['M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'] },
+	save:    { paths: ['M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z', 'M17 21v-8H7v8', 'M7 3v5h8'] },
+	search:  { paths: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'M21 21l-4.35-4.35'] },
+	pkg:     { paths: ['M16.5 9.4l-9-5.19', 'M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z', 'M3.27 6.96L12 12.01l8.73-5.05', 'M12 22.08V12'] },
+	trash:   { paths: ['M3 6h18', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'] },
+	upgrade: { paths: ['M12 19V5', 'M5 12l7-7 7 7'] }
+};
+
+function svgIcon(name, size) {
+	var spec = ICON_PATHS[name];
+	if (!spec) return document.createTextNode('');
+	var ns = 'http://www.w3.org/2000/svg';
+	var svg = document.createElementNS(ns, 'svg');
+	var px = String(size || 14);
+	svg.setAttribute('viewBox', '0 0 24 24');
+	svg.setAttribute('width', px);
+	svg.setAttribute('height', px);
+	svg.setAttribute('fill', spec.fill || 'none');
+	svg.setAttribute('stroke', spec.stroke || 'currentColor');
+	svg.setAttribute('stroke-width', '2');
+	svg.setAttribute('stroke-linecap', 'round');
+	svg.setAttribute('stroke-linejoin', 'round');
+	svg.setAttribute('aria-hidden', 'true');
+	svg.style.flexShrink = '0';
+	spec.paths.forEach(function(d) {
+		var p = document.createElementNS(ns, 'path');
+		p.setAttribute('d', d);
+		svg.appendChild(p);
+	});
+	return svg;
+}
+
+function ptyStatusNode(st) {
+	var running = !!(st && st.pty_running);
+	var dot = E('span', { 'class': 'oc-dot ' + (running ? 'oc-dot-g' : 'oc-dot-x') });
+	var text = running ? (_('Running') + ' (:' + (st.pty_port || '18793') + ')') : _('Stopped');
+	return E('span', { 'class': 'oc-pty-st' }, [dot, text]);
 }
 
 /* iframe 面板的占位提示：图标 + 主文案 + 可选副文案 */
@@ -80,7 +139,7 @@ function reloadButton() {
 		'class': 'oc-btn oc-btn-p',
 		'style': 'margin-top:10px',
 		'click': function() { window.location.reload(); }
-	}, ['🔄 ' + _('刷新')]);
+	}, [svgIcon('refresh'), _('Refresh')]);
 }
 
 /* 顶栏/结果区的一行状态文字 */
@@ -104,10 +163,11 @@ function resolveSurfaceBg() {
 var CSS = '\
 *,*::before,*::after{box-sizing:border-box}\
 #oc-app{margin:0;padding:16px 20px;width:100%;color:inherit;background:var(--oc-surface,transparent);border-radius:10px}\
-.oc-header{padding:4px 0 10px;display:flex;align-items:center;gap:10px}\
+.oc-header{padding:4px 0 10px;display:flex;align-items:center;gap:12px}\
 .oc-header h2{margin:0;font-size:20px;font-weight:600;color:inherit}\
 .oc-header .sub{font-size:11px;opacity:.5;margin-top:2px;letter-spacing:.3px}\
-.oc-header>*,.oc-header h2,.oc-header .sub{background:transparent!important;box-shadow:none!important;border:none!important;border-radius:0!important;padding:0!important;margin:0!important}\
+.oc-header>:not(.oc-logo),.oc-header h2,.oc-header .sub{background:transparent!important;box-shadow:none!important;border:none!important;border-radius:0!important;padding:0!important;margin:0!important}\
+.oc-logo{width:44px;height:44px;display:block;flex-shrink:0;background:transparent!important;border:none!important;box-shadow:none!important;padding:0!important;margin:0!important}\
 .oc-tabs{display:flex;border-bottom:2px solid currentColor;border-bottom-color:rgba(128,128,128,.25);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}\
 .oc-tabs::-webkit-scrollbar{display:none}\
 .oc-tab{padding:10px 18px;font-size:13px;font-weight:500;opacity:.6;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s;white-space:nowrap;user-select:none;color:inherit}\
@@ -127,16 +187,17 @@ var CSS = '\
 .oc-badge-off{background:rgba(128,128,128,.14);color:inherit;opacity:.7;border:1px solid rgba(128,128,128,.22)}\
 .oc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;flex-shrink:0}\
 .oc-dot-g{background:#2e9a45}.oc-dot-r{background:#d93848}.oc-dot-y{background:#d97706}.oc-dot-x{background:#9e9e9e}\
+.oc-pty-st{display:inline-flex;align-items:center}\
 .oc-info{border:1px solid rgba(128,128,128,.2);border-radius:10px;padding:0;overflow:hidden;margin-bottom:20px}\
 .oc-info-title{padding:12px 18px;font-size:13px;font-weight:600;opacity:.7;border-bottom:1px solid rgba(128,128,128,.15)}\
 .oc-info table{width:100%;border-collapse:collapse}\
 .oc-info tr,.oc-info tr:nth-of-type(2n){background:transparent!important}\
 .oc-info td{padding:8px 16px;font-size:13px;border-bottom:1px solid rgba(128,128,128,.1)}\
 .oc-info tr:last-child td{border-bottom:none}\
-.oc-info td:first-child{width:100px;opacity:.6;font-weight:500}\
+.oc-info td:first-child{width:145px;opacity:.6;font-weight:500}\
 .oc-info td:last-child{word-break:break-all}\
 .oc-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}\
-.oc-btn{padding:8px 16px;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}\
+.oc-btn{padding:8px 16px;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px;line-height:1.3}\
 .oc-btn:hover{filter:brightness(.93)}\
 .oc-btn:active{transform:scale(.97)}\
 .oc-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;filter:none}\
@@ -148,7 +209,7 @@ var CSS = '\
 .oc-btn-r{background:#1565c0;color:#fff;box-shadow:0 2px 6px rgba(21,101,192,.35)}\
 .oc-btn-r:hover{background:#1976d2}\
 .oc-btn-g{border:1px solid rgba(128,128,128,.3);color:inherit;background:transparent}\
-.oc-btn-icon{padding:6px 10px;font-size:16px;line-height:1;min-width:unset}\
+.oc-btn-icon{padding:8px 10px;min-width:unset}\
 .oc-log-wrap{margin-top:16px;display:none}\
 .oc-log-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}\
 .oc-log-hdr span{font-weight:600;font-size:13px;opacity:.7}\
@@ -163,7 +224,7 @@ var CSS = '\
 .oc-form-body{padding:6px 18px}\
 .oc-form-row{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid rgba(128,128,128,.1)}\
 .oc-form-row:last-child{border-bottom:none}\
-.oc-form-lbl{width:120px;font-size:13px;font-weight:500;opacity:.7;flex-shrink:0}\
+.oc-form-lbl{width:165px;font-size:13px;font-weight:500;opacity:.7;flex-shrink:0}\
 .oc-form-ctl{flex:1;min-width:0}\
 .oc-form-ctl input,.oc-form-ctl select{padding:7px 10px;border:1px solid rgba(128,128,128,.3);border-radius:6px;font-size:13px;width:100%;max-width:260px;outline:none;transition:border-color .2s;background:transparent;color:inherit}\
 .oc-form-ctl select option{background:var(--oc-surface,var(--background-color-high,#fff));color:inherit}\
@@ -207,10 +268,11 @@ var CSS = '\
 .oc-form-lbl{width:auto}\
 .oc-form-ctl input,.oc-form-ctl select{max-width:100%}\
 .oc-iframe-wrap iframe{height:400px}\
-.oc-info td:first-child{width:80px}\
+.oc-info td:first-child{width:108px}\
 }\
 @media(max-width:420px){\
 .oc-header{padding:6px 0}\
+.oc-logo{width:36px;height:36px}\
 .oc-header h2{font-size:15px}\
 .oc-tab{padding:9px 14px;font-size:12px}\
 .oc-btn{padding:6px 10px;font-size:12px}\
@@ -274,7 +336,7 @@ return view.extend({
 			logoNode(),
 			E('div', {}, [
 				E('h2', {}, ['OpenClaw AI Gateway']),
-				E('div', { 'class': 'sub' }, [_('OpenWrt 路由器智能 AI 网关')])
+				E('div', { 'class': 'sub' }, [_('Intelligent AI routing on your OpenWrt router')])
 			])
 		]);
 	},
@@ -283,10 +345,10 @@ return view.extend({
 	_tabBar: function() {
 		var self = this;
 		var tabs = [
-			['overview', _('概况')],
-			['settings', _('设置')],
-			['console',  _('Web 控制台')],
-			['terminal', _('配置终端')]
+			['overview', _('Overview')],
+			['settings', _('Settings')],
+			['console',  _('Web Console')],
+			['terminal', _('Config Terminal')]
 		];
 		var bar = E('div', { 'class': 'oc-tabs' });
 		tabs.forEach(function(t) {
@@ -320,10 +382,10 @@ return view.extend({
 		return E('div', { 'class': 'oc-panel', 'data-panel': 'overview' }, [
 			/* Status Cards */
 			E('div', { 'class': 'oc-cards' }, [
-				this._card('status',  _('服务状态'), this._badge(st)),
-				this._card('port',    _('网关端口'),   st.port || '18789', true),
-				this._card('memory',  _('内存'),       fmtMem(st.memory_kb), true),
-				this._card('uptime',  _('运行时间'),   st.uptime || '-', true)
+				this._card('status',  _('Service Status'), this._badge(st)),
+				this._card('port',    _('Gateway Port'),   st.port || '18789', true),
+				this._card('memory',  _('Memory'),         fmtMem(st.memory_kb), true),
+				this._card('uptime',  _('Uptime'),         st.uptime || '-', true)
 			]),
 			/* Version Info */
 			this._infoTable(st),
@@ -342,37 +404,40 @@ return view.extend({
 	},
 
 	_badge: function(st) {
-		var state = ['oc-badge-off', 'oc-dot-x', _('未知')];
-		if (!st || !st.enabled) state = ['oc-badge-off', 'oc-dot-x', _('未知')];
-		else if ((st.mode || 'remote') === 'remote') state = ['oc-badge-run', 'oc-dot-g', _('远端模式')];
-		else if (st.enabled !== '1') state = ['oc-badge-off', 'oc-dot-x', _('已禁用')];
-		else if (st.gateway_running) state = ['oc-badge-run', 'oc-dot-g', _('运行中')];
-		else if (st.gateway_starting) state = ['oc-badge-start', 'oc-dot-y', _('启动中')];
-		else state = ['oc-badge-stop', 'oc-dot-r', _('已停止')];
+		var state = ['oc-badge-off', 'oc-dot-x', _('Unknown')];
+		if (!st || !st.enabled) state = ['oc-badge-off', 'oc-dot-x', _('Unknown')];
+		else if ((st.mode || 'remote') === 'remote') state = ['oc-badge-run', 'oc-dot-g', _('Remote Mode')];
+		else if (st.enabled !== '1') state = ['oc-badge-off', 'oc-dot-x', _('Disabled')];
+		else if (st.gateway_running) state = ['oc-badge-run', 'oc-dot-g', _('Running')];
+		else if (st.gateway_starting) state = ['oc-badge-start', 'oc-dot-y', _('Starting')];
+		else state = ['oc-badge-stop', 'oc-dot-r', _('Stopped')];
 		var dot = state[1] ? E('span', { 'class': 'oc-dot ' + state[1] }) : '';
 		return E('span', { 'class': 'oc-badge ' + state[0] }, [dot, state[2]]);
 	},
 
 	_infoTable: function(st) {
 		var rows = [
-			[_('运行模式'),       'oc-i-mode',     modeLabel(st.mode || 'remote')],
-			[_('Node.js'),      'oc-i-node',     st.node_version || _('未安装')],
-			[_('OpenClaw'),     'oc-i-oc',       st.oc_version || _('未安装')],
-			[_('插件'),          'oc-i-plugin',   st.plugin_version || '-'],
-			[_('活动模型'),       'oc-i-model',    st.active_model || '-'],
-			[_('消息渠道'),       'oc-i-channels', st.channels || '-'],
-			[_('PID'),          'oc-i-pid',      st.pid || '-'],
-			[_('配置终端'),       'oc-i-pty',      st.pty_running ? '✅ ' + _('运行中') + ' (:' + (st.pty_port || '18793') + ')' : '⏹ ' + _('已停止')]
+			[_('Run Mode'),        'oc-i-mode',     modeLabel(st.mode || 'remote')],
+			['Node.js',            'oc-i-node',     st.node_version || _('Not installed')],
+			['OpenClaw',           'oc-i-oc',       st.oc_version || _('Not installed')],
+			[_('Plugin'),          'oc-i-plugin',   st.plugin_version || '-'],
+			[_('Active Model'),    'oc-i-model',    st.active_model || '-'],
+			[_('Channels'),        'oc-i-channels', st.channels || '-'],
+			['PID',                'oc-i-pid',      st.pid || '-'],
+			[_('Config Terminal'), 'oc-i-pty',      ptyStatusNode(st)]
 		];
 		var tbody = E('tbody');
 		rows.forEach(function(r) {
+			var td = E('td', { 'id': r[1] });
+			if (r[2] instanceof Node) td.appendChild(r[2]);
+			else td.textContent = r[2];
 			tbody.appendChild(E('tr', {}, [
 				E('td', {}, [r[0]]),
-				E('td', { 'id': r[1] }, [r[2]])
+				td
 			]));
 		});
 		return E('div', { 'class': 'oc-info' }, [
-			E('div', { 'class': 'oc-info-title' }, [_('系统信息')]),
+			E('div', { 'class': 'oc-info-title' }, [_('System Information')]),
 			E('table', {}, [tbody])
 		]);
 	},
@@ -385,22 +450,22 @@ return view.extend({
 		wrap.appendChild(E('button', {
 			'class': 'oc-btn oc-btn-s', 'id': 'oc-btn-start',
 			'click': function() { self._svcCtl('start'); }
-		}, ['▶ ' + _('启动')]));
+		}, [svgIcon('play'), _('Start')]));
 
 		wrap.appendChild(E('button', {
 			'class': 'oc-btn oc-btn-d', 'id': 'oc-btn-stop',
 			'click': function() { self._svcCtl('stop'); }
-		}, ['⏹ ' + _('停止')]));
+		}, [svgIcon('stop'), _('Stop')]));
 
 		wrap.appendChild(E('button', {
 			'class': 'oc-btn oc-btn-r', 'id': 'oc-btn-restart',
 			'click': function() { self._svcCtl('restart'); }
-		}, ['🔄 ' + _('重启')]));
+		}, [svgIcon('refresh'), _('Restart')]));
 
 		/* 设置齿轮：放低频操作（检查更新 / 源码安装 / 卸载） */
 		var gearWrap = E('div', { 'class': 'oc-more-wrap' });
 		gearWrap.appendChild(E('button', {
-			'class': 'oc-btn oc-btn-g oc-btn-icon', 'title': _('更多操作'),
+			'class': 'oc-btn oc-btn-g oc-btn-icon', 'title': _('More Actions'),
 			'click': function(ev) {
 				ev.stopPropagation();
 				var m = document.getElementById('oc-more-menu');
@@ -415,13 +480,13 @@ return view.extend({
 				m.style.left = 'auto';
 				m.style.right = Math.max(8, window.innerWidth - rect.right) + 'px';
 			}
-		}, ['⚙']));
+		}, [svgIcon('gear', 15)]));
 
 		gearWrap.appendChild(E('div', { 'class': 'oc-more-menu', 'id': 'oc-more-menu' }, [
-			E('div', { 'class': 'oc-more-item', 'id': 'oc-btn-update', 'click': function() { self._closeMenu(); self._checkUpdate(); } }, ['🔍 ' + _('检查插件更新')]),
-			E('div', { 'class': 'oc-more-item oc-advanced', 'id': 'oc-btn-source-setup', 'click': function() { self._closeMenu(); self._showSetupDialog(); } }, ['📦 ' + _('源码安装（高级）')]),
+			E('div', { 'class': 'oc-more-item', 'id': 'oc-btn-update', 'click': function() { self._closeMenu(); self._checkUpdate(); } }, [svgIcon('search'), E('span', {}, [_('Check Plugin Updates')])]),
+			E('div', { 'class': 'oc-more-item oc-advanced', 'id': 'oc-btn-source-setup', 'click': function() { self._closeMenu(); self._showSetupDialog(); } }, [svgIcon('pkg'), E('span', {}, [_('Source Install (Advanced)')])]),
 			E('div', { 'class': 'oc-more-sep' }),
-			E('div', { 'class': 'oc-more-item', 'click': function() { self._closeMenu(); self._uninstall(); } }, ['🗑️ ' + _('卸载')])
+			E('div', { 'class': 'oc-more-item', 'click': function() { self._closeMenu(); self._uninstall(); } }, [svgIcon('trash'), E('span', {}, [_('Uninstall')])])
 		]));
 
 		wrap.appendChild(gearWrap);
@@ -436,7 +501,7 @@ return view.extend({
 	_logViewer: function() {
 		return E('div', { 'class': 'oc-log-wrap', 'id': 'oc-log-wrap' }, [
 			E('div', { 'class': 'oc-log-hdr' }, [
-				E('span', { 'id': 'oc-log-title' }, ['📋 ' + _('日志')]),
+				E('span', { 'id': 'oc-log-title' }, [_('Log')]),
 				E('span', { 'class': 'oc-log-st', 'id': 'oc-log-st' })
 			]),
 			E('pre', { 'class': 'oc-log', 'id': 'oc-log' }),
@@ -457,28 +522,28 @@ return view.extend({
 
 		return E('div', { 'class': 'oc-panel', 'data-panel': 'settings' }, [
 			E('div', { 'class': 'oc-form' }, [
-				E('div', { 'class': 'oc-form-title' }, [_('基本设置')]),
+				E('div', { 'class': 'oc-form-title' }, [_('Basic Settings')]),
 				E('div', { 'class': 'oc-form-body' }, [
-					this._formRow(_('运行模式'), this._select('oc-f-mode', mode, [
-						['remote', _('远端 Gateway（推荐）')],
-						['source', _('源码本机（高级）')],
-						['local', _('预置本机运行时')]
+					this._formRow(_('Run Mode'), this._select('oc-f-mode', mode, [
+						['remote', _('Remote Gateway (Recommended)')],
+						['source', _('Source Local (Advanced)')],
+						['local', _('Bundled Local Runtime')]
 					])),
-					this._formRow(_('远端地址'), this._input('oc-f-remote-url', remoteUrl, 'text', _('例如: http://192.168.3.10:18789/'))),
-					this._formRow(_('远端 Token'), this._input('oc-f-remote-token', remoteToken, 'password', _('远端 Gateway 的 token，可留空'))),
-					this._formRow(_('启用本机服务'), this._toggle('oc-f-enabled', enabled)),
-					this._formRow(_('网关端口'), this._input('oc-f-port', port, 'number', _('默认: 18789'))),
-					this._formRow(_('监听接口'), this._select('oc-f-bind', bind, [
+					this._formRow(_('Remote URL'), this._input('oc-f-remote-url', remoteUrl, 'text', _('e.g. http://192.168.3.10:18789/'))),
+					this._formRow(_('Remote Token'), this._input('oc-f-remote-token', remoteToken, 'password', _('Remote Gateway token, may be left empty'))),
+					this._formRow(_('Enable Local Service'), this._toggle('oc-f-enabled', enabled)),
+					this._formRow(_('Gateway Port'), this._input('oc-f-port', port, 'number', _('Default: 18789'))),
+					this._formRow(_('Listen Interface'), this._select('oc-f-bind', bind, [
 						['lan', 'LAN'],
 						['loopback', 'Loopback'],
-						['all', _('所有接口')]
+						['all', _('All Interfaces')]
 					])),
-					this._formRow(_('PTY 端口'), this._input('oc-f-pty-port', ptyPort, 'number', _('默认: 18793')))
+					this._formRow(_('PTY Port'), this._input('oc-f-pty-port', ptyPort, 'number', _('Default: 18793')))
 				])
 			]),
 			E('div', { 'class': 'oc-actions' }, [
-				E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { self._saveSettings(); } }, ['💾 ' + _('保存并应用')]),
-				E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { location.reload(); } }, [_('重置')])
+				E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { self._saveSettings(); } }, [svgIcon('save'), _('Save & Apply')]),
+				E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { location.reload(); } }, [_('Reset')])
 			])
 		]);
 	},
@@ -544,7 +609,7 @@ return view.extend({
 					'loading': 'lazy'
 				}));
 			} else {
-				container.replaceChildren(iframeMsg('🖥️', _('当前为远端 Gateway 模式。'), _('请在设置中填写有效的 http(s) 远端地址后打开控制台。')));
+				container.replaceChildren(iframeMsg('🖥️', _('Remote Gateway mode is active.'), _('Enter a valid http(s) remote URL in Settings to open the console.')));
 			}
 		} else if (st.gateway_running) {
 			var proto = window.location.protocol;
@@ -552,7 +617,7 @@ return view.extend({
 			var base = proto + '//' + host + ':' + (st.port || '18789') + '/';
 
 			/* 先加载占位，再异步拿 token 拼到 URL，避免登录弹窗 */
-			container.replaceChildren(iframeMsg('⏳', _('正在连接...')));
+			container.replaceChildren(iframeMsg('⏳', _('Connecting...')));
 			callHelper(['get_token']).then(function(tok) {
 				var url = base;
 				if (tok && tok.token) url += '?token=' + encodeURIComponent(tok.token);
@@ -565,7 +630,7 @@ return view.extend({
 				}));
 			});
 		} else {
-			container.replaceChildren(iframeMsg('🖥️', _('Web 控制台不可用。'), _('请先启动 OpenClaw 服务。')));
+			container.replaceChildren(iframeMsg('🖥️', _('Web console is not available.'), _('Please start the OpenClaw service first.')));
 		}
 	},
 
@@ -589,18 +654,23 @@ return view.extend({
 		this._terminalSig = sig;
 
 		if (mode === 'remote') {
-			container.replaceChildren(iframeMsg('⌨️', _('远端模式不启动本机配置终端。'), _('需要终端时请在远端 Gateway 主机上操作。')));
+			container.replaceChildren(iframeMsg('⌨️', _('Remote mode does not start a local config terminal.'), _('Use a terminal on the remote Gateway host instead.')));
 		} else if (st.pty_running) {
 			var proto = window.location.protocol;
 			var host = window.location.hostname;
 			var targetPort = (proto === 'https:') ? (ptyPort + 1) : ptyPort;
 			var url = proto + '//' + host + ':' + targetPort + '/';
+			var lang = currentLang();
 
 			/* Load PTY token then build iframe */
-			container.replaceChildren(iframeMsg('⏳', _('正在连接配置终端...')));
+			container.replaceChildren(iframeMsg('⏳', _('Connecting to config terminal...')));
 			callHelper(['get_token']).then(function(tok) {
+				var qs = [];
 				if (tok && tok.pty_token)
-					url += '?pty_token=' + encodeURIComponent(tok.pty_token);
+					qs.push('pty_token=' + encodeURIComponent(tok.pty_token));
+				if (lang)
+					qs.push('lang=' + encodeURIComponent(lang));
+				if (qs.length) url += '?' + qs.join('&');
 				container.replaceChildren(E('iframe', {
 					'src': url,
 					'allow': 'clipboard-read; clipboard-write',
@@ -609,7 +679,7 @@ return view.extend({
 				}));
 			});
 		} else {
-			container.replaceChildren(iframeMsg('⌨️', _('配置终端未运行。'), _('请先启动 OpenClaw 服务。')));
+			container.replaceChildren(iframeMsg('⌨️', _('Config terminal is not running.'), _('Please start the OpenClaw service first.')));
 		}
 	},
 
@@ -639,18 +709,19 @@ return view.extend({
 		/* Info rows */
 		var map = {
 			'oc-i-mode': modeLabel(st.mode || 'remote'),
-			'oc-i-node': st.node_version || _('未安装'),
-			'oc-i-oc': st.oc_version || _('未安装'),
+			'oc-i-node': st.node_version || _('Not installed'),
+			'oc-i-oc': st.oc_version || _('Not installed'),
 			'oc-i-plugin': st.plugin_version || '-',
 			'oc-i-model': st.active_model || '-',
 			'oc-i-channels': st.channels || '-',
-			'oc-i-pid': st.pid || '-',
-			'oc-i-pty': st.pty_running ? '✅ ' + _('运行中') + ' (:' + (st.pty_port || '18793') + ')' : '⏹ ' + _('已停止')
+			'oc-i-pid': st.pid || '-'
 		};
 		Object.keys(map).forEach(function(id) {
 			el = document.getElementById(id);
 			if (el) el.textContent = map[id];
 		});
+		el = document.getElementById('oc-i-pty');
+		if (el) el.replaceChildren(ptyStatusNode(st));
 		/* Button states */
 		var startBtn = document.getElementById('oc-btn-start');
 		var stopBtn = document.getElementById('oc-btn-stop');
@@ -668,18 +739,18 @@ return view.extend({
 	_svcCtl: function(action) {
 		var self = this;
 		if (this._st && (this._st.mode || 'remote') === 'remote') {
-			ui.showModal(_('远端模式'), [
-				E('p', {}, [_('当前是远端 Gateway 模式，路由器上没有本机 OpenClaw 服务可启动或停止。')]),
-				E('p', {}, [_('如需控制本机服务，请先在设置中切换到“源码本机”或“预置本机运行时”，并确认设备资源充足。')]),
+			ui.showModal(_('Remote Mode'), [
+				E('p', {}, [_('Remote Gateway mode is active — there is no local OpenClaw service on the router to start or stop.')]),
+				E('p', {}, [_('To control a local service, switch to "Source Local" or "Bundled Local Runtime" in Settings and make sure the device has enough resources.')]),
 				E('div', { 'style': 'display:flex;gap:10px;justify-content:flex-end;margin-top:16px' }, [
-					E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('关闭')]),
-					E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._switchTab('settings'); } }, [_('去设置')])
+					E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('Close')]),
+					E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._switchTab('settings'); } }, [_('Go to Settings')])
 				])
 			]);
 			return Promise.resolve();
 		}
-		ui.showModal(_('服务控制'), [
-			E('p', {}, [_('正在执行: ') + action + '...']),
+		ui.showModal(_('Service Control'), [
+			E('p', {}, [_('Executing: ') + action + '...']),
 			E('div', { 'class': 'spinning' })
 		]);
 		var prep = Promise.resolve();
@@ -702,7 +773,7 @@ return view.extend({
 			ui.hideModal();
 		}).catch(function(e) {
 			ui.hideModal();
-			ui.addNotification(null, E('p', {}, [_('错误: ') + (e.message || e)]));
+			ui.addNotification(null, E('p', {}, [_('Error: ') + (e.message || e)]));
 		});
 	},
 
@@ -711,27 +782,27 @@ return view.extend({
 		var self = this;
 		var choice = 'stable';
 
-		ui.showModal('📦 ' + _('源码安装（高级）'), [
+		ui.showModal(_('Source Install (Advanced)'), [
 			E('div', { 'id': 'oc-setup-dlg' }, [
-				E('p', {}, [_('源码安装会下载 Node.js 与 npm 包，对存储、内存和 swap 要求较高。资源预检不通过时会拒绝安装。')]),
-				E('p', { 'style': 'color:#d93848' }, [_('安装完成后不会自动启用或启动本机服务，需要你手动切换并确认。')]),
+				E('p', {}, [_('Source install downloads Node.js and npm packages and requires plenty of storage, memory and swap. Installation is refused if the resource pre-check fails.')]),
+				E('p', { 'style': 'color:#d93848' }, [_('After installation the local service is not enabled or started automatically — you must switch and confirm manually.')]),
 				E('div', {
 					'class': 'oc-dialog-opt sel', 'id': 'oc-opt-stable',
 					'click': function() { choice = 'stable'; self._selOpt('stable'); }
 				}, [
-					E('strong', {}, ['✅ ' + _('稳定版（推荐）')]),
-					E('small', {}, [_('经过测试验证，兼容性好')])
+					E('strong', {}, [_('Stable (Recommended)')]),
+					E('small', {}, [_('Tested and verified for compatibility')])
 				]),
 				E('div', {
 					'class': 'oc-dialog-opt', 'id': 'oc-opt-latest',
 					'click': function() { choice = 'latest'; self._selOpt('latest'); }
 				}, [
-					E('strong', {}, ['🆕 ' + _('最新版')]),
-					E('small', {}, ['⚠️ ' + _('最新 npm 发布版，可能存在未测试问题')])
+					E('strong', {}, [_('Latest')]),
+					E('small', {}, [_('Latest npm release, may have untested issues')])
 				]),
 				E('div', { 'class': 'oc-dialog-btns' }, [
-					E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('取消')]),
-					E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._doSetup(choice); } }, [_('安装')])
+					E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('Cancel')]),
+					E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._doSetup(choice); } }, [_('Install')])
 				])
 			])
 		]);
@@ -748,16 +819,16 @@ return view.extend({
 		var self = this;
 		callHelper(['preflight_setup']).then(function(pre) {
 			if (!pre || pre.status !== 'ok') {
-				ui.addNotification(null, E('p', {}, [_('源码安装预检失败: ') + ((pre && pre.message) || _('资源不足'))]));
+				ui.addNotification(null, E('p', {}, [_('Source install pre-check failed: ') + ((pre && pre.message) || _('Insufficient resources'))]));
 				return;
 			}
 			if (pre.level === 'warn') {
-				ui.showModal(_('资源预检警告'), [
-					E('p', {}, [pre.message || _('当前设备资源偏紧。')]),
-					E('p', {}, [_('推荐继续使用远端 Gateway 模式。确认后才会开始源码安装。')]),
+				ui.showModal(_('Resource Pre-check Warning'), [
+					E('p', {}, [pre.message || _('Device resources are tight.')]),
+					E('p', {}, [_('Recommendation: keep using Remote Gateway mode. Source install starts only after your confirmation.')]),
 					E('div', { 'style': 'display:flex;gap:10px;justify-content:flex-end;margin-top:16px' }, [
-						E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('取消')]),
-						E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._startSetup(version); } }, [_('继续源码安装')])
+						E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('Cancel')]),
+						E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._startSetup(version); } }, [_('Continue Source Install')])
 					])
 				]);
 				return;
@@ -774,22 +845,22 @@ return view.extend({
 		var resultEl = document.getElementById('oc-log-result');
 
 		if (logWrap) logWrap.style.display = 'block';
-		if (logEl) logEl.textContent = _('开始安装') + ' (' + version + ')...\n';
-		if (stEl) stEl.replaceChildren(statusSpan('#1565c0', '⏳ ' + _('安装中...')));
+		if (logEl) logEl.textContent = _('Starting installation') + ' (' + version + ')...\n';
+		if (stEl) stEl.replaceChildren(statusSpan('#1565c0', _('Installing...')));
 		if (resultEl) { resultEl.replaceChildren(); resultEl.className = ''; }
 
 		callHelper(['setup', version]).then(function(r) {
 			if (r && r.status === 'error') {
-				if (stEl) stEl.replaceChildren(statusSpan('#d93848', '❌ ' + _('预检失败')));
-				if (logEl) logEl.textContent += (r.message || _('资源不足')) + '\n';
+				if (stEl) stEl.replaceChildren(statusSpan('#d93848', _('Pre-check failed')));
+				if (logEl) logEl.textContent += (r.message || _('Insufficient resources')) + '\n';
 				return;
 			}
 			self._pollJobLog('setup_log', {
-				running: _('安装中...'),
-				doneBadge: _('完成'),
-				doneTitle: '🎉 ' + _('安装成功！'),
-				doneSub: _('已切换为源码模式，但未自动启用或启动本机服务。确认资源后可在设置中启用。'),
-				failMsg: '❌ ' + _('安装失败，请查看上方日志了解详情。')
+				running: _('Installing...'),
+				doneBadge: _('Complete'),
+				doneTitle: _('Installation successful!'),
+				doneSub: _('Switched to source mode, but the local service was not enabled or started. Enable it in Settings after checking resources.'),
+				failMsg: _('Installation failed. Check the log above for details.')
 			});
 		});
 	},
@@ -815,10 +886,10 @@ return view.extend({
 
 				if (r.state === 'running') {
 					idleCount = 0;
-					if (stEl) stEl.replaceChildren(statusSpan('#1565c0', '⏳ ' + labels.running));
+					if (stEl) stEl.replaceChildren(statusSpan('#1565c0', labels.running));
 				} else if (r.state === 'success') {
 					clearInterval(self._jobTimer);
-					if (stEl) stEl.replaceChildren(statusSpan('#2e9a45', '✅ ' + labels.doneBadge));
+					if (stEl) stEl.replaceChildren(statusSpan('#2e9a45', labels.doneBadge));
 					if (resultEl) {
 						resultEl.className = 'oc-log-result oc-log-ok';
 						var nodes = [E('strong', {}, [labels.doneTitle])];
@@ -830,7 +901,7 @@ return view.extend({
 					}
 				} else if (r.state === 'failed') {
 					clearInterval(self._jobTimer);
-					if (stEl) stEl.replaceChildren(statusSpan('#d93848', '❌ ' + _('失败')));
+					if (stEl) stEl.replaceChildren(statusSpan('#d93848', _('Failed')));
 					if (resultEl && labels.failMsg) {
 						resultEl.className = 'oc-log-result oc-log-fail';
 						resultEl.textContent = labels.failMsg;
@@ -846,23 +917,24 @@ return view.extend({
 	_checkUpdate: function() {
 		var self = this;
 		var btn = document.getElementById('oc-btn-update');
-		if (btn) btn.textContent = '🔍 ' + _('检查中...');
+		var label = btn && btn.querySelector('span');
+		if (label) label.textContent = _('Checking...');
 
 		callHelper(['check_update']).then(function(r) {
-			if (btn) btn.textContent = '🔍 ' + _('检查插件更新');
+			if (label) label.textContent = _('Check Plugin Updates');
 			if (r.plugin_has_update) {
-				ui.showModal(_('有可用更新'), [
-					E('p', {}, [_('当前版本: ') + (r.plugin_current || '-')]),
-					E('p', {}, [_('最新版本: ') + (r.plugin_latest || '-')]),
+				ui.showModal(_('Update Available'), [
+					E('p', {}, [_('Current: ') + (r.plugin_current || '-')]),
+					E('p', {}, [_('Latest: ') + (r.plugin_latest || '-')]),
 					r.release_notes ? E('pre', { 'class': 'oc-release-notes' }, [r.release_notes]) : E('span'),
 					E('div', { 'style': 'display:flex;gap:10px;justify-content:flex-end;margin-top:16px' }, [
-						E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('稍后')]),
-						E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._doUpgrade(r.plugin_latest); } }, ['⬆️ ' + _('升级')])
+						E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('Later')]),
+						E('button', { 'class': 'oc-btn oc-btn-p', 'click': function() { ui.hideModal(); self._doUpgrade(r.plugin_latest); } }, [svgIcon('upgrade'), _('Upgrade')])
 					])
 				]);
 			} else {
 				var cur = r && r.plugin_current ? ' (' + r.plugin_current + ')' : '';
-				ui.addNotification(null, E('p', {}, ['✅ ' + _('已是最新版本') + cur]));
+				ui.addNotification(null, E('p', {}, [_('Already up to date') + cur]));
 			}
 		});
 	},
@@ -874,21 +946,21 @@ return view.extend({
 		var stEl = document.getElementById('oc-log-st');
 		var resultEl = document.getElementById('oc-log-result');
 		if (logWrap) logWrap.style.display = 'block';
-		if (logEl) logEl.textContent = _('正在升级到 ') + version + '...\n';
-		if (stEl) stEl.replaceChildren(statusSpan('#1565c0', '⏳ ' + _('升级中...')));
+		if (logEl) logEl.textContent = _('Upgrading to ') + version + '...\n';
+		if (stEl) stEl.replaceChildren(statusSpan('#1565c0', _('Upgrading...')));
 		if (resultEl) { resultEl.replaceChildren(); resultEl.className = ''; }
 
 		callHelper(['plugin_upgrade', version]).then(function(r) {
 			if (r && r.status === 'error') {
-				if (stEl) stEl.replaceChildren(statusSpan('#d93848', '❌ ' + _('失败')));
-				if (logEl) logEl.textContent += (r.message || _('升级启动失败')) + '\n';
+				if (stEl) stEl.replaceChildren(statusSpan('#d93848', _('Failed')));
+				if (logEl) logEl.textContent += (r.message || _('Upgrade failed to start')) + '\n';
 				return;
 			}
 			self._pollJobLog('plugin_upgrade_log', {
-				running: _('升级中...'),
-				doneBadge: _('升级完成'),
-				doneTitle: '🎉 ' + _('升级成功！'),
-				failMsg: '❌ ' + _('插件升级失败，请查看上方日志。')
+				running: _('Upgrading...'),
+				doneBadge: _('Upgrade complete'),
+				doneTitle: _('Upgrade successful!'),
+				failMsg: _('Plugin upgrade failed. Check the log above.')
 			});
 		});
 	},
@@ -896,22 +968,22 @@ return view.extend({
 	/* ═══ Uninstall ═══ */
 	_uninstall: function() {
 		var self = this;
-		ui.showModal(_('确认卸载'), [
+		ui.showModal(_('Confirm Uninstall'), [
 			E('p', { 'style': 'color:#c62828' }, [
-				'⚠️ ' + _('这将删除 Node.js、OpenClaw 运行时及所有相关数据。')
+				_('This will remove Node.js, OpenClaw runtime, and all related data.')
 			]),
-			E('p', {}, [_('此操作不可撤销。')]),
+			E('p', {}, [_('This action cannot be undone.')]),
 			E('div', { 'style': 'display:flex;gap:10px;justify-content:flex-end;margin-top:16px' }, [
-				E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('取消')]),
+				E('button', { 'class': 'oc-btn oc-btn-g', 'click': function() { ui.hideModal(); } }, [_('Cancel')]),
 				E('button', { 'class': 'oc-btn oc-btn-d', 'click': function() {
 					ui.hideModal();
-					ui.showModal(_('卸载中...'), [E('div', { 'class': 'spinning' })]);
+					ui.showModal(_('Uninstalling...'), [E('div', { 'class': 'spinning' })]);
 					callHelper(['uninstall']).then(function() {
 						ui.hideModal();
-						ui.addNotification(null, E('p', {}, ['✅ ' + _('环境已成功卸载')]));
+						ui.addNotification(null, E('p', {}, [_('Environment uninstalled successfully')]));
 						return self._poll();
 					});
-				} }, ['🗑️ ' + _('确认卸载')])
+				} }, [svgIcon('trash'), _('Confirm Uninstall')])
 			])
 		]);
 	},
@@ -928,16 +1000,16 @@ return view.extend({
 		var ptyPort = document.getElementById('oc-f-pty-port');
 
 		if (port && !validPort(port.value)) {
-			ui.addNotification(null, E('p', {}, [_('网关端口必须是 1-65535 之间的数字')]));
+			ui.addNotification(null, E('p', {}, [_('Gateway port must be a number between 1 and 65535')]));
 			return Promise.resolve();
 		}
 		if (ptyPort && !validPort(ptyPort.value)) {
-			ui.addNotification(null, E('p', {}, [_('PTY 端口必须是 1-65535 之间的数字')]));
+			ui.addNotification(null, E('p', {}, [_('PTY port must be a number between 1 and 65535')]));
 			return Promise.resolve();
 		}
 		var rawRemote = remoteUrl ? remoteUrl.value.trim() : '';
 		if (rawRemote && !buildTokenUrl(rawRemote, '', '')) {
-			ui.addNotification(null, E('p', {}, [_('远端地址格式无效，仅支持 http:// 或 https:// 地址')]));
+			ui.addNotification(null, E('p', {}, [_('Invalid remote URL — only http:// or https:// addresses are supported')]));
 			return Promise.resolve();
 		}
 
@@ -952,10 +1024,10 @@ return view.extend({
 		return uci.save().then(function() {
 			return uci.apply();
 		}).then(function() {
-			ui.addNotification(null, E('p', {}, ['✅ ' + _('设置已保存')]));
+			ui.addNotification(null, E('p', {}, [_('Settings saved successfully')]));
 			return self._poll();
 		}).catch(function(e) {
-			ui.addNotification(null, E('p', {}, [_('错误: ') + (e.message || e)]));
+			ui.addNotification(null, E('p', {}, [_('Error: ') + (e.message || e)]));
 		});
 	},
 

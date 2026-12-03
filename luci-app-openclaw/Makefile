@@ -4,7 +4,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-openclaw
-PKG_VERSION:=2026.11.30
+PKG_VERSION:=2026.12.03
 PKG_RELEASE:=1
 
 PKG_MAINTAINER:=kenzok8
@@ -69,6 +69,7 @@ define Package/$(PKG_NAME)/install
 	printf '%s\n' '$(PKG_VERSION)' > $(1)/usr/share/openclaw/VERSION
 
 	$(INSTALL_DIR) $(1)/www/luci-static/openclaw $(1)/www/luci-static/resources/view
+	$(INSTALL_DATA) ./htdocs/luci-static/openclaw/logo.svg $(1)/www/luci-static/openclaw/logo.svg
 	$(INSTALL_DATA) ./htdocs/luci-static/openclaw/icon_64.png $(1)/www/luci-static/openclaw/icon_64.png
 	$(INSTALL_DATA) ./htdocs/luci-static/resources/view/openclaw.js $(1)/www/luci-static/resources/view/openclaw.js
 

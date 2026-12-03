@@ -4,8 +4,14 @@ msgstr ""
 "Project-Id-Version: luci-app-openclaw\n"
 "Language: zh_Hans\n"
 
+msgid "AI gateway supporting 12+ model providers and multiple messaging channels."
+msgstr "支持 12+ 模型提供商和多种消息渠道的 AI 网关。"
+
 msgid "Active Model"
-msgstr "活跃模型"
+msgstr "活动模型"
+
+msgid "After installation the local service is not enabled or started automatically — you must switch and confirm manually."
+msgstr "安装完成后不会自动启用或启动本机服务，需要你手动切换并确认。"
 
 msgid "All Interfaces"
 msgstr "所有接口"
@@ -16,20 +22,23 @@ msgstr "已是最新版本"
 msgid "Basic Settings"
 msgstr "基本设置"
 
+msgid "Bundled Local Runtime"
+msgstr "预置本机运行时"
+
 msgid "Cancel"
 msgstr "取消"
 
 msgid "Channels"
-msgstr "渠道"
+msgstr "消息渠道"
 
-msgid "Check Update"
-msgstr "检查更新"
+msgid "Check Plugin Updates"
+msgstr "检查插件更新"
 
 msgid "Checking..."
 msgstr "检查中..."
 
-msgid "Choose Installation Version"
-msgstr "选择安装版本"
+msgid "Close"
+msgstr "关闭"
 
 msgid "Complete"
 msgstr "完成"
@@ -49,6 +58,12 @@ msgstr "确认卸载"
 msgid "Connecting to config terminal..."
 msgstr "正在连接配置终端..."
 
+msgid "Connecting..."
+msgstr "正在连接..."
+
+msgid "Continue Source Install"
+msgstr "继续源码安装"
+
 msgid "Current: "
 msgstr "当前版本："
 
@@ -58,11 +73,20 @@ msgstr "默认：18789"
 msgid "Default: 18793"
 msgstr "默认：18793"
 
+msgid "Device resources are tight."
+msgstr "当前设备资源偏紧。"
+
 msgid "Disabled"
 msgstr "已禁用"
 
+msgid "Enable Local Service"
+msgstr "启用本机服务"
+
 msgid "Enable Service"
 msgstr "启用服务"
+
+msgid "Enter a valid http(s) remote URL in Settings to open the console."
+msgstr "请在设置中填写有效的 http(s) 远端地址后打开控制台。"
 
 msgid "Environment uninstalled successfully"
 msgstr "环境已成功卸载"
@@ -76,14 +100,26 @@ msgstr "正在执行："
 msgid "Failed"
 msgstr "失败"
 
+msgid "Failed to check status"
+msgstr "状态检测失败"
+
+msgid "Gateway"
+msgstr "网关"
+
 msgid "Gateway Port"
 msgstr "网关端口"
 
+msgid "Gateway is not running. Please start the service first."
+msgstr "网关未运行，请先启动服务。"
+
+msgid "Gateway port must be a number between 1 and 65535"
+msgstr "网关端口必须是 1-65535 之间的数字"
+
+msgid "Go to Settings"
+msgstr "去设置"
+
 msgid "Install"
 msgstr "安装"
-
-msgid "Install Environment"
-msgstr "安装环境"
 
 msgid "Installation failed. Check the log above for details."
 msgstr "安装失败，请查看上方日志了解详情。"
@@ -94,8 +130,17 @@ msgstr "安装成功！"
 msgid "Installing..."
 msgstr "安装中..."
 
+msgid "Insufficient resources"
+msgstr "资源不足"
+
 msgid "Intelligent AI routing on your OpenWrt router"
-msgstr "路由器上的 AI 智能路由网关"
+msgstr "OpenWrt 路由器智能 AI 网关"
+
+msgid "Interactive terminal for OpenClaw configuration — AI models, messaging channels, health check."
+msgstr "OpenClaw 交互式配置终端 — 配置 AI 模型、消息渠道和健康检查。"
+
+msgid "Invalid remote URL — only http:// or https:// addresses are supported"
+msgstr "远端地址格式无效，仅支持 http:// 或 https:// 地址"
 
 msgid "Later"
 msgstr "稍后"
@@ -104,7 +149,7 @@ msgid "Latest"
 msgstr "最新版"
 
 msgid "Latest npm release, may have untested issues"
-msgstr "最新 npm 发行版，可能存在未测试的问题"
+msgstr "最新 npm 发布版，可能存在未测试问题"
 
 msgid "Latest: "
 msgstr "最新版本："
@@ -112,17 +157,17 @@ msgstr "最新版本："
 msgid "Listen Interface"
 msgstr "监听接口"
 
+msgid "Local runtime mode"
+msgstr "本机运行模式"
+
 msgid "Log"
 msgstr "日志"
 
 msgid "Memory"
 msgstr "内存"
 
-msgid "More"
-msgstr "更多"
-
-msgid "Node.js"
-msgstr "Node.js"
+msgid "More Actions"
+msgstr "更多操作"
 
 msgid "Not installed"
 msgstr "未安装"
@@ -130,32 +175,77 @@ msgstr "未安装"
 msgid "OpenClaw"
 msgstr "OpenClaw"
 
-msgid "Overview"
-msgstr "概览"
+msgid "OpenClaw Web UI — configure AI models, messaging channels, and interact with AI."
+msgstr "OpenClaw Web 控制台 — 配置 AI 模型、消息渠道并与 AI 交互。"
 
-msgid "PID"
-msgstr "进程号"
+msgid "Overview"
+msgstr "概况"
 
 msgid "PTY Port"
-msgstr "终端端口"
+msgstr "PTY 端口"
+
+msgid "PTY port must be a number between 1 and 65535"
+msgstr "PTY 端口必须是 1-65535 之间的数字"
 
 msgid "Please start the OpenClaw service first."
 msgstr "请先启动 OpenClaw 服务。"
 
+msgid "Please start the service first."
+msgstr "请先启动服务。"
+
 msgid "Plugin"
 msgstr "插件"
+
+msgid "Plugin upgrade failed. Check the log above."
+msgstr "插件升级失败，请查看上方日志。"
+
+msgid "Pre-check failed"
+msgstr "预检失败"
+
+msgid "Recommendation: keep using Remote Gateway mode. Source install starts only after your confirmation."
+msgstr "推荐继续使用远端 Gateway 模式。确认后才会开始源码安装。"
 
 msgid "Refresh"
 msgstr "刷新"
 
-msgid "Refresh the page to see updated status."
-msgstr "刷新页面查看最新状态。"
+msgid "Remote Gateway (Recommended)"
+msgstr "远端 Gateway（推荐）"
+
+msgid "Remote Gateway mode"
+msgstr "远端 Gateway 模式"
+
+msgid "Remote Gateway mode is active — there is no local OpenClaw service on the router to start or stop."
+msgstr "当前是远端 Gateway 模式，路由器上没有本机 OpenClaw 服务可启动或停止。"
+
+msgid "Remote Gateway mode is active."
+msgstr "当前为远端 Gateway 模式。"
+
+msgid "Remote Gateway token, may be left empty"
+msgstr "远端 Gateway 的 token，可留空"
+
+msgid "Remote Mode"
+msgstr "远端模式"
+
+msgid "Remote Token"
+msgstr "远端 Token"
+
+msgid "Remote URL"
+msgstr "远端地址"
+
+msgid "Remote mode does not start a local config terminal."
+msgstr "远端模式不启动本机配置终端。"
 
 msgid "Reset"
 msgstr "重置"
 
+msgid "Resource Pre-check Warning"
+msgstr "资源预检警告"
+
 msgid "Restart"
 msgstr "重启"
+
+msgid "Run Mode"
+msgstr "运行模式"
 
 msgid "Running"
 msgstr "运行中"
@@ -173,13 +263,28 @@ msgid "Settings"
 msgstr "设置"
 
 msgid "Settings saved successfully"
-msgstr "设置已成功保存"
+msgstr "设置已保存"
+
+msgid "Source (local) mode"
+msgstr "源码本机模式"
+
+msgid "Source Install (Advanced)"
+msgstr "源码安装（高级）"
+
+msgid "Source Local (Advanced)"
+msgstr "源码本机（高级）"
+
+msgid "Source install downloads Node.js and npm packages and requires plenty of storage, memory and swap. Installation is refused if the resource pre-check fails."
+msgstr "源码安装会下载 Node.js 与 npm 包，对存储、内存和 swap 要求较高。资源预检不通过时会拒绝安装。"
+
+msgid "Source install pre-check failed: "
+msgstr "源码安装预检失败："
 
 msgid "Stable (Recommended)"
 msgstr "稳定版（推荐）"
 
 msgid "Start"
-msgstr "启动客户端"
+msgstr "启动"
 
 msgid "Starting"
 msgstr "启动中"
@@ -187,29 +292,38 @@ msgstr "启动中"
 msgid "Starting installation"
 msgstr "开始安装"
 
+msgid "Status"
+msgstr "状态"
+
 msgid "Stop"
-msgstr "停止客户端"
+msgstr "停止"
 
 msgid "Stopped"
 msgstr "已停止"
+
+msgid "Switched to source mode, but the local service was not enabled or started. Enable it in Settings after checking resources."
+msgstr "已切换为源码模式，但未自动启用或启动本机服务。确认资源后可在设置中启用。"
 
 msgid "System Information"
 msgstr "系统信息"
 
 msgid "Tested and verified for compatibility"
-msgstr "已测试并验证兼容性"
+msgstr "经过测试验证，兼容性好"
 
 msgid "This action cannot be undone."
 msgstr "此操作不可撤销。"
 
 msgid "This will remove Node.js, OpenClaw runtime, and all related data."
-msgstr "这将移除 Node.js、OpenClaw 运行时和所有相关数据。"
+msgstr "这将删除 Node.js、OpenClaw 运行时及所有相关数据。"
+
+msgid "To control a local service, switch to \"Source Local\" or \"Bundled Local Runtime\" in Settings and make sure the device has enough resources."
+msgstr "如需控制本机服务，请先在设置中切换到“源码本机（高级）”或“预置本机运行时”，并确认设备资源充足。"
 
 msgid "Uninstall"
 msgstr "卸载"
 
 msgid "Uninstalling..."
-msgstr "正在卸载..."
+msgstr "卸载中..."
 
 msgid "Unknown"
 msgstr "未知"
@@ -223,6 +337,9 @@ msgstr "升级"
 msgid "Upgrade complete"
 msgstr "升级完成"
 
+msgid "Upgrade failed to start"
+msgstr "升级启动失败"
+
 msgid "Upgrade successful!"
 msgstr "升级成功！"
 
@@ -235,11 +352,14 @@ msgstr "升级中..."
 msgid "Uptime"
 msgstr "运行时间"
 
+msgid "Use a terminal on the remote Gateway host instead."
+msgstr "需要终端时请在远端 Gateway 主机上操作。"
+
 msgid "Web Console"
 msgstr "Web 控制台"
 
 msgid "Web console is not available."
 msgstr "Web 控制台不可用。"
 
-msgid "A management plugin for OpenClaw AI Gateway — supports 12+ AI model providers and multiple messaging channels."
-msgstr "OpenClaw AI 网关管理插件 — 支持 12+ AI 模型提供商和多种消息渠道。"
+msgid "e.g. http://192.168.3.10:18789/"
+msgstr "例如：http://192.168.3.10:18789/"
