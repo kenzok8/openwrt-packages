@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/kenzok8/tower/internal/model"
+
+	"github.com/kenzok8/tower/internal/parser"
 )
 
 func snellNode(version *int, obfs, password string) model.ProxyNode {
@@ -223,5 +225,45 @@ func TestKaringSkipsMLKEM768(t *testing.T) {
 	}
 	if !strings.Contains(verge, "support-x25519mlkem768: true") {
 		t.Errorf("clash-verge output missing support-x25519mlkem768:\n%s", verge)
+	}
+}
+
+func TestArgoSBXMLKEMEnablesX25519MLKEM768(t *testing.T) {
+	raw := "vless://210d87c9-0000-4000-8000-000000000000@203.0.113.7:55378?type=xhttp&encryption=mlkem768x25519plus.native.0rtt.TestClientKey&mode=auto&security=reality&pbk=TestPublicKeyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=2b82f5c8&fp=chrome&flow=xtls-rprx-vision&sni=http://cover.example.com&path=uuid-xh#Argo XHTTP"
+	node := parser.ParseURI(raw, "test")
+	if node == nil {
+		t.Fatal("ParseURI returned nil")
+	}
+	for _, target := range []model.ClientTarget{model.ClientClashVerge, model.ClientFlClash, model.ClientMihomoParty, model.ClientClashApple} {
+		out, err := Generate(Options{Target: target, Nodes: []model.ProxyNode{*node}})
+		if err != nil {
+			t.Fatalf("Generate %s: %v", target, err)
+		}
+		if !strings.Contains(out, "support-x25519mlkem768: true") {
+			t.Errorf("%s must enable support-x25519mlkem768 for ML-KEM VLESS encryption:\n%s", target, out)
+		}
+		if strings.Contains(out, "http://cover.example.com") {
+			t.Errorf("%s must not carry the scheme-prefixed SNI:\n%s", target, out)
+		}
+	}
+	// Karing runs its own core and documents no such field.
+	out, err := Generate(Options{Target: model.ClientKaring, Nodes: []model.ProxyNode{*node}})
+	if err != nil {
+		t.Fatalf("Generate karing: %v", err)
+	}
+	if strings.Contains(out, "support-x25519mlkem768") {
+		t.Errorf("Karing must not get support-x25519mlkem768:\n%s", out)
+	}
+	// A plain REALITY node without VLESS encryption still does not get it.
+	plain := parser.ParseURI("vless://b831381d-6324-4d53-ad4f-8cda48b30811@edge.example.com:11001?security=reality&encryption=none&type=tcp&flow=xtls-rprx-vision&pbk=TestPublicKeyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=0123456789abcdef&sni=k0g1h.example.com&fp=chrome#HK", "test")
+	if plain == nil {
+		t.Fatal("ParseURI plain returned nil")
+	}
+	out, err = Generate(Options{Target: model.ClientClashVerge, Nodes: []model.ProxyNode{*plain}})
+	if err != nil {
+		t.Fatalf("Generate plain: %v", err)
+	}
+	if strings.Contains(out, "support-x25519mlkem768") {
+		t.Errorf("a plain REALITY node must not get support-x25519mlkem768:\n%s", out)
 	}
 }

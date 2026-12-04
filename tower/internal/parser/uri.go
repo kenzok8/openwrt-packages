@@ -372,7 +372,7 @@ func parseVMess(raw, sourceID string) *model.ProxyNode {
 		UUID:                        uuid,
 		Transport:                   firstNonEmpty(transport, "tcp"),
 		TLS:                         tlsValue == "tls" || tlsValue == "true",
-		SNI:                         stringValue(j["sni"]),
+		SNI:                         normalizedSNI(stringValue(j["sni"])),
 		HostHeader:                  stringValue(j["host"]),
 		Path:                        stringValue(j["path"]),
 		ALPN:                        stringValue(j["alpn"]),
@@ -447,7 +447,7 @@ func parseLegacyVMess(raw, sourceID string) *model.ProxyNode {
 		UUID:                        uuid,
 		Transport:                   transport,
 		TLS:                         isTrueish(query["tls"]),
-		SNI:                         sni,
+		SNI:                         normalizedSNI(sni),
 		HostHeader:                  hostHeader,
 		Path:                        percentDecode(query["path"]),
 		SkipCertificateVerification: isTrueish(insecure),
@@ -511,7 +511,7 @@ func parseLegacyVLESS(raw, sourceID string) *model.ProxyNode {
 	}
 	var supportX25519MLKEM768 *bool
 	if realityPublicKey != "" {
-		supportX25519MLKEM768 = boolPtr(percentDecode(query["support-x25519mlkem768"]))
+		supportX25519MLKEM768 = trueOnlyBoolPtr(percentDecode(query["support-x25519mlkem768"]))
 	}
 	return &model.ProxyNode{
 		SourceID:                     sourceID,
@@ -523,7 +523,7 @@ func parseLegacyVLESS(raw, sourceID string) *model.ProxyNode {
 		Transport:                    transport,
 		TransportMode:                transportMode(query, transport),
 		TLS:                          realityPublicKey != "" || isTrueish(tlsValue) || tlsValue == "reality",
-		SNI:                          percentDecode(firstNonEmpty(query["peer"], query["sni"], query["servername"])),
+		SNI:                          normalizedSNI(percentDecode(firstNonEmpty(query["peer"], query["sni"], query["servername"]))),
 		HostHeader:                   percentDecode(firstNonEmpty(query["authority"], query["host"])),
 		Path:                         transportPath(query, transport),
 		ALPN:                         percentDecode(query["alpn"]),
@@ -654,7 +654,7 @@ func parseStandardURL(raw string, kind model.ProxyKind, sourceID string) *model.
 		username = credential
 	}
 
-	sni := firstNonEmpty(query["sni"], query["servername"], query["peer"])
+	sni := normalizedSNI(percentDecode(firstNonEmpty(query["sni"], query["servername"], query["peer"])))
 	hostHeader := firstNonEmpty(trojanHost(trojanPlugin), query["authority"], query["host"])
 	if kind == model.KindVLESS && transport == "ws" && hostHeader == "" {
 		hostHeader = webSocketHost(percentDecode(query["obfsparam"]))
@@ -688,7 +688,7 @@ func parseStandardURL(raw string, kind model.ProxyKind, sourceID string) *model.
 		RealityPublicKey:             map[bool]string{true: realityPublicKey, false: ""}[carriesReality],
 		RealityShortID:               map[bool]string{true: query["sid"], false: ""}[carriesReality],
 		RealitySpiderX:               map[bool]string{true: query["spx"], false: ""}[carriesReality],
-		RealitySupportX25519MLKEM768: map[bool]*bool{true: boolPtr(query["support-x25519mlkem768"]), false: nil}[carriesReality],
+		RealitySupportX25519MLKEM768: map[bool]*bool{true: trueOnlyBoolPtr(query["support-x25519mlkem768"]), false: nil}[carriesReality],
 		VLESSEncryption:              map[bool]string{true: normalizeVLESSEncryption(query["encryption"]), false: ""}[kind == model.KindVLESS],
 		CertificateFingerprint:       firstNonEmpty(query["pinsha256"], query["pin-sha256"], query["tls-fingerprint"], query["pcs"]),
 		Fingerprint:                  firstNonEmpty(query["fp"], query["client_fingerprint"], query["client-fingerprint"], map[bool]string{true: query["fingerprint"], false: ""}[carriesReality]),
@@ -1131,7 +1131,7 @@ func kindTitle(kind model.ProxyKind) string {
 
 // parseEndpoint splits `host:port`, accepting bracketed IPv6.
 func parseEndpoint(value string) (host string, port int) {
-	v := strings.TrimSpace(value)
+	v := strings.TrimRight(strings.TrimSpace(value), "/")
 	if v == "" {
 		return "", 0
 	}

@@ -30,7 +30,21 @@ func generateSurge(opts Options, shadowrocket bool) string {
 	if len(encryptedDNSServers) > 0 {
 		b.WriteString("encrypted-dns-server = " + strings.Join(encryptedDNSServers, ", ") + "\n")
 	}
-	b.WriteString("skip-proxy = 127.0.0.1, localhost, *.local\n")
+	// manual.nssurge.com/profile/general.html: skip-proxy is a host list,
+	// tun-excluded-routes IPv4/IPv6 CIDRs only (both iOS and Mac). An
+	// imported list replaces the default; without one the default stands.
+	skipProxy := []string{"127.0.0.1", "localhost", "*.local"}
+	var tunExcludedRoutes []string
+	if opts.Scheme != nil && opts.Scheme.NetworkSettings != nil {
+		if hosts := opts.Scheme.NetworkSettings.SkipProxyHosts; len(hosts) > 0 {
+			skipProxy = hosts
+		}
+		tunExcludedRoutes = opts.Scheme.NetworkSettings.TunExcludedRoutes
+	}
+	b.WriteString("skip-proxy = " + strings.Join(skipProxy, ", ") + "\n")
+	if len(tunExcludedRoutes) > 0 {
+		b.WriteString("tun-excluded-routes = " + strings.Join(tunExcludedRoutes, ", ") + "\n")
+	}
 	b.WriteString("test-timeout = 5\n\n")
 
 	names := uniquedNames(opts.Nodes)

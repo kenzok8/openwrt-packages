@@ -494,10 +494,12 @@ func appendClashVLESSEncryption(node model.ProxyNode, target model.ClientTarget,
 }
 
 // mihomoFamily lists the Clash-family clients built on mihomo's option parser.
+// It mirrors upstream's mihomoTargets (which includes the Clash app) plus the
+// fork-only OpenClash, Nikki and Clashoo targets.
 func mihomoFamily(target model.ClientTarget) bool {
 	switch target {
 	case model.ClientOpenClash, model.ClientNikki, model.ClientClashoo,
-		model.ClientClashVerge, model.ClientMihomoParty, model.ClientFlClash,
+		model.ClientClashApple, model.ClientClashVerge, model.ClientMihomoParty, model.ClientFlClash,
 		model.ClientClashMi, model.ClientClashMac, model.ClientKaring:
 		return true
 	}
@@ -552,7 +554,10 @@ func clashAcceptsSnell(target model.ClientTarget, node model.ProxyNode) bool {
 
 // appendClashReality writes the REALITY options block. support-x25519mlkem768
 // is only emitted for mihomo-based targets; other Clash-family parsers may
-// reject the unknown key.
+// reject the unknown key. Karing runs its own core and documents no such
+// field. A VLESS node with Xray's mlkem768x25519plus encryption runs on an
+// Xray new enough to require the key share, but share links have no field
+// for it, so such nodes get it without the toggle.
 func appendClashReality(node model.ProxyNode, target model.ClientTarget, values *[]string) {
 	if !node.UsesReality() {
 		return
@@ -561,9 +566,9 @@ func appendClashReality(node model.ProxyNode, target model.ClientTarget, values 
 	if node.RealityShortID != "" {
 		*values = append(*values, "      short-id: "+yaml(node.RealityShortID))
 	}
-	if node.RealitySupportX25519MLKEM768 != nil && mihomoFamily(target) && target != model.ClientKaring {
-		// Karing runs its own core and documents no such field.
-		*values = append(*values, "      support-x25519mlkem768: "+strconv.FormatBool(*node.RealitySupportX25519MLKEM768))
+	if (node.RealitySupportX25519MLKEM768 != nil && *node.RealitySupportX25519MLKEM768 ||
+		node.UsesVLESSMLKEMEncryption()) && mihomoFamily(target) && target != model.ClientKaring {
+		*values = append(*values, "      support-x25519mlkem768: true")
 	}
 	*values = append(*values, "    client-fingerprint: "+yaml(firstNonEmpty(node.Fingerprint, "chrome")))
 }

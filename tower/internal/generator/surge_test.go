@@ -353,3 +353,61 @@ func TestOtherClientsSkipSnellShadowTLS(t *testing.T) {
 		t.Errorf("expressible node missing:\n%s", out)
 	}
 }
+
+func bypassScheme() *model.RuleScheme {
+	return &model.RuleScheme{
+		Groups: []model.RuleSchemeGroup{
+			{Name: "Proxy", Kind: model.KindSelect, Members: []model.RuleGroupMember{{Type: model.MemberNodePattern, Value: ".*"}}},
+		},
+		Rules: []model.RuleSchemeRule{{Group: "Proxy", Final: true}},
+		NetworkSettings: &model.RuleSchemeNetworkSettings{
+			SkipProxyHosts:    []string{"192.168.0.0/16", "10.0.0.0/8", "localhost", "*.local"},
+			TunExcludedRoutes: []string{"192.168.0.0/16", "fd00::/8"},
+		},
+	}
+}
+
+func TestSurgeWritesImportedBypassLists(t *testing.T) {
+	node := model.ProxyNode{Kind: model.KindShadowsocks, Name: "ss", Server: "5.6.7.8", Port: 8388, Cipher: "aes-256-gcm", Password: "pw"}
+	out, err := Generate(Options{Target: model.ClientSurge, Nodes: []model.ProxyNode{node}, Scheme: bypassScheme()})
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if !strings.Contains(out, "skip-proxy = 192.168.0.0/16, 10.0.0.0/8, localhost, *.local\n") {
+		t.Errorf("Surge output must carry the imported skip-proxy list:\n%s", out)
+	}
+	if !strings.Contains(out, "tun-excluded-routes = 192.168.0.0/16, fd00::/8\n") {
+		t.Errorf("Surge output must carry the imported excluded routes:\n%s", out)
+	}
+	// Without an imported list the default stands and no excluded-routes
+	// line is written.
+	plain := bypassScheme()
+	plain.NetworkSettings = nil
+	out, err = Generate(Options{Target: model.ClientSurge, Nodes: []model.ProxyNode{node}, Scheme: plain})
+	if err != nil {
+		t.Fatalf("Generate plain: %v", err)
+	}
+	if !strings.Contains(out, "skip-proxy = 127.0.0.1, localhost, *.local\n") {
+		t.Errorf("Surge output must fall back to the default skip-proxy list:\n%s", out)
+	}
+	if strings.Contains(out, "tun-excluded-routes") {
+		t.Errorf("Surge output must not write tun-excluded-routes without imported routes:\n%s", out)
+	}
+}
+
+func TestSingBoxIgnoresBypassOnlySettings(t *testing.T) {
+	node := model.ProxyNode{Kind: model.KindShadowsocks, Name: "ss", Server: "5.6.7.8", Port: 8388, Cipher: "aes-256-gcm", Password: "pw"}
+	withBypass, err := Generate(Options{Target: model.ClientSingBox, Nodes: []model.ProxyNode{node}, Scheme: bypassScheme()})
+	if err != nil {
+		t.Fatalf("Generate with bypass lists: %v", err)
+	}
+	plain := bypassScheme()
+	plain.NetworkSettings = nil
+	without, err := Generate(Options{Target: model.ClientSingBox, Nodes: []model.ProxyNode{node}, Scheme: plain})
+	if err != nil {
+		t.Fatalf("Generate without settings: %v", err)
+	}
+	if withBypass != without {
+		t.Error("bypass lists alone must not switch sing-box to the imported-DNS path")
+	}
+}

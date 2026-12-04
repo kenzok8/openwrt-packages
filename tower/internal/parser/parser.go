@@ -416,6 +416,52 @@ func boolPtr(value string) *bool {
 	return nil
 }
 
+// trueOnlyBoolPtr keeps a boolean pointer only when the value parses to
+// true; an explicit false is dropped, matching upstream, which only keeps
+// `support-x25519mlkem768: true`.
+func trueOnlyBoolPtr(value string) *bool {
+	if v := boolPtr(value); v != nil && *v {
+		return v
+	}
+	return nil
+}
+
+// normalizedSNI reduces an http(s) URL SNI to its host. Some share-link
+// generators (ArgoSBX among them) write the REALITY target as
+// `sni=http://example.com`; a TLS client would send the scheme in the
+// ClientHello, and mihomo builds a broken XHTTP URL from it. Only an
+// http(s) URL is reduced; anything else is kept as-is.
+func normalizedSNI(value string) string {
+	trimmed := strings.TrimSpace(value)
+	lowered := strings.ToLower(trimmed)
+	var rest string
+	switch {
+	case strings.HasPrefix(lowered, "http://"):
+		rest = trimmed[len("http://"):]
+	case strings.HasPrefix(lowered, "https://"):
+		rest = trimmed[len("https://"):]
+	default:
+		return value
+	}
+	// Strip path, query and fragment, then userinfo and port.
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		rest = rest[:i]
+	}
+	if i := strings.LastIndexByte(rest, '@'); i >= 0 {
+		rest = rest[i+1:]
+	}
+	if strings.HasPrefix(rest, "[") {
+		if i := strings.IndexByte(rest, ']'); i >= 0 {
+			rest = rest[1:i]
+		}
+	} else if i := strings.IndexByte(rest, ':'); i >= 0 {
+		rest = rest[:i]
+	}
+	if rest == "" {
+		return value
+	}
+	return rest
+}
 func udpRelayPreference(value string) (*bool, bool) {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "true", "1", "yes":

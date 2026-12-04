@@ -79,6 +79,39 @@ type RuleSchemeNetworkSettings struct {
 	DNSServers          []string `json:"dns_servers,omitempty"`
 	FallbackDNSServers  []string `json:"fallback_dns_servers,omitempty"`
 	EncryptedDNSServers []string `json:"encrypted_dns_servers,omitempty"`
+	// SkipProxyHosts is the Surge / Loon / Shadowrocket `skip-proxy` host
+	// list from the imported source. Written only to clients whose manual
+	// documents the key.
+	SkipProxyHosts []string `json:"skip_proxy_hosts,omitempty"`
+	// TunExcludedRoutes holds IPv4/IPv6 CIDRs from Surge
+	// `tun-excluded-routes` or Loon / Shadowrocket `bypass-tun`; domain
+	// entries of `bypass-tun` are dropped because Surge accepts CIDRs only.
+	TunExcludedRoutes []string `json:"tun_excluded_routes,omitempty"`
+}
+
+// CarriesDNSSettings reports whether the settings change DNS behaviour at
+// all. False when the source set only bypass lists: DNS then keeps every
+// exporter's built-in default, exactly as with no settings at all.
+func (s *RuleSchemeNetworkSettings) CarriesDNSSettings() bool {
+	if s == nil {
+		return false
+	}
+	return s.IPv6Enabled != nil || len(s.DNSServers) > 0 || len(s.FallbackDNSServers) > 0 ||
+		len(s.EncryptedDNSServers) > 0
+}
+
+// CarriesBypassLists reports whether the settings carry skip-proxy hosts
+// or TUN excluded routes.
+func (s *RuleSchemeNetworkSettings) CarriesBypassLists() bool {
+	if s == nil {
+		return false
+	}
+	return len(s.SkipProxyHosts) > 0 || len(s.TunExcludedRoutes) > 0
+}
+
+// IsEmpty reports whether the settings change nothing.
+func (s *RuleSchemeNetworkSettings) IsEmpty() bool {
+	return !s.CarriesDNSSettings() && !s.CarriesBypassLists()
 }
 
 // RuleScheme is a named set of strategy groups and routing rules, either

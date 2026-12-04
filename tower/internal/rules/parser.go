@@ -9,6 +9,7 @@ package rules
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"path"
 	"regexp"
@@ -70,6 +71,10 @@ func parseSurge(text string) (*model.RuleScheme, error) {
 					settings.DNSServers = splitNetworkList(parts[1])
 				case "encrypted-dns-server":
 					settings.EncryptedDNSServers = splitNetworkList(parts[1])
+				case "skip-proxy":
+					settings.SkipProxyHosts = append(settings.SkipProxyHosts, splitNetworkList(parts[1])...)
+				case "tun-excluded-routes", "bypass-tun":
+					settings.TunExcludedRoutes = append(settings.TunExcludedRoutes, splitNetworkList(parts[1])...)
 				}
 			}
 		}
@@ -163,6 +168,8 @@ func parseSurge(text string) (*model.RuleScheme, error) {
 	if len(rules) == 0 {
 		return nil, fmt.Errorf("no Surge rules found")
 	}
+	settings.SkipProxyHosts = normalizedSkipProxyHosts(settings.SkipProxyHosts)
+	settings.TunExcludedRoutes = normalizedExcludedRoutes(settings.TunExcludedRoutes)
 	return &model.RuleScheme{Groups: groups, Rules: rules, NetworkSettings: emptyNetworkSettings(settings)}, nil
 }
 
@@ -191,6 +198,12 @@ func parseINI(text string, resolve Resolver) (*model.RuleScheme, error) {
 			settings.DNSServers = splitNetworkList(v)
 		} else if v, ok := valueOf(strings.ToLower(line), "encrypted-dns-server="); ok {
 			settings.EncryptedDNSServers = splitNetworkList(v)
+		} else if strings.HasPrefix(strings.ToLower(line), "skip-proxy=") {
+			settings.SkipProxyHosts = append(settings.SkipProxyHosts, splitNetworkList(strings.TrimSpace(line[len("skip-proxy="):]))...)
+		} else if strings.HasPrefix(strings.ToLower(line), "tun-excluded-routes=") {
+			settings.TunExcludedRoutes = append(settings.TunExcludedRoutes, splitNetworkList(strings.TrimSpace(line[len("tun-excluded-routes="):]))...)
+		} else if strings.HasPrefix(strings.ToLower(line), "bypass-tun=") {
+			settings.TunExcludedRoutes = append(settings.TunExcludedRoutes, splitNetworkList(strings.TrimSpace(line[len("bypass-tun="):]))...)
 		} else if v, ok := valueOf(line, "ruleset="); ok {
 			parsed, resource, err := parseRuleset(v)
 			if err != nil {
@@ -221,6 +234,8 @@ func parseINI(text string, resolve Resolver) (*model.RuleScheme, error) {
 	if len(rules) == 0 {
 		return nil, fmt.Errorf("no rules found")
 	}
+	settings.SkipProxyHosts = normalizedSkipProxyHosts(settings.SkipProxyHosts)
+	settings.TunExcludedRoutes = normalizedExcludedRoutes(settings.TunExcludedRoutes)
 	return &model.RuleScheme{Groups: groups, Rules: rules, NetworkSettings: emptyNetworkSettings(settings)}, nil
 }
 
@@ -236,10 +251,90 @@ func splitNetworkList(raw string) []string {
 }
 
 func emptyNetworkSettings(settings *model.RuleSchemeNetworkSettings) *model.RuleSchemeNetworkSettings {
-	if settings == nil || (settings.IPv6Enabled == nil && len(settings.DNSServers) == 0 && len(settings.FallbackDNSServers) == 0 && len(settings.EncryptedDNSServers) == 0) {
+	if settings == nil || settings.IsEmpty() {
 		return nil
 	}
 	return settings
+}
+
+// normalizedSkipProxyHost validates one Surge host-list entry: a domain, `*`
+// wildcard, IP, `192.168.2.*` or CIDR. Anything else (spaces, `=`, control
+// characters) is dropped so a source line can never break out of its
+// `[General]` key.
+func normalizedSkipProxyHost(value string) (string, bool) {
+	candidate := strings.TrimSpace(value)
+	runes := []rune(candidate)
+	if len(runes) == 0 || len(runes) > 253 {
+		return "", false
+	}
+	hasAlnum := false
+	for _, r := range runes {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9':
+			hasAlnum = true
+		case r == '.' || r == '-' || r == '_' || r == '*' || r == ':' || r == '/':
+		default:
+			return "", false
+		}
+	}
+	if !hasAlnum {
+		return "", false
+	}
+	return candidate, true
+}
+
+// normalizedSkipProxyHosts drops invalid entries and dedups the rest,
+// keeping source order.
+func normalizedSkipProxyHosts(values []string) []string {
+	var out []string
+	seen := make(map[string]bool)
+	for _, v := range values {
+		if host, ok := normalizedSkipProxyHost(v); ok && !seen[host] {
+			seen[host] = true
+			out = append(out, host)
+		}
+	}
+	return out
+}
+
+// normalizedExcludedRoute validates one IPv4 or IPv6 CIDR with a prefix in
+// range, as `tun-excluded-routes` and `bypass-tun` both accept.
+func normalizedExcludedRoute(value string) (string, bool) {
+	candidate := strings.TrimSpace(value)
+	parts := strings.Split(candidate, "/")
+	if len(parts) != 2 {
+		return "", false
+	}
+	prefix, err := strconv.Atoi(parts[1])
+	if err != nil || strconv.Itoa(prefix) != parts[1] {
+		return "", false
+	}
+	ip := net.ParseIP(parts[0])
+	if ip == nil {
+		return "", false
+	}
+	if ip.To4() != nil {
+		if prefix < 0 || prefix > 32 {
+			return "", false
+		}
+	} else if prefix < 0 || prefix > 128 {
+		return "", false
+	}
+	return candidate, true
+}
+
+// normalizedExcludedRoutes drops non-CIDR entries (including the domain
+// entries `bypass-tun` accepts) and dedups the rest, keeping source order.
+func normalizedExcludedRoutes(values []string) []string {
+	var out []string
+	seen := make(map[string]bool)
+	for _, v := range values {
+		if route, ok := normalizedExcludedRoute(v); ok && !seen[route] {
+			seen[route] = true
+			out = append(out, route)
+		}
+	}
+	return out
 }
 
 func valueOf(line, prefix string) (string, bool) {

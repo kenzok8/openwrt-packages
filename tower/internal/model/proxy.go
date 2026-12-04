@@ -97,7 +97,8 @@ type ProxyNode struct {
 	RealitySpiderX string `json:"reality_spider_x,omitempty"`
 	// RealitySupportX25519MLKEM768 is the REALITY/TLS-layer X25519MLKEM768
 	// key-share switch (mihomo reality-opts). A nil pointer means "unset";
-	// explicit true/false must survive the round-trip.
+	// only an explicit true is kept when parsing — a false value is
+	// dropped, matching upstream.
 	RealitySupportX25519MLKEM768 *bool `json:"reality_support_x25519mlkem768,omitempty"`
 
 	SkipCertificateVerification bool `json:"skip_cert_verify,omitempty"`
@@ -148,6 +149,13 @@ func (n *ProxyNode) UsesReality() bool {
 // layer, which only mihomo can express among the generated formats.
 func (n *ProxyNode) UsesVLESSEncryption() bool {
 	return n.Kind == KindVLESS && n.VLESSEncryption != ""
+}
+
+// UsesVLESSMLKEMEncryption reports whether the node uses Xray's ML-KEM
+// VLESS encryption (`mlkem768x25519plus.…`), which only servers that also
+// accept X25519MLKEM768 in REALITY can run.
+func (n *ProxyNode) UsesVLESSMLKEMEncryption() bool {
+	return n.Kind == KindVLESS && strings.HasPrefix(strings.ToLower(n.VLESSEncryption), "mlkem768x25519plus.")
 }
 
 // ExportablePath returns the transport path with a leading slash, matching what
