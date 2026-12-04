@@ -38,8 +38,10 @@ packages are listed at
   [@HyperdrivzZ](https://github.com/HyperdrivzZ)). The theme wraps the
   log's long lines on a narrow screen, and the wrapped log scrolled
   inside its box, so the two buttons stopped at the box's edge. The log
-  now grows to its text. Browsers without CSS `field-sizing` (before
-  Chrome and Edge 123, Firefox 152, Safari 26.2) behave as before.
+  now grows to its text. A browser that cannot grow it (before Chrome
+  and Edge 123, Firefox 152 and Safari 26.2, which is every browser on
+  an iPhone below iOS 26.2) shows the log's lines unwrapped there, as
+  LuCI does, and the buttons work in it too.
 - **Dashboard: a client that moved between two of the router's Wi-Fi
   networks** no longer shows one wrong traffic rate right after the move
   (the difference between the two connections' counters).

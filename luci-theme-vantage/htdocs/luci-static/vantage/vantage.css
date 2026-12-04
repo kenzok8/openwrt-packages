@@ -3596,6 +3596,10 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	   tail/head move the page past them: wrapped, they grow to their text
 	   rather than scroll inside (#195) */
 	#content_syslog > textarea { field-sizing: content; }
+	/* a browser that cannot grow them keeps LuCI's rows unwrapped there */
+	@supports not (field-sizing: content) {
+		#content_syslog > textarea { white-space: pre !important; }
+	}
 	.cbi-progressbar { max-width: none; }
 	.network-status-table > .ifacebox { max-width: none; }
 
