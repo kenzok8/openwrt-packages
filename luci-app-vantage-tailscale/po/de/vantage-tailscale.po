@@ -1,0 +1,106 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-vantage-tailscale\n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:278
+msgid "DERP region"
+msgstr "DERP-Region"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:302
+msgid "Devices online"
+msgstr "Geräte online"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:295
+msgid "Exit node"
+msgstr "Exit-Node"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:83
+msgid "In a state this tile does not know"
+msgstr "In einem Zustand, den diese Kachel nicht kennt"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:77
+msgid "Logged out"
+msgstr "Abgemeldet"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:313
+msgid "Offered as an exit node"
+msgstr "Als Exit-Node angeboten"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:275
+msgid "Peers online"
+msgstr "Peers online"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:306
+msgid "Routes from other devices"
+msgstr "Routen anderer Geräte"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:80
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:81
+msgid "Starting"
+msgstr "Startet"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:79
+msgid "Stopped"
+msgstr "Angehalten"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:279
+msgid "Subnet routes"
+msgstr "Subnetz-Routen"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:214
+msgid "Tailscale"
+msgstr "Tailscale"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:311
+msgid "The exit node is offline"
+msgstr "Der Exit-Node ist offline"
+
+#: luci-app-vantage-tailscale/root/usr/share/rpcd/acl.d/vantage-tile-tailnet.json:3
+msgid ""
+"Vantage dashboard: the Tailscale tile (vantage.tile.tailnet status: this "
+"router's tailnet as tailscaled reports it, its state, addresses, routes and "
+"the devices online; no login link, no keys). Read-only. Not part of the "
+"dashboard's own group: grant it with luci-app-vantage to a login that may "
+"see the tailnet too"
+msgstr ""
+"Vantage-Dashboard: die Tailscale-Kachel (vantage.tile.tailnet status: das "
+"Tailnet dieses Routers, wie tailscaled es meldet, sein Zustand, Adressen, "
+"Routen und die Geräte online; kein Anmeldelink, keine Schlüssel). Nur "
+"lesend. Nicht Teil der eigenen Gruppe des Dashboards: zusammen mit luci-app-"
+"vantage einem Login gewähren, das auch das Tailnet sehen darf"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:78
+msgid "Waiting for approval in the admin console"
+msgstr "Wartet auf Freigabe in der Admin-Konsole"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:276
+msgid "Warnings"
+msgstr "Warnungen"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:89
+msgid "tailscaled did not answer in time"
+msgstr "tailscaled hat nicht rechtzeitig geantwortet"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:88
+msgid "tailscaled does not let this tile read its status"
+msgstr "tailscaled lässt diese Kachel seinen Status nicht lesen"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:87
+msgid "tailscaled is not running"
+msgstr "tailscaled läuft nicht"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:91
+msgid "tailscaled sent an answer that could not be read"
+msgstr "tailscaled hat eine Antwort gesendet, die nicht gelesen werden konnte"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:90
+msgid "tailscaled sent more than this tile reads"
+msgstr "tailscaled hat mehr gesendet, als diese Kachel liest"

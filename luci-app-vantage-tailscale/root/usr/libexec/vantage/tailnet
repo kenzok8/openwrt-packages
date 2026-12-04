@@ -1,0 +1,88 @@
+#!/usr/bin/ucode -S
+// luci-app-vantage-tailscale: the Tailscale tile of the Vantage dashboard
+// (#188), a provider tile (docs/TILES.md).
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Run by /etc/init.d/vantage-tailnet (procd) as root, as OpenWrt's other
+// services run. Publishes the ubus object vantage.tile.tailnet, with one
+// method, which takes nothing:
+//
+//   status   the tile, vantage.tailnet's tile(read()), from memory: the
+//            last reading of tailscaled's status, never older than
+//            FRESH_MS (a call that finds none as young reads first,
+//            vantage.tailnet's BUDGET_MS at most). Each call is a viewer:
+//            for VIEW_MS after the last one it reads every READ_MS, on
+//            one timer armed again after each read; with no viewer the
+//            timer is cancelled and nothing runs.
+//
+// Over tailscaled's socket root may change anything of Tailscale's. What
+// keeps this service to a read is its code: the one request is a
+// constant of vantage.tailnet's, and nothing a caller sends reaches the
+// socket (the session rpcd adds is never read). It reads that socket and
+// nothing else, writes nothing, starts nothing, and keeps the last tile
+// alone, never the status it came from. rpcd only checks the caller's
+// ACL (the group vantage-tile-tailnet) and runs none of this.
+
+'use strict';
+
+import * as uloop from 'uloop';
+import { connect } from 'ubus';
+import { read, tile } from 'vantage.tailnet';
+
+const READ_MS = 10000;     // the tile's every
+const FRESH_MS = 15000;    // a reading older than this is not handed out
+const VIEW_MS = 60000;     // reads go on this long after the latest viewer; on a Low-power router the dashboard asks every 30 s
+
+let last = null, at = null, viewed = null, ticker = null;
+
+// ms on the monotonic clock
+function now() {
+	let t = clock(true);
+	return t[0] * 1000 + int(t[1] / 1000000);
+}
+
+function refresh() {
+	last = tile(read());
+	at = now();
+}
+
+// one timer while someone looks: uloop keeps a timer until it is
+// cancelled, fired or not, so it is armed again, never made anew
+function tick() {
+	if (now() - viewed > VIEW_MS) {
+		ticker.cancel();
+		ticker = null;
+		return;
+	}
+
+	refresh();
+	ticker.set(READ_MS);
+}
+
+uloop.init();
+
+let ubus = connect();
+
+if (!ubus || !ubus.publish('vantage.tile.tailnet', {
+	status: {
+		call: function(req) {
+			viewed = now();
+
+			if (at == null || viewed - at > FRESH_MS)
+				refresh();
+
+			if (!ticker)
+				ticker = uloop.timer(READ_MS, tick);
+
+			return last;
+		},
+		// A browser's request comes through rpcd, which adds the session
+		// it came with, and ucode turns away a request that carries
+		// anything its method does not name. Named, so that it is
+		// answered, and never read: who may ask is rpcd's to decide
+		args: { ubus_rpc_session: '' }
+	}
+}))
+	exit(1);
+
+uloop.run();

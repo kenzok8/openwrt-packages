@@ -1,0 +1,10 @@
+{
+	"vantage-tile-tailnet": {
+		"description": "Vantage dashboard: the Tailscale tile (vantage.tile.tailnet status: this router's tailnet as tailscaled reports it, its state, addresses, routes and the devices online; no login link, no keys). Read-only. Not part of the dashboard's own group: grant it with luci-app-vantage to a login that may see the tailnet too",
+		"read": {
+			"ubus": {
+				"vantage.tile.tailnet": [ "status" ]
+			}
+		}
+	}
+}

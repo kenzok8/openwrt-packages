@@ -1,0 +1,18 @@
+#!/bin/sh /etc/rc.common
+# luci-app-vantage-tailscale: the Tailscale tile of the Vantage dashboard
+# (/usr/libexec/vantage/tailnet), run as root, procd's default: root may
+# publish its ubus object without a rule of ubusd's.
+
+START=99
+USE_PROCD=1
+
+start_service() {
+	procd_open_instance
+	procd_set_param command /usr/libexec/vantage/tailnet
+	# an upgrade only runs "start" (apk: no stop before it): procd leaves a
+	# running instance alone unless one of these files has changed
+	procd_set_param file /usr/libexec/vantage/tailnet /usr/share/ucode/vantage/tailnet.uc
+	procd_set_param respawn 3600 5 5
+	procd_set_param stderr 1
+	procd_close_instance
+}
