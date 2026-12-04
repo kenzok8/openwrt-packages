@@ -548,6 +548,21 @@ function with_vlans(radios) {
 
 /* ---------------------------------------------- set_alias, set_port */
 
+// A name for a new section of CONFIG, never one that libuci makes up:
+// it names an unnamed section by its place in the file, and a config
+// restored from an export that wrote those names out holds them for
+// good. A section added in the place of a deleted one then got the name
+// of one that is there, and its options went into that one. used:
+// { name: true } of every section
+function free_name(kind, used) {
+	let n = 1;
+
+	while (used[kind + n])
+		n++;
+
+	return kind + n;
+}
+
 // One named section of CONFIG a key: a station's client section by its
 // MAC, a port's port section by its device. Adds it (max of its kind at
 // most), updates the first and drops its duplicates, or removes it for
@@ -555,59 +570,61 @@ function with_vlans(radios) {
 // s is the key's. -> { ok, op } or { ok: false, error }
 function store_name(kind, opt, key, same, name, icon, max) {
 	let uci = cursor();
-	let mine = [], total = 0;
+	let mine = [], used = {}, total = 0;
 
-	uci.load(CONFIG);
-	uci.foreach(CONFIG, kind, (s) => {
+	if (!uci.load(CONFIG))
+		return { ok: false, error: 'failed' };
+
+	uci.foreach(CONFIG, null, (s) => {
+		used[s['.name']] = true;
+
+		if (s['.type'] != kind)
+			return;
+
 		total++;
 
 		if (same(s))
-			push(mine, s['.name']);
+			push(mine, s);
 	});
 
-	let op;
+	let sid = mine[0]?.['.name'], ok = true, op;
 
 	if (name == '') {
-		if (!length(mine))
+		if (!sid)
 			return { ok: true, op: 'none' };
 
-		for (let sid in mine)
-			uci.delete(CONFIG, sid);
+		for (let s in mine)
+			ok = uci.delete(CONFIG, s['.name']) && ok;
 
 		op = 'delete';
 	}
-	else if (length(mine)) {
-		// one section a key: update the first, drop duplicates
-		uci.set(CONFIG, mine[0], opt, key);
-		uci.set(CONFIG, mine[0], 'name', name);
-
-		if (icon != '')
-			uci.set(CONFIG, mine[0], 'icon', icon);
-		else
-			uci.delete(CONFIG, mine[0], 'icon');
-
-		for (let sid in slice(mine, 1))
-			uci.delete(CONFIG, sid);
-
-		op = 'set';
-	}
 	else {
-		if (total >= max)
-			return { ok: false, error: 'too-many' };
+		if (sid) {
+			// one section a key: update the first, drop duplicates
+			for (let s in slice(mine, 1))
+				ok = uci.delete(CONFIG, s['.name']) && ok;
 
-		let sid = uci.add(CONFIG, kind);
+			if (icon == '' && mine[0].icon != null)
+				ok = uci.delete(CONFIG, sid, 'icon') && ok;
 
-		if (!sid)
-			return { ok: false, error: 'failed' };
+			op = 'set';
+		}
+		else {
+			if (total >= max)
+				return { ok: false, error: 'too-many' };
 
-		uci.set(CONFIG, sid, opt, key);
-		uci.set(CONFIG, sid, 'name', name);
+			sid = free_name(kind, used);
+			ok = uci.set(CONFIG, sid, kind);
+			op = 'add';
+		}
 
-		if (icon != '')
-			uci.set(CONFIG, sid, 'icon', icon);
-
-		op = 'add';
+		ok = ok && uci.set(CONFIG, sid, opt, key) && uci.set(CONFIG, sid, 'name', name) &&
+			(icon == '' || uci.set(CONFIG, sid, 'icon', icon));
 	}
+
+	// a step that failed: nothing of it is written or staged yet
+	if (!ok)
+		return { ok: false, error: 'failed' };
 
 	if (!uci.commit(CONFIG)) {
 		// a failed commit leaves the change in libuci's delta, where the
@@ -676,17 +693,24 @@ function set_quiet(args) {
 		return { ok: false, error: 'invalid-value' };
 
 	let uci = cursor();
-	let mine = [], total = 0;
+	let mine = [], used = {}, total = 0;
 
-	uci.load(CONFIG);
-	uci.foreach(CONFIG, 'quiet', (s) => {
+	if (!uci.load(CONFIG))
+		return { ok: false, error: 'failed' };
+
+	uci.foreach(CONFIG, null, (s) => {
+		used[s['.name']] = true;
+
+		if (s['.type'] != 'quiet')
+			return;
+
 		total++;
 
 		if (norm_mac(s.mac) == mac)
 			push(mine, s['.name']);
 	});
 
-	let op;
+	let ok = true, op;
 
 	if (args.quiet) {
 		if (length(mine))
@@ -695,12 +719,9 @@ function set_quiet(args) {
 		if (total >= MAX_QUIET)
 			return { ok: false, error: 'too-many' };
 
-		let sid = uci.add(CONFIG, 'quiet');
+		let sid = free_name('quiet', used);
 
-		if (!sid)
-			return { ok: false, error: 'failed' };
-
-		uci.set(CONFIG, sid, 'mac', mac);
+		ok = uci.set(CONFIG, sid, 'quiet') && uci.set(CONFIG, sid, 'mac', mac);
 		op = 'add';
 	}
 	else {
@@ -708,10 +729,14 @@ function set_quiet(args) {
 			return { ok: true, op: 'none', mac };
 
 		for (let sid in mine)
-			uci.delete(CONFIG, sid);
+			ok = uci.delete(CONFIG, sid) && ok;
 
 		op = 'delete';
 	}
+
+	// as in store_name
+	if (!ok)
+		return { ok: false, error: 'failed' };
 
 	if (!uci.commit(CONFIG)) {
 		uci.revert(CONFIG);

@@ -168,7 +168,7 @@ var TILE_SLOW_MS = 500;
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
-var VERSION = '1.3.0';                /* this package's, as its Makefile has it (tests/version.test.js) */
+var VERSION = '1.3.1';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
 var HOSTAPD_OBJ = /^[A-Za-z0-9_.-]{1,64}$/;
 
@@ -946,7 +946,7 @@ function writeStore(v) {
    dotted numbers, this one and the kept one alike: anything else kept
    counts as nothing kept, and with a VERSION of another form there is
    no line. */
-var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.0/CHANGELOG.md';
+var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.1/CHANGELOG.md';
 var SEEN_KEY = 'vantage.seen.v1';
 var VERSION_FORM = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 
@@ -1970,9 +1970,12 @@ return view.extend({
 			staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: counterId(c.bytesFrom, c.vlanIf || c.ifname) };
 			if (c.bytesFrom === 'driver') st.driverIfs[c.vlanIf || c.ifname] = true;
 		});
-		var sr = model.rates(st.staPrev, staCounters, at);
+		var was = st.staPrev, sr = model.rates(was, staCounters, at);
 		st.staPrev = sr.next;
 		if (Object.keys(sr.rates).length || !local.length) st.staRates = sr.rates;
+		/* a poll that rates no one keeps the last rates, but never a
+		   station's from another association (a lone client that moved) */
+		else local.forEach(function(c) { if (was && was[c.mac] && was[c.mac].src !== sr.next[c.mac].src) delete st.staRates[c.mac]; });
 		/* theirs: this poll's rates as the access point counts them */
 		m.clients.forEach(function(c) { if (c.ap) { if (c.ap.rate) st.staRates[c.mac] = c.ap.rate; else delete st.staRates[c.mac]; } });
 
@@ -5252,12 +5255,14 @@ return view.extend({
 			dom.content(el.filterTag, tag ? [ E('span', {}, [ tag ]), icon('close') ] : []);
 			el.filterTag.setAttribute('aria-label', tag ? _('Remove filter: %s').format(tag) : '');
 		}
-		/* new counts go into the open menu in place: rebuilding it would
+		/* new counts, and a name given to a port or an access point
+		   meanwhile, go into the open menu in place: rebuilding it would
 		   take the focus away */
 		var ids = defs.map(function(d) { return d[0]; }).concat(ui.chip).join('\n'), items = el.filterMenu.children;
 		if (this.filterIds === ids) {
 			defs.forEach(function(d, i) {
 				if (!items[i]) return;
+				txt(items[i].querySelector('.vt-fmenu-label'), d[1]);
 				txt(items[i].querySelector('.vt-fmenu-n'), d[2]);
 				items[i].classList.toggle('vt-fmenu-warn', !!(d[3] && d[2]));
 			});
@@ -6649,7 +6654,10 @@ return view.extend({
 				E('div', { 'class': 'vt-drawer-name' }, [ name ]), E('div', { 'class': 'vt-drawer-sub vt-mono' }, [ sub ]) ]) ];
 		};
 		if (!p && !hosts.length) return { title: title(named ? named.name : id, _('Port')), body: [ E('p', { 'class': 'vt-empty-inline' }, [ _('No Ethernet ports are reported right now.') ]) ] };
-		var line = !!p && p.lines.length > 0, c = p ? p.counters : null, counted = [];
+		/* a line's device that is no port of the tile (a VLAN of a swconfig
+		   switch, opened from its gateway's details) is the line's too */
+		var up = p ? null : (m.uplinks || []).filter(function(u) { return u.dev === id || u.statsDev === id; })[0] || null;
+		var line = p ? p.lines.length > 0 : !!up, c = p ? p.counters : null, counted = [];
 		var r = p ? (p.link && !p.sw ? st.devRates[p.id] || null : null) : st.devRates[id] || null;
 		if (c && (c.rxErrors || c.txErrors)) counted.push(_('Errors: %s in · %s out').format(fmt.count(c.rxErrors), fmt.count(c.txErrors)));
 		if (c && (c.rxDropped || c.txDropped)) counted.push(_('Dropped: %s in · %s out').format(fmt.count(c.rxDropped), fmt.count(c.txDropped)));
@@ -6665,7 +6673,7 @@ return view.extend({
 					p ? kv(_('Link', 'vantage'), p.link === null ? fmt.DASH : !p.link ? _('No link') : p.speed ? model.speedLabel(p.speed) : _('link up')) : '',
 					/* as the cell counts: ↓ to the devices on the port; on a line's port, from the internet */
 					p && p.sw ? '' : kv(_('Traffic'), r ? (line ? '↓ ' + fmt.bits(r.rx) + ' · ↑ ' + fmt.bits(r.tx) : '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx)) : fmt.DASH),
-					line ? kv(_('Uplink', 'vantage'), p.lines.join(', ')) : ''
+					line ? kv(_('Uplink', 'vantage'), p ? p.lines.join(', ') : up.iface) : ''
 				]) ]),
 				counted.length ? this.section(_('Counters since boot'), counted.map(function(t) { return E('p', { 'class': 'vt-dline vt-tn' }, [ t ]); })) : '',
 				dev ? this.section(_('Devices on this port'), hosts.length ? [ E('div', { 'class': 'vt-dlist' }, hosts.slice(0, PORT_HOSTS).map(function(h) {
@@ -6806,7 +6814,7 @@ return view.extend({
 			return {
 				title: cut([ c.name ], '', 64),
 				detail: cut([ c.secondary, c.offline ? _('Offline') : typeof c.port === 'string' ? c.network || c.bridge : c.ssid, c.ap ? _('via %s').format(c.ap.name) : null ], ' · ', 64),
-				words: cut([ c.mac ].concat(c.ips || []), ' ', 256),
+				words: cut([ c.mac ].concat(c.ips || [], !c.ap && self.portName(c.port) ? [ self.portName(c.port).name ] : []), ' ', 256),
 				run: function() { self.openDrawer('client', c.mac); }
 			};
 		}));
