@@ -1,0 +1,321 @@
+{#
+ Maofan OpenWrt Theme Login Template (Option A: Fullscreen Wallpaper + Centered Glass Card)
+ Licensed under Apache-2.0.
+-#}
+{%
+	import * as fs from 'fs';
+
+	const boardinfo = ubus.call('system', 'board') ?? {};
+	const hostname = striptags(boardinfo.hostname ?? 'OpenWrt');
+	const model = striptags(boardinfo.model ?? '');
+	let custom_brand = uci.get('maofan', 'main', 'brand_title');
+	const brand_title = striptags((type(custom_brand) == 'string' && length(trim(custom_brand))) ? trim(custom_brand) : (version.distname ?? 'OpenWrt'));
+
+	// Three-layer wallpaper pool:
+	// 1) Local custom folder: /www/luci-static/maofan/background/*.{jpg,jpeg,png,webp}
+	// 2) Online pool: UCI custom URL or RAM-cached official cn.bing.com 8-day scenic list
+	// 3) Zero-footprint built-in CSS ambient gradients (instant paint + 100% offline fallback)
+	const wp_mode = lc(trim(uci.get('maofan', 'main', 'wallpaper_mode') ?? 'bing'));
+	const wp_custom_url = trim(uci.get('maofan', 'main', 'wallpaper_url') ?? '');
+	let wallpapers = [];
+
+	if (wp_mode != 'gradient') {
+		const bg_dir = '/www' + media + '/background';
+		if (fs.access(bg_dir)) {
+			for (let f in (fs.lsdir(bg_dir) ?? [])) {
+				if (match(lc(f), /\.(jpg|jpeg|png|webp)$/))
+					push(wallpapers, { url: media + '/background/' + f, title: f, local: true });
+			}
+		}
+
+		if (!length(wallpapers) && wp_mode == 'custom' && match(wp_custom_url, /^https?:\/\//)) {
+			push(wallpapers, { url: wp_custom_url, title: '自定义壁纸', dynamic: true });
+		} else if (!length(wallpapers) && wp_mode != 'local') {
+			let raw_wp = fs.readfile('/tmp/maofan-wallpapers.json');
+			if (raw_wp) {
+				try {
+					let parsed_wp = json(raw_wp);
+					if (type(parsed_wp?.items) == 'array') {
+						for (let item in parsed_wp.items) {
+							if (type(item?.url) == 'string' && match(item.url, /^https?:\/\//))
+								push(wallpapers, { url: item.url, title: type(item.title) == 'string' ? item.title : '' });
+						}
+					}
+				} catch (e) {}
+			}
+		}
+	}
+
+	const wallpapers_json = replace(sprintf('%J', wallpapers), /</g, '\\u003c');
+
+	let https_ports = uci.get('uhttpd', 'main', 'listen_https') ?? [];
+	https_ports = uniq(filter(
+		map(
+			(type(https_ports) == 'string') ? split(https_ports, /\s+/) : https_ports,
+			e => +match(e, /\d+$/)?.[0]
+		),
+		p => (p > 0 && p <= 65535)
+	));
+
+	http.prepare_content('text/html; charset=UTF-8');
+-%}
+<!DOCTYPE html>
+<html lang="{{ dispatcher.lang }}" data-darkmode="false">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+		<title>{{ brand_title }} - 登录</title>
+		<link rel="icon" href="{{ media }}/cat-logo.svg" type="image/svg+xml">
+		<script>
+			(function() {
+				try {
+					var m = localStorage.getItem('maofan-mode') || 'auto';
+					var isDark = m === 'dark' || (m === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+					document.documentElement.setAttribute('data-darkmode', String(!!isDark));
+				} catch (e) {}
+			})();
+		</script>
+		<link rel="stylesheet" href="{{ media }}/login.css?v=1.1.0-1">
+	</head>
+	<body class="mf-login-body" data-gradient="0">
+		<div class="mf-login-bg" aria-hidden="true">
+			<div class="mf-login-gradient"></div>
+			<div class="mf-login-orb orb-1"></div>
+			<div class="mf-login-orb orb-2"></div>
+			<div id="mf-photo-a" class="mf-login-photo"></div>
+			<div id="mf-photo-b" class="mf-login-photo"></div>
+			<div class="mf-login-scrim"></div>
+		</div>
+
+		<main class="mf-login-stage">
+			<section class="mf-login-card" aria-label="路由器管理登录">
+				<header class="mf-login-head">
+					<div class="mf-login-brand">
+						<div class="mf-login-wordmark" title="{{ brand_title }} · 猫点饭主题">
+							<span class="mf-login-brand-name">{{ brand_title }}</span>
+							<span class="mf-login-pill" aria-hidden="true">
+								<img class="mf-login-cat" src="{{ media }}/cat-logo.svg" alt="">
+							</span>
+						</div>
+						{% if (model): %}
+							<div class="mf-login-model">{{ model }}</div>
+						{% endif %}
+					</div>
+					<div id="mf-login-mode" class="mf-mode-switch" role="group" aria-label="深浅模式切换">
+						<button type="button" class="mf-mode-btn" data-mode="light" title="浅色模式" aria-label="浅色模式">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+						</button>
+						<button type="button" class="mf-mode-btn" data-mode="dark" title="深色模式" aria-label="深色模式">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+						</button>
+					</div>
+				</header>
+
+				{% if (fuser): %}
+					<div class="mf-login-error" role="alert">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2.5 19.5h19L12 3zM12 9.5v4.5M12 17h.01"></path></svg>
+						<span>{{ _('Invalid username and/or password! Please try again.') }}</span>
+					</div>
+				{% endif %}
+
+				<form class="mf-login-form" method="post" autocomplete="on">
+					<div class="mf-field">
+						<label class="mf-field-label" for="luci_username">{{ _('Username') }}</label>
+						<div class="mf-input-box">
+							<svg class="mf-input-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 20a7.5 7.5 0 0 1 15 0"></path></svg>
+							<input id="luci_username" class="mf-input" type="text" name="luci_username" value="{{ entityencode(duser, true) }}" autocomplete="username" placeholder="root" required>
+						</div>
+					</div>
+
+					<div class="mf-field">
+						<label class="mf-field-label" for="luci_password">{{ _('Password') }}</label>
+						<div class="mf-input-box">
+							<svg class="mf-input-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+							<input id="luci_password" class="mf-input" type="password" name="luci_password" autocomplete="current-password" placeholder="请输入管理密码">
+							<button type="button" id="mf-pwd-toggle" class="mf-pwd-toggle" aria-label="显示或隐藏密码" title="显示密码">
+								<svg class="ico-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+								<svg class="ico-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4M6.5 6.8C4 8.5 2 12 2 12s3.8 6.5 10 6.5c1.8 0 3.4-.5 4.9-1.2M14.2 5.7C18.5 6.7 22 12 22 12s-1.2 2.1-3.2 3.8"></path></svg>
+							</button>
+						</div>
+					</div>
+
+					<button type="submit" class="mf-login-submit">
+						<span>{{ _('Log in') }}</span>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+					</button>
+				</form>
+			</section>
+		</main>
+
+		<footer class="mf-login-bar">
+			<span class="mf-login-credit">Powered by LuCI · 猫点饭</span>
+			<button type="button" id="mf-bg-next" class="mf-bg-btn" title="随机切换背景壁纸">
+				<svg class="mf-bg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16M16 16h5v5"></path></svg>
+				<span>换一张</span>
+			</button>
+		</footer>
+
+		<script>
+			(function() {
+				var root = document.documentElement;
+				var body = document.body;
+				var modeWrap = document.getElementById('mf-login-mode');
+				var pwd = document.getElementById('luci_password');
+				var user = document.getElementById('luci_username');
+				var pwdToggle = document.getElementById('mf-pwd-toggle');
+				var bgBtn = document.getElementById('mf-bg-next');
+				var layerA = document.getElementById('mf-photo-a');
+				var layerB = document.getElementById('mf-photo-b');
+
+				function applyMode(dark) {
+					root.setAttribute('data-darkmode', String(dark));
+					if (!modeWrap) return;
+					var lBtn = modeWrap.querySelector('[data-mode="light"]');
+					var dBtn = modeWrap.querySelector('[data-mode="dark"]');
+					if (lBtn) lBtn.classList.toggle('is-active', !dark);
+					if (dBtn) dBtn.classList.toggle('is-active', dark);
+				}
+
+				applyMode(root.getAttribute('data-darkmode') === 'true');
+
+				if (modeWrap) {
+					modeWrap.addEventListener('click', function(ev) {
+						var btn = ev.target.closest('[data-mode]');
+						var nextDark = btn ? btn.getAttribute('data-mode') === 'dark' : root.getAttribute('data-darkmode') !== 'true';
+						applyMode(nextDark);
+						try { localStorage.setItem('maofan-mode', nextDark ? 'dark' : 'light'); } catch (e) {}
+					});
+				}
+
+				if (pwdToggle && pwd) {
+					pwdToggle.addEventListener('click', function() {
+						var show = pwd.type === 'password';
+						pwd.type = show ? 'text' : 'password';
+						pwdToggle.classList.toggle('is-shown', show);
+						pwdToggle.title = show ? '隐藏密码' : '显示密码';
+						pwd.focus();
+					});
+				}
+
+				// Three-layer wallpaper controller (local -> Bing/custom -> 4 ambient gradients)
+				var wallpapers = {{ wallpapers_json }};
+				var GRADIENT_COUNT = 4;
+				var gradIdx = Math.floor(Math.random() * GRADIENT_COUNT);
+				var wpIdx = -1;
+				var activeLayer = 0;
+				var loadingWp = false;
+				var photoFailed = false;
+
+				function setGradient(idx) {
+					gradIdx = ((idx % GRADIENT_COUNT) + GRADIENT_COUNT) % GRADIENT_COUNT;
+					body.setAttribute('data-gradient', String(gradIdx));
+				}
+
+				function showWallpaper(idx) {
+					if (!wallpapers.length || loadingWp) {
+						setGradient(gradIdx + 1);
+						return;
+					}
+					idx = ((idx % wallpapers.length) + wallpapers.length) % wallpapers.length;
+					var item = wallpapers[idx];
+					var url = item.url;
+					if (item.dynamic)
+						url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+
+					loadingWp = true;
+					if (bgBtn) bgBtn.classList.add('is-loading');
+
+					var settled = false;
+					var img = new Image();
+					var timer = setTimeout(function() {
+						if (settled) return;
+						settled = true;
+						loadingWp = false;
+						if (bgBtn) bgBtn.classList.remove('is-loading');
+						photoFailed = true;
+					}, 4000);
+
+					img.onload = function() {
+						if (settled) return;
+						settled = true;
+						clearTimeout(timer);
+						loadingWp = false;
+						photoFailed = false;
+						wpIdx = idx;
+						var nextEl = activeLayer === 0 ? layerA : layerB;
+						var prevEl = activeLayer === 0 ? layerB : layerA;
+						activeLayer = 1 - activeLayer;
+						if (nextEl) {
+							nextEl.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+							nextEl.classList.add('is-visible');
+						}
+						if (prevEl) prevEl.classList.remove('is-visible');
+						body.classList.add('has-photo');
+						if (bgBtn) {
+							bgBtn.classList.remove('is-loading');
+							bgBtn.title = item.title ? (item.title + ' · 点击换一张') : '点击换一张壁纸';
+						}
+						try { sessionStorage.setItem('maofan-wp-idx', String(idx)); } catch (e) {}
+					};
+
+					img.onerror = function() {
+						if (settled) return;
+						settled = true;
+						clearTimeout(timer);
+						loadingWp = false;
+						photoFailed = true;
+						if (bgBtn) bgBtn.classList.remove('is-loading');
+						setGradient(gradIdx + 1);
+					};
+
+					img.src = url;
+				}
+
+				setGradient(gradIdx);
+				if (wallpapers.length) {
+					var savedIdx = null;
+					try {
+						var rawSaved = sessionStorage.getItem('maofan-wp-idx');
+						if (rawSaved != null && !isNaN(+rawSaved))
+							savedIdx = +rawSaved;
+					} catch (e) {}
+					var initIdx = (savedIdx != null && savedIdx >= 0 && savedIdx < wallpapers.length)
+						? savedIdx
+						: Math.floor(Math.random() * wallpapers.length);
+					showWallpaper(initIdx);
+				}
+
+				if (bgBtn) {
+					bgBtn.addEventListener('click', function() {
+						if (wallpapers.length > 1 && !photoFailed) {
+							var next = (wpIdx + 1) % wallpapers.length;
+							showWallpaper(next);
+						} else if (wallpapers.length === 1 && wallpapers[0].dynamic && !photoFailed) {
+							showWallpaper(0);
+						} else {
+							body.classList.remove('has-photo');
+							if (layerA) layerA.classList.remove('is-visible');
+							if (layerB) layerB.classList.remove('is-visible');
+							setGradient(gradIdx + 1);
+						}
+					});
+				}
+
+				if (user && !user.value)
+					user.focus();
+				else if (pwd)
+					pwd.focus();
+
+				if (document.location.protocol !== 'https:') {
+					{{ https_ports }}.forEach(function(port) {
+						var url = 'https://' + window.location.hostname + ':' + port + window.location.pathname;
+						var img = new Image();
+						img.onload = function() { window.location = url; };
+						img.src = 'https://' + window.location.hostname + ':' + port + '{{ resource }}/icons/loading.svg?' + Math.random();
+						setTimeout(function() { img.src = ''; }, 5000);
+					});
+				}
+			})();
+		</script>
+	</body>
+</html>
