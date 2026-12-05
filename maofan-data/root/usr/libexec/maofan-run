@@ -1,0 +1,16 @@
+#!/bin/sh
+# Fixed commands only. Bounded runtime even on images without BusyBox timeout.
+case "$1" in
+ accounting) limit=3; /usr/sbin/nlbw -c json & ;;
+ nat) limit=60; /usr/bin/ucode /usr/share/maofan/stun.uc & ;;
+ wallpapers) limit=8; /usr/bin/ucode /usr/share/maofan/wallpapers.uc & ;;
+ *) exit 2 ;;
+esac
+child=$!
+(sleep "$limit"; kill -TERM "$child" 2>/dev/null) >/dev/null 2>&1 &
+guard=$!
+trap 'kill -TERM "$child" "$guard" 2>/dev/null; exit 1' INT TERM
+wait "$child"; status=$?
+kill -TERM "$guard" 2>/dev/null
+wait "$guard" 2>/dev/null
+exit "$status"
