@@ -1,0 +1,23 @@
+{
+	"luci-app-maofan": {
+		"description": "Read Maofan dashboard and connection telemetry",
+		"read": {
+			"ubus": {
+				"maofan": [ "snapshot", "connections", "static_ip_get" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"maofan": [ "device_save", "static_ip_save", "settings_save" ]
+			}
+		}
+	},
+	"luci-app-maofan-nat": {
+		"description": "Run a bounded STUN probe on the configured WAN",
+		"write": {
+			"ubus": {
+				"maofan": [ "nat_start" ]
+			}
+		}
+	}
+}

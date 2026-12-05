@@ -1,0 +1,13 @@
+{
+	"admin/dashboard": {
+		"title": "主页",
+		"order": 0,
+		"action": {
+			"type": "view",
+			"path": "maofan/overview"
+		},
+		"depends": {
+			"acl": [ "luci-app-maofan" ]
+		}
+	}
+}
