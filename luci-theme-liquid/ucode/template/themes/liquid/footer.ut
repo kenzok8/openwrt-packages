@@ -46,7 +46,7 @@
 	if (theme_ver == '') theme_ver = '?';
 
 	/* 资源签名（缓存击穿）：同 header.ut，main.js 的 mtime+size 拼进 ?v=，
-	   热部署后 URL 变化 → 客户端不再用旧缓存的 JS。 */
+	   文件更新后 URL 变化 → 客户端不再用旧缓存的 JS。 */
 	let js_st = fs.stat('/www/luci-static/liquid/main.js');
 	let js_ver = theme_ver;
 	if (js_st && js_st.type == 'file')

@@ -788,7 +788,7 @@ header [data-indicator][data-style="inactive"],
 	opacity: 1;
 }
 
-/* 暗黑模式：白色方框底（用户指定），深色放大镜 */
+/* 暗黑模式：白色方框底，深色放大镜 */
 :root[data-darkmode="true"] .liquid-search-btn {
 	background: rgba(255, 255, 255, 0.92);
 	color: #334155 !important;
@@ -872,7 +872,7 @@ header [data-indicator][data-style="inactive"],
 	font-size: 12px;
 	box-sizing: border-box;
 }
-/* 聚焦时：恢复主题色高亮边框（用户要求），但保持透明底不破坏玻璃。
+/* 聚焦时：恢复主题色高亮边框，但保持透明底不破坏玻璃。
    用容器 :focus-within 让整个搜索框显示主题色描边 + 淡光晕 */
 .liquid-menu-search:focus-within {
 	border-color: var(--primary-color-high) !important;
@@ -1826,7 +1826,7 @@ body:not(.liquid-login) p.luci a:hover {
 	justify-content: center;
 	padding-bottom: 8px;
 	/* 不要灰黑蒙版/背景模糊：只保留浮出的卡片本身，下方页脚区内容
-	   原样可见（用户反馈）；卡片自带渐变底 + 投影，不靠蒙版衬托 */
+	   原样可见；卡片自带渐变底 + 投影，不靠蒙版衬托 */
 	background: none;
 	-webkit-backdrop-filter: none;
 	backdrop-filter: none;
@@ -3055,7 +3055,7 @@ select:not([multiple]):not(.cbi-dropdown select):not(.cbi-select select) option:
    ui.js handleClick 的热区算法：
      const afterWidth = parseFloat(getComputedStyle(item,'::after').width) || 0;
      if (rect.right - ev.clientX <= afterWidth) removeItem(...)
-   主题未定义该伪元素 → width=0、无可见 ✕ → 既看不见也点不到（用户反馈
+   主题未定义该伪元素 → width=0、无可见 ✕ → 既看不见也点不到（
    "添加后没有删除按钮"）。补齐：
    - float:right 把 ✕ 顶到条目右缘（热区按"条目右缘往左 afterWidth 像素"算，
      必须落在右缘才点得到）；
@@ -4506,7 +4506,7 @@ pre {
 	}
 
 	#maincontent {
-		/* 外层卡片到屏幕边缘的留白：16px → 4px（用户反馈移动端概览页
+		/* 外层卡片到屏幕边缘的留白：16px → 4px（移动端概览页
 		   padding 偏大，大幅压缩）。内层卡片自身仍有 2~6px padding，
 		   文字距边缘合计约 14px，输入框聚焦 ring(3px) 也不至于贴边 */
 		padding: 0 4px 64px;
@@ -5010,7 +5010,7 @@ table.liquid-actions-overflow th:not(.cbi-section-actions) {
 }
 
 /* 操作列前的内容格：跨满前两列（66.6%），使按钮正好从第三列起点开始
-   —— 与上一行第三列"同列对齐"（用户要求）；右 padding 24px 拉开间距。
+   —— 与上一行第三列"同列对齐"；右 padding 24px 拉开间距。
    :has(td.cbi-section-actions) 限定"有操作列的表"，避免误伤两列内容表。 */
 /* 选择器必须带与通用规则相同的 :not(:has(...)) 链：通用规则元素更多，
    同特异性会输（实测 66.6% 被 33.33% 盖掉），补齐链路 + .td + :nth-last-child 才赢 */
@@ -5096,7 +5096,7 @@ table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
    （主机名/型号/温度…只需 40~60px）右侧空出 ~100px，把值列挤到换行——
    实测移动端值列因此少 ~90px。改为 flex:0 1 auto + max-width:20ch：
    改为固定 5 个字的内容宽（5em）：既让值列拿回空间（比 20ch≈145px 窄），
-   又保证全表标签列等宽、值列起点对齐（用户反馈：按文字收缩会让值列
+   又保证全表标签列等宽、值列起点对齐（按文字收缩会让值列
    逐行错位）。超过 5 字的标签（如 CPU 使用率（%））在本格内折行。
    桌面（>854px）保持 20ch 固定列。 */
 @media screen and (max-width: 854px) {
@@ -5109,7 +5109,7 @@ table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
 		max-width: none !important;
 		min-width: 0 !important;
 		/* 固定 5 字宽后，超过 5 字的标签（CPU 使用率（%））在本格内折行，
-		   值列起点全表对齐（用户反馈：按文字收缩会导致值列不齐） */
+		   值列起点全表对齐（按文字收缩会导致值列不齐） */
 		white-space: normal !important;
 		overflow-wrap: break-word;
 		word-break: break-word;
@@ -5119,7 +5119,7 @@ table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
 /* ===== 启动项页（admin/system/startup）：操作列 5 个按钮排 3+2 =====
    该页移动端按钮容器为整行宽，5 个按钮自然折行会排成 4+1（最后孤零零
    一个，不美观）。改为 3 列网格：第一行 3 个、第二行 2 个。
-   仅按该页 data-page 生效（用户要求"单独优化这里"），其它表格不受影响。 */
+   仅按该页 data-page 生效，其它表格不受影响。 */
 @media screen and (max-width: 854px) {
 	/* data-page 两种写法都匹配（连字符式 admin-system-startup /
 	   路径式 admin/system/startup，主题与 openclash 用前者） */
@@ -5145,7 +5145,7 @@ table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
    （表头"静态租约" / 内容"设为静态"按钮）。该格在 ≤854px 被通用规则
    变成 flex 行 → 标题与按钮排成左右两列，看起来像"两列东西"。
    实际语义：标题=这列的表头，按钮=这列的内容 → 上下堆叠；
-   对齐方式经用户确认为左对齐（先居中后改回左对齐更合适）。 */
+   对齐方式取左对齐（居中时短文本行右侧留白不齐）。 */
 .cbi-section-table.liquid-grid td.cbi-section-actions[data-title],
 .table.liquid-grid td.cbi-section-actions[data-title] {
 	display: block !important;   /* ::before 标题与按钮上下排 */
@@ -5160,7 +5160,7 @@ table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
 }
 
 /* ===== 概览"系统"卡片（标签/值两列表 td[width="33%"]）：每行强制单行 =====
-   用户要求：每行只占一行不换行；固件版本这类超长值不折行，改为整卡
+   每行只占一行不换行；固件版本这类超长值不折行，改为整卡
    左右滑动查看右侧内容（.table 本就是 overflow-x:auto 的滚动容器）。
    注意这是对 r4（放不下就换行）与 r10（标签按文字收缩）的本卡覆盖：
    - 行 flex-wrap: nowrap + 单元格 white-space: nowrap → 行=内容宽；
@@ -5175,7 +5175,7 @@ table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
 
 /* 值列（最后一格）必须占满剩余宽度：内存/存储的进度条要拉满到右侧。
    r13 把所有格子改成 flex:0 0 auto + max-content 后，值列缩成内容宽 →
-   进度条看起来"等于文字长度"（用户反馈）。important 对 important 由
+   进度条看起来"等于文字长度"。important 对 important 由
    特异性决定（本规则带 :last-child 更高），故这里同样加 important。 */
 .table:has(td[width="33%"]) tr > td:last-child {
 	flex: 1 1 auto !important;
@@ -5255,7 +5255,7 @@ body:is([data-page="admin-system-startup"], [data-page="admin/system/startup"])
 }
 
 /* ===== 小体积弹窗：含文件选择控件的对话框按内容收窄 =====
-   （用户反馈："选择要上传的文件…取消/上传"这类弹窗异常宽，右侧大片空白）
+   （"选择要上传的文件…取消/上传"这类弹窗异常宽，右侧大片空白）
    根因：#modal_overlay > .modal 固定 width:80%（max 80vw）——1920 屏上
    一个只有标题+文件框+两个按钮的对话框也占 1536px；再叠加 .button-row
    的 flex-end + 首按钮 margin-right:auto（取消在最左、上传在最右），
@@ -5266,7 +5266,7 @@ body:is([data-page="admin-system-startup"], [data-page="admin/system/startup"])
 	/* 按内容自适应（fit-content）：内容已全部左对齐，固定 520px 会在右侧
 	   留出大片空白（实测344px）。弹窗宽=最宽一行内容+内边距；超长说明文字
 	   仍会被 max-width 限制并正常换行 */
-	/* 宽度策略（用户定量要求：约当前的 180% ≈545px，且按钮/内容不许换行）：
+	/* 宽度策略（约当前的 180% ≈545px，且按钮/内容不换行）：
 	   - fit-content：内容长时随内容展开（上限 80vw），绝不逼元素换行；
 	   - min-width 545：短内容也保底 545px —— 之前纯 fit-content 只有303px，
 	     弹窗过小、按钮行(.button-row flex-wrap:wrap)被挤到换行。 */
@@ -5284,9 +5284,9 @@ body:is([data-page="admin-system-startup"], [data-page="admin/system/startup"])
      .modal > p(说明) + div[display:flex] > (.left[flex:1] = 选择文件按钮
                                             .right[flex:1] = 取消 + 上传)
    默认左右各占一半、右侧组贴中线，两组之间只有 129px 且上传按钮离右缘 56px。
-   用户要求拉开"选择文件"与"取消/上传"的间距 → 右侧整组靠右并加左间距。 */
+   拉开"选择文件"与"取消/上传"的间距：右侧整组靠右并加左间距。 */
 /* 按钮行左组（选择文件）必须贴左：标题/说明的 text-align:center（方案2）
-   会被 .left 继承 → 按钮被推到 .left 中央，左侧出现空白间隔（用户反馈）。 */
+   会被 .left 继承 → 按钮被推到 .left 中央，左侧出现空白间隔。 */
 #modal_overlay > .modal:has(input[type="file"]) > div[style*="display:flex"] .left {
 	text-align: left;
 }
@@ -5305,20 +5305,20 @@ body:is([data-page="admin-system-startup"], [data-page="admin/system/startup"])
 	margin-right: 0;
 }
 
-/* 方案2（用户选定）：标题与说明文字**居中**——左对齐时短文本行右侧会留
+/* 方案2：标题与说明文字**居中**——左对齐时短文本行右侧会留
    128~195px 空白，居中后空白分到两侧更平衡；文件框仍左对齐、按钮仍右对齐 */
 #modal_overlay > .modal:has(input[type="file"]) > :not(input):not(.button-row) {
 	text-align: center;
 }
 
-/* 对齐方式（用户最终指定）：标题、说明文字、选择文件按钮一律**左对齐**，
+/* 对齐方式：标题、说明文字、选择文件按钮一律**左对齐**，
    只有"取消/上传"两个按钮右对齐（.button-row 本就是 flex-end）。
-   （曾试过内容整体右对齐，用户反馈说明文字也要左 → 回到默认左对齐，
+   （内容整体右对齐会把说明文字一并甩到右侧，故取默认左对齐，
    仅保留下方文件框的显式左推，防止被带 text-align 的包装层甩到右边。） */
 
 #modal_overlay > .modal:has(input[type="file"]) input[type="file"] {
 	display: block;
-	/* 选择文件按钮保持左对齐（用户指定）：块级 + margin-right:auto
+	/* 选择文件按钮保持左对齐：块级 + margin-right:auto
 	   推到左侧——只靠 text-align:right 会把它甩到右边 */
 	margin-right: auto;
 	margin-left: 0;
@@ -5326,13 +5326,13 @@ body:is([data-page="admin-system-startup"], [data-page="admin/system/startup"])
 
 /* ===== 会话过期/重新登录弹窗（luci.js notifySessionExpiry）收窄 =====
    结构（源码确认）：.modal > h4 + div.alert-message.warning + div.right(登录按钮)。
-   它走通用规则 width:80% → 1920 屏上占 1536px，只有一句话却拉满整屏（用户反馈）。
+   它走通用规则 width:80% → 1920 屏上占 1536px，只有一句话却拉满整屏。
    按内容收窄：fit-content + 保底 420px（窄屏 92vw），上限 80vw；只命中"同时带
    直接子级 .alert-message 与 .right"的弹窗，与上传弹窗（.right 在 flex 行内）不冲突。 */
 #modal_overlay > .modal:has(> .alert-message):has(> .right) {
 	width: fit-content;
 	/* 窄屏上原来 min(420px,92vw) 等于 92% 屏宽 → 看着像贴边大卡片；
-	   按用户要求改为"屏幕宽度的 75%"：窄屏下 min 与 max 都落到 75vw，
+	   取"屏幕宽度的 75%"：窄屏下 min 与 max 都落到 75vw，
 	   长文本也被限在 75% 内换行；宽屏仍保底 420px 不会缩水 */
 	min-width: min(420px, 75vw);
 	max-width: 75vw;
@@ -5345,7 +5345,7 @@ body:is([data-page="admin-system-startup"], [data-page="admin/system/startup"])
    main.js 实测"整个 stack（顶部胶囊+卡片）相对视口与页脚"重叠才加类：
      · clear → 给页脚留 72px 净空（卡片上移，解决轻微覆盖）
      · fit   → 仍不行则整栈 zoom 等比缩小（小屏不滚动、页脚固定可见、
-               顶部胶囊不被裁——用户要求：缩小登录页所有元素比例）
+               顶部胶囊不被裁——整栈等比缩小登录页元素）
    其它平台视口够高 → 不重叠 → 不加类 → 渲染完全不变。
    注：不靠 UA/分辨率猜设备（iOS UA 无机型信息），靠几何测量。 */
 body.liquid-login.liquid-login-clear #liquid-login {
@@ -5353,7 +5353,7 @@ body.liquid-login.liquid-login-clear #liquid-login {
 }
 
 /* 第二级：整栈等比缩小（zoom 由 main.js 按几何计算后写入 inline style）。
-   目的是"小屏不滚动、页脚固定可见"（用户要求：缩小登录页所有元素比例），
+   目的是"小屏不滚动、页脚固定可见"（整栈等比缩小登录页元素），
    同时保证顶部胶囊（暗黑模式/颜色选择）不被裁掉。 */
 body.liquid-login.liquid-login-fit #liquid-login .liquid-login-stack {
 	/* zoom 在 inline style 上；此处只留调试标记用的 class，无强制样式 */
@@ -5523,4 +5523,100 @@ body.liquid-login.liquid-login-fit #liquid-login .liquid-login-stack {
 		align-items: center;
 		justify-content: center;
 	}
+}
+
+
+/* ===== 接口页·设备表（移动端 liquid-grid）：第三行两枚按钮各占一列 =====
+   表头三列为 设备 / 类型 / 链路速度；设备行第三段是“描述 + 操作”，操作格
+   原本只占第三列、两枚按钮竖排且间距为 0（粘死）。改为（行用显式 Grid 定位）：
+     · 描述 → 第3行第1列；操作格跨第3行第2、3列；
+     · 操作格内部两列网格、每枚按钮居中占一半 ——
+       配置落在“类型”列、取消配置落在“链路速度”列，与首行同列对齐、互不粘连。
+   选择器补齐与通用 liquid-grid 规则相同的 :not(:has)/:has 链路并带
+   body[data-page]，特异性 (0,6,4)/(0,3,4) 压过通用规则的 (0,6,2)/(0,3,3)。
+   仅 .liquid-grid 生效 → 桌面经典表格布局不受影响。 */
+/* 行改 CSS Grid，按“六单位”比例分列（全部 fr 动态宽度，不写死像素，
+   随窗口宽度伸缩 —— 否则行宽被锁在 max-content、右侧留白）：
+     第1行 两两合并 → 设备 | 类型 | 链路速度（各 2 单位）
+     第2行 三三合并 → MAC地址 | MTU（各 3 单位 = 各半行）
+     第3行 两两合并 → 描述 | 配置 | 取消配置（各 2 单位；
+           操作格内部再二等分，两枚按钮中线正对“类型/链路速度”列中线）
+   flex 的换行打包做不到这种稳定分行（描述 basis 降下来会并进第二行、
+   操作格独占整行而漂移），故用显式 grid-area。 */
+body[data-page="admin-network-network"]
+	table.liquid-grid:not(:has(td[data-name="_ifacebox"])):not(:has(td[width="33%"]))
+	tr.cbi-section-table-row:has(td.cbi-section-actions) {
+	display: grid !important;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+/* tbody 必须块级：table-row-group 落在 display:block 的表里会被 UA 用
+   匿名表收缩包裹，行宽锁死在 max-content（实测 860~1090 恒为 390px，
+   表宽却有 722px → 右侧一大段空白、内容缩在左侧）。块级后行宽=表内容宽，
+   fr 轨道按比例吃满 → 跟随窗口动态伸缩。 */
+body[data-page="admin-network-network"]
+	table.liquid-grid:not(:has(td[data-name="_ifacebox"])):not(:has(td[width="33%"])):has(td.cbi-section-actions)>tbody {
+	display: block;
+}
+
+body[data-page="admin-network-network"]
+	table.liquid-grid tr.cbi-section-table-row > td.td:nth-child(1) {
+	grid-area: 1 / 1 / 2 / 3;
+}
+
+body[data-page="admin-network-network"]
+	table.liquid-grid tr.cbi-section-table-row > td.td:nth-child(2) {
+	grid-area: 1 / 3 / 2 / 5;
+}
+
+body[data-page="admin-network-network"]
+	table.liquid-grid tr.cbi-section-table-row > td.td:nth-child(3) {
+	grid-area: 1 / 5 / 2 / 7;
+}
+
+body[data-page="admin-network-network"]
+	table.liquid-grid tr.cbi-section-table-row > td.td:nth-child(4) {
+	grid-area: 2 / 1 / 3 / 4;
+}
+
+/* 第2行：MAC 与 MTU 各 3 单位（各半行） */
+body[data-page="admin-network-network"]
+	table.liquid-grid tr.cbi-section-table-row > td.td:nth-child(5) {
+	grid-area: 2 / 4 / 3 / 7;
+}
+
+/* 描述 → 第3行 1-2 单位 */
+body[data-page="admin-network-network"]
+	table.liquid-grid tr.cbi-section-table-row > td.td:nth-last-child(2) {
+	grid-area: 3 / 1 / 4 / 3;
+}
+
+/* 操作 → 第3行 3-6 单位（内部二等分后，“配置”=3-4 单位正对“类型”，
+   “取消配置”=5-6 单位正对“链路速度”）。
+   width:auto 必须显式给：上游样式给该格写了 width:1%（表格布局里让操作列
+   贴内容宽的经典写法），grid 里它会把格子压回纯 padding（实测 20px）；
+   align-self:stretch 让格子撑满行高，行分隔线与其它格对齐。 */
+body[data-page="admin-network-network"]
+	table.liquid-grid tr.cbi-section-table-row > td.cbi-section-actions {
+	grid-area: 3 / 3 / 4 / 7;
+	width: auto !important;
+	align-self: stretch;
+	/* 水平 padding 归零：内容盒=整个跨列区域，两枚按钮的半区中线才与
+	   “类型/链路速度”列中线严格对齐（保留 padding 时实测偏 4px） */
+	padding-left: 0;
+	padding-right: 0;
+}
+
+body[data-page="admin-network-network"]
+	table.liquid-grid tr > td.cbi-section-actions > div {
+	display: grid !important;
+	grid-template-columns: 1fr 1fr;
+	width: 100% !important;
+	align-items: center;
+	justify-items: center;
+}
+
+body[data-page="admin-network-network"]
+	table.liquid-grid tr > td.cbi-section-actions > div > * {
+	margin-left: 0 !important;
 }

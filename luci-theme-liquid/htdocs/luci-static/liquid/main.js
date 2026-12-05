@@ -1980,7 +1980,7 @@ var autoId = null;
 			return;
 
 		/* 级2 fit：整栈等比缩小（zoom）——小屏不滚动、页脚固定可见、
-		   顶部胶囊不被裁（用户要求：缩小登录页所有元素比例）。
+		   顶部胶囊不被裁（整栈等比缩小登录页元素）。
 		   注意 flex 是垂直居中：栈底 = (内容高+缩放后高)/2，不能按顶对齐公式
 		   算，改为"保留 clear 净空 + 逐次收敛"——每缩 8% 复测一次直到 fits。 */
 		body.classList.add('liquid-login-clear');   /* fit 期间保留净空，整体上移 */
@@ -2657,7 +2657,7 @@ var autoId = null;
 
 	function scheduleOverflowTables() {
 		/* rAF：在下一帧绘制前完成判定 → 首帧即最终状态，不再看到
-		   “先按一行绘制、再瞬间堆叠”的折叠过程（用户反馈的闪一下） */
+		   “先按一行绘制、再瞬间堆叠”的折叠闪烁 */
 		if (!tblRaf) {
 			tblRaf = window.requestAnimationFrame(function () {
 				tblRaf = 0;

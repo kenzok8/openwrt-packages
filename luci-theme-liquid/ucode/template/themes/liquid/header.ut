@@ -42,7 +42,7 @@
 	}
 	if (theme_ver == '') theme_ver = '?';
 
-	/* 资源签名（缓存击穿）：热部署（scp 覆盖文件）不改包版本号，?v= 不变
+	/* 资源签名（缓存击穿）：直接覆盖文件而不改包版本号时，?v= 不变
 	   → 浏览器继续用旧缓存，表现为"改了样式却没变化"。把 cascade.css 的
 	   mtime+size 拼进查询串：文件一改 URL 立即变化，客户端必然重新拉取。 */
 	let css_st = fs.stat('/www/luci-static/liquid/cascade.css');
