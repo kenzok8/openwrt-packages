@@ -2388,7 +2388,42 @@ var autoId = null;
 		return ret;
 	}
 
-	function tableOverflows(t) {
+	/* 元素此刻是否真的被渲染：display:none 祖先链上的元素量出来全是 0，
+	   宽高与 clientWidth 都为 0 */
+	function isRendered(el) {
+		return el.getBoundingClientRect().width > 0 || el.clientWidth > 0;
+	}
+
+	/* 临时把祖先链上 display:none 的层改成 display:block 再执行 fn，随后同步
+	   还原（同一任务内完成、浏览器不绘制 → 无可见闪动），用来测量“藏在未
+	   激活 tab 里”的表格：passwall 节点列表多分组 tab 要求各分组同一形态，
+	   未激活分组也必须量到真实宽度，判定才能与当前停在哪个分组无关。 */
+	function withRevealed(el, fn) {
+		var hidden = [];
+		var p = el;
+		while (p && p !== document.documentElement) {
+			if (window.getComputedStyle(p).display === 'none') {
+				hidden.push([p, p.style.display]);
+				p.style.display = 'block';
+			}
+			p = p.parentElement;
+		}
+		try {
+			return fn();
+		}
+		finally {
+			for (var i = hidden.length - 1; i >= 0; i--)
+				hidden[i][0].style.display = hidden[i][1];
+		}
+	}
+
+	function tableOverflows(t, ignoreRemark) {
+		/* 被 display:none 藏着的表量出来全是 0：need=0 会大于被 padding 减成
+		   负数的 avail，恒判“放不下” —— 未激活 tab 里的表因此被误加折叠类，
+		   切换过去后与可见 tab 排版不一致。不可见的表不判定，等它可见时由
+		   tab 点击监听触发重判（见文件末尾）。 */
+		if (!isRendered(t))
+			return false;
 		/* 全程在“自然状态”（未折叠 + 操作列内联宽为空）下判定：
 		   类的摘挂、内联宽的清还都在同一任务内完成，浏览器中途不绘制
 		   → 测量本身不产生可见闪动 */
@@ -2398,8 +2433,9 @@ var autoId = null;
 			/* 1) 表格内容已超出表格盒（自身裁剪 / 内部横滚） */
 			if (t.scrollWidth > t.clientWidth + 1)
 				return true;
-			/* 2) 核心：需求宽（按钮横排放得下）> 可用宽 → 从按钮开始折 */
-			var need = needWidth(t);
+			/* 2) 核心：需求宽（按钮横排放得下）> 可用宽 → 从按钮开始折。
+			   passwall 节点列表传 ignoreRemark：节点名列按可折行算 */
+			var need = ignoreRemark ? needWidthWithoutRemark(t) : needWidth(t);
 			var avail = parent ? contentBoxWidth(parent) : Infinity;
 			if (need > avail + 1 || need > doc.clientWidth + 1)
 				return true;
@@ -2407,6 +2443,31 @@ var autoId = null;
 			var rect = t.getBoundingClientRect();
 			return rect.right > doc.clientWidth + 1 && doc.scrollWidth <= doc.clientWidth + 1;
 		});
+	}
+
+	/* 需求宽里去掉“节点名列”的贡献：经典表格局中名字本来就在自己列内
+	   折行，不该因为一条超长节点名（实测 949px 的名字把 1366 桌面的
+	   max-content 需求宽顶到 1317 > avail 956）就把 5+1 按钮折成竖排。
+	   量测时临时隐藏全部 .pw-remark 格 —— 同一任务内量完即还原、不产生
+	   绘制，得到“勾选 + 三测试 + 按钮”的真实横排需求。 */
+	function needWidthWithoutRemark(t) {
+		var cells = t.querySelectorAll('td.pw-remark');
+		if (!cells.length)
+			return needWidth(t);
+		var saved = [];
+		for (var i = 0; i < cells.length; i++) {
+			saved.push([cells[i], cells[i].style.display]);
+			cells[i].style.display = 'none';
+		}
+		var w = needWidth(t);
+		for (var j = 0; j < cells.length; j++)
+			cells[j].style.display = saved[j][1];
+		return w;
+	}
+
+	/* 先显露隐藏祖先再判定（passwall 节点列表跨分组统一阈值用） */
+	function tableOverflowsRevealed(t, ignoreRemark) {
+		return withRevealed(t, function () { return tableOverflows(t, ignoreRemark); });
 	}
 
 	/* form.js stabilizeActionColumnWidth 把操作列锁成内联 width/min-width；
@@ -2457,16 +2518,27 @@ var autoId = null;
 	   CSS 只认类、用 !important 压过 ≤854px 既有的 display:flex 规则。
 	   1100px 是实测值：1150px 时中间列尚有 6.5 字/行，1100px 掉到 4.3；
 	   移动端则是整表按内容宽撑开、只能横向滚动。 */
+	/* passwall 节点列表页（dispatcher 写在 body 的 data-page）：该页窄屏有
+	   专属“一排 = 一个节点”四列网格（cascade.css 末尾 passwall 窄屏块），
+	   不参与通用 liquid-grid 三列卡片 */
+	function isPasswallNodePage() {
+		return !!document.body &&
+			document.body.getAttribute('data-page') === 'admin-services-passwall-node_list';
+	}
+
 	function syncGridView() {
 		var narrow = window.matchMedia
 			? window.matchMedia('(max-width: 1100px)').matches
 			: window.innerWidth <= 1100;
+		var pwNode = isPasswallNodePage();
 		var list = document.querySelectorAll('table.cbi-section-table, table.table');
 		for (var i = 0; i < list.length; i++) {
 			var t = list[i];
-			/* 两类有专属布局的表不打标（CSS 端同样排除，这里保持标记语义一致）：
-			   接口页表（td[data-name="_ifacebox"]）、标签/值两列表（td[width="33%"]） */
-			var skip = t.querySelector('td[data-name="_ifacebox"], td[width="33%"]');
+			/* 不打标的表（CSS 端同样排除，这里保持标记语义一致）：
+			   接口页表（td[data-name="_ifacebox"]）、标签/值两列表（td[width="33%"]）、
+			   passwall 节点列表（专属四列网格） */
+			var skip = pwNode ||
+				t.querySelector('td[data-name="_ifacebox"], td[width="33%"]');
 			if (narrow && !skip && t.querySelector('td'))
 				t.classList.add('liquid-grid');
 			else
@@ -2474,12 +2546,95 @@ var autoId = null;
 		}
 	}
 
+	/* passwall 节点列表：节点名列宽以“所有节点名里最长的一条（不折行自然宽
+	   + 单元格左右 padding）+ 12px 余量”为基准写进表格的 --pw-remark-w ——
+	   短名字右侧不再留大段空白，且各分组共用同一列宽。用离屏 span 量测：
+	   与可见性无关（隐藏分组的节点名同样计入），量完即弃、不产生绘制。 */
+	function syncRemarkColumnWidths(tables) {
+		if (!tables.length)
+			return;
+		var cell0 = tables[0].querySelector('td.pw-remark');
+		var cs = window.getComputedStyle(cell0 || tables[0]);
+		var span = document.createElement('span');
+		span.style.position = 'absolute';
+		span.style.left = '-99999px';
+		span.style.top = '0';
+		span.style.visibility = 'hidden';
+		span.style.whiteSpace = 'nowrap';
+		span.style.fontFamily = cs.fontFamily;
+		span.style.fontSize = cs.fontSize;
+		span.style.fontWeight = cs.fontWeight;
+		span.style.letterSpacing = cs.letterSpacing;
+		document.body.appendChild(span);
+
+		var max = 0;
+		for (var i = 0; i < tables.length; i++) {
+			var cells = tables[i].querySelectorAll('td.pw-remark');
+			for (var j = 0; j < cells.length; j++) {
+				var txt = (cells[j].textContent || '').replace(/\s+/g, ' ').trim();
+				if (!txt)
+					continue;
+				span.textContent = txt;
+				var w = span.getBoundingClientRect().width;
+				if (w > max)
+					max = w;
+			}
+		}
+		document.body.removeChild(span);
+		if (!max)
+			return;
+
+		var pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+		var val = Math.ceil(max + pad + 12) + 'px';
+		for (var k = 0; k < tables.length; k++) {
+			if (tables[k].style.getPropertyValue('--pw-remark-w') !== val)
+				tables[k].style.setProperty('--pw-remark-w', val);
+		}
+	}
+
 	function updateOverflowTables() {
 		syncGridView();
 		backfillCellTitles();
 		var list = document.querySelectorAll('table.cbi-section-table, table.table');
+
+		/* passwall 节点列表（多分组 tab、每分组一张表）：各分组必须同一形态。
+		   判定取整页并集——任一分组放不下就全部分组一起折叠；未激活分组
+		   先显露再量（tableOverflowsRevealed），阈值因此与当前停在哪个分组
+		   无关，两个 tab 不会一个横排一个竖排。窄屏（≤1100，与 liquid-grid
+		   同一断点）直接判折叠：网格态下表宽被 CSS 钉成 100%，need 量不出
+		   “放不下”，移动端只能靠断点兜底 → 该页三档（够宽横排 / 不够折
+		   按钮 / 移动端同）始终一致。 */
+		var pw = [];
+		if (isPasswallNodePage()) {
+			for (var pi = 0; pi < list.length; pi++) {
+				if (list[pi].querySelector('.cbi-section-actions'))
+					pw.push(list[pi]);
+			}
+		}
+		if (pw.length) {
+			syncRemarkColumnWidths(pw);
+			var pwNarrow = window.matchMedia
+				? window.matchMedia('(max-width: 1100px)').matches
+				: window.innerWidth <= 1100;
+			var pwWant = pwNarrow;
+			for (var pj = 0; pj < pw.length && !pwWant; pj++)
+				pwWant = tableOverflowsRevealed(pw[pj], true);
+			for (var pk = 0; pk < pw.length; pk++) {
+				var pt = pw[pk];
+				if (pwWant && !pt.classList.contains(TBL_CLS)) {
+					pt.classList.add(TBL_CLS);
+				} else if (!pwWant && pt.classList.contains(TBL_CLS)) {
+					pt.classList.remove(TBL_CLS);
+					clearActionInlineWidths(pt);
+				}
+			}
+		}
+
 		for (var i = 0; i < list.length; i++) {
 			var t = list[i];
+			/* passwall 节点列表的表已按整页并集统一处理，跳过逐表判定 */
+			if (pw.indexOf(t) >= 0)
+				continue;
 			/* 无操作列的表（概览"系统/内存/存储/网络"等标签-值两列表）与
 			   折叠逻辑无关：不判定、不写任何样式 —— 与标签-值换行新规则
 			   零交集（那套规则只认 td[width="33%"]），稳态下零 DOM 写 */
@@ -2527,4 +2682,14 @@ var autoId = null;
 		new MutationObserver(scheduleOverflowTables)
 			.observe(document.body, { childList: true, subtree: true });
 	}
+
+	/* tab 切换只改 display / data-tab-active 这类属性，上面的 childList 观察者
+	   收不到 → 点击 tab 立刻重判，否则刚显示出来的表会带着隐藏期的旧判定
+	   （LuCI cbi-tabmenu 与 passwall 自绘分组 tab 都是点击切换）。capture
+	   阶段先于 tab 自身的切换处理器，重判排在下一帧 → 那时 display 已翻转。 */
+	document.addEventListener('click', function (ev) {
+		var el = ev.target;
+		if (el && typeof(el.closest) == 'function' && el.closest('.cbi-tabmenu'))
+			scheduleOverflowTables();
+	}, true);
 })();

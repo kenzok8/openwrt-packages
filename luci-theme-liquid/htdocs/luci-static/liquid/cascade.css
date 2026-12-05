@@ -307,6 +307,11 @@
 html {
 	font-size: 100%;
 	min-height: 100%;
+	/* 关闭浏览器「文字自动放大」的另一入口（iOS text-size-adjust: auto）：
+	   窄屏上超长值（固件版本等）在溢出/缩放场景会被浏览器自行放大、轮询
+	   重渲染后又跳回正常。固定 100% 只关自动放大，不影响用户双指缩放。 */
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 }
 
 body {
@@ -2073,6 +2078,19 @@ body:not(.liquid-login) p.luci a:hover {
 
 .cbi-value-field .cbi-value-description {
 	padding: 3px 0 0;
+}
+
+/* form.SectionValue 内嵌子区块（备份/刷机页 Actions 里的 Backup、Restore、
+   Save mtdblock contents、Flash new firmware image 四块，无线编辑页的
+   Device / Interface Configuration 同理）：renderFrame 把整块 .cbi-section
+   直接塞进外层 .cbi-value（SectionValue 的 title 恒为空，不生成
+   .cbi-value-title / .cbi-value-field 包裹层），而 .cbi-value 是 flex 行，
+   子区块按 flex 默认值只收缩到内容宽 —— 四张卡各按自身内容定宽、
+   整页宽窄不一。这里统一按行宽拉伸（= 父级可用宽，随窗口宽度自适应），
+   移动端 .cbi-value 改纵向排列时 width:100% 同样成立。 */
+.cbi-value > .cbi-section {
+	flex: 1 1 auto;
+	width: 100%;
 }
 
 /* text / number / password / select / textarea */
@@ -5056,6 +5074,17 @@ table.liquid-actions-overflow.liquid-grid td.cbi-section-actions > div {
 	align-items: center;
 }
 
+/* passwall 节点列表（admin-services-passwall-node_list）：该页的三档规则是
+   “够宽整行横排（未折叠态）→ 不够折按钮 → 移动端同”，按钮一旦进入折叠态
+   在任何宽度都保持竖排一行一个 —— 与上面通用的“grid / ≤854 改横排折行”
+   正好相反，按 data-page 单独覆盖。特异性 (0,3,4) 高于两条通用规则
+   （(0,3,3) 与 (0,2,3)），不依赖书写顺序。 */
+body[data-page="admin-services-passwall-node_list"]
+	table.liquid-actions-overflow td.cbi-section-actions > div {
+	flex-direction: column;
+	align-items: flex-start;
+}
+
 table.liquid-actions-overflow.liquid-grid td:not(.cbi-section-actions),
 table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
 	word-break: normal;
@@ -5151,6 +5180,15 @@ table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
 .table:has(td[width="33%"]) tr > td:last-child {
 	flex: 1 1 auto !important;
 	width: auto !important;
+	/* 值格不得比自己的文字窄：flex 收缩会把值格压到容器宽（390 实测
+	   277px），而 nowrap 的固件版本文字有 552px —— 文字溢出自己的窄格子，
+	   正是 Chrome 安卓「文字自动放大 font boosting」的触发条件（块比文字
+	   窄就放大），表现为版本号忽大忽小、且固件版本字符串越长越容易中招。
+	   min-width:max-content 让值格至少等于文字宽：文字不再溢出格子，
+	   放大无从触发；整卡仍按原设计横向滚动（实测 cardScroll 653→665
+	   仍可滚）。内存/存储的进度条值格不受影响（其 max-content 不超容器，
+	   实测 277/253 不变）。 */
+	min-width: max-content;
 }
 
 .table:has(td[width="33%"]) tr > td {
@@ -5319,4 +5357,170 @@ body.liquid-login.liquid-login-clear #liquid-login {
    同时保证顶部胶囊（暗黑模式/颜色选择）不被裁掉。 */
 body.liquid-login.liquid-login-fit #liquid-login .liquid-login-stack {
 	/* zoom 在 inline style 上；此处只留调试标记用的 class，无强制样式 */
+}
+
+/* ===== passwall 节点列表（admin-services-passwall-node_list）· 窄屏 =====
+   ≤1152（passwall 自身断点）：一排 = 一个节点，四列、总高 6 行，
+   同一节点的元素不再弯折换行：
+     第 1 列 勾选框   跨满 6 行（居中）
+     第 2 列 节点名   跨满 6 行（居中，列内自然折行）
+     第 3 列 三测试   各占 2 行（小字表头 + 值，竖排）
+     第 4 列 5+1 按钮 跨满 6 行，内部纵向等分、每个一行
+   实现：行改 CSS Grid 显式分列分行；main.js 对该页跳过 liquid-grid（通用
+   三列卡片不参与），≤854 的通用 flex 行规则由下面的 !important 覆盖；
+   三测试的表头小字取 data-title —— 表头行被 passwall 自身规则隐藏，
+   data-title 由 main.js 从表头回填。 */
+@media screen and (max-width: 1152px) {
+	body[data-page="admin-services-passwall-node_list"]
+		.cbi-section-table:has(td.pw-remark) {
+		display: block;
+		width: 100% !important;
+		min-width: 100% !important;
+	}
+
+	body[data-page="admin-services-passwall-node_list"]
+		.cbi-section-table:has(td.pw-remark) > tbody {
+		display: block;
+	}
+
+	body[data-page="admin-services-passwall-node_list"]
+		.cbi-section-table:has(td.pw-remark) tr.cbi-section-table-row {
+		display: grid !important;
+		/* 勾选(40px 触控宽) | 节点名 | 三测试 | 5+1 按钮。
+		   节点名列 = 所有节点名里最长的一条（不折行自然宽 + 单元格左右
+		   padding）+ 12px 余量，由 main.js 量测写进 --pw-remark-w（各分组
+		   共用同一基准，短名字右侧不再留大段空白）；minmax 下限 96px 保证
+		   窄屏放不下时先压缩该列而不是挤爆整行（勾选40 + 名96 + 测试72 +
+		   按钮88 + 间距36 = 332 ≤ 360 最窄档）。余下宽度由三测试 / 按钮
+		   两个 fr 列按 1 : 1.1 分掉 —— 两列之间永远有可见分隔、不贴死。 */
+		/* 上限 45% 行宽：异常长的节点名不再把整行吃掉（超长部分在列内
+		   折行），三测试/按钮两列始终保有健康宽度；JS 未跑前回退 240px。
+		   min() 内不能放 max-content 这类 sizing 关键字，故回退用 px。 */
+		grid-template-columns:
+			40px minmax(96px, min(var(--pw-remark-w, 240px), 45%))
+			minmax(72px, 1fr) minmax(88px, 1.1fr);
+		/* 列间 12px：三测试与按钮两列之间必须有可见分隔 */
+		gap: 0 12px;
+		grid-template-rows: repeat(6, auto);
+		align-items: stretch;
+		flex-wrap: nowrap !important;   /* 同一节点的元素不弯折换行 */
+		white-space: normal !important;
+	}
+
+	/* 分组 fieldset 水平外边距归零：passwall 只给 default 分组写了
+	   margin:0（id 选择器 #cbi-passwall-nodes-default-fieldset），其它分组
+	   会吃到主题 ≤854 的 2px 缩进 → 两个 tab 从 fieldset 起整链差 4px、
+	   列宽不齐。统一归零，各分组与 default 同宽（实测 390 下两分组
+	   section 358 / table 344 / row 342 完全一致）。 */
+	body[data-page="admin-services-passwall-node_list"] .cbi-tblsection {
+		margin-left: 0;
+		margin-right: 0;
+	}
+
+	/* 第 1 列：勾选框 —— 跨满 6 行、水平垂直居中 */
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td.pw-checkbox {
+		grid-column: 1;
+		grid-row: 1 / -1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 6px 4px;
+	}
+
+	/* 第 2 列：节点名 —— 跨满 6 行、垂直水平居中，列内自然折行（长名最多用满 6 行） */
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td.pw-remark {
+		grid-column: 2;
+		grid-row: 1 / -1;
+		display: flex;
+		align-items: center;
+		text-align: center;
+		white-space: normal !important;
+		overflow-wrap: break-word;
+		padding: 6px 8px;
+	}
+
+	/* 第 3 列：三测试各占 2 行（Ping 行 1-2 / TCPing 行 3-4 / URL 测试 行 5-6） */
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td.pw-ping {
+		grid-column: 3;
+		grid-row: 1 / 3;
+	}
+
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td.pw-tcping {
+		grid-column: 3;
+		grid-row: 3 / 5;
+	}
+
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td.pw-urltest {
+		grid-column: 3;
+		grid-row: 5 / 7;
+	}
+
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td:is(.pw-ping, .pw-tcping, .pw-urltest) {
+		/* 撑满各自的 2 行带（= 占据两行高），内容在带内居中 */
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		white-space: normal !important;
+		padding: 4px 6px;
+	}
+
+	/* 三测试的小字表头（data-title 由 main.js 从被隐藏的表头行回填） */
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td:is(.pw-ping, .pw-tcping, .pw-urltest)[data-title]::before {
+		content: attr(data-title);
+		display: block;
+		font-size: 11px;
+		font-weight: 600;
+		line-height: 1.45;
+		letter-spacing: .2px;
+		color: var(--text-color-medium);
+		margin-bottom: 1px;
+	}
+
+	/* 第 4 列：5+1 按钮 —— 跨满 6 行，容器撑满高度、内部纵向等分（每个一行） */
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td.pw-actions {
+		grid-column: 4;
+		grid-row: 1 / -1;
+		display: block;
+		padding: 6px 4px;
+		/* form.js stabilizeActionColumnWidth 会把操作列锁成内联 width/min-width，
+		   grid 的 auto 轨道按它取宽 → 列被压到只剩 padding（1140 实测 8px、
+		   按钮被挤出两列）。!important 压过内联，轨道回到按钮内容宽 */
+		width: auto !important;
+		min-width: 0 !important;
+	}
+
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td.pw-actions > div {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		height: 100%;
+		width: 100%;
+	}
+
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td.pw-actions > div > * {
+		/* 只生长不收缩：6 个按钮/手柄等分整列高度，每个约占一行 */
+		flex: 1 0 auto;
+		margin-left: 0 !important;
+		margin-right: 0 !important;
+	}
+
+	body[data-page="admin-services-passwall-node_list"]
+		tr.cbi-section-table-row > td.pw-actions > div > .drag-handle {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
 }
