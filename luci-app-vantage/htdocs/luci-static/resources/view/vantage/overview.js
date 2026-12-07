@@ -3743,29 +3743,36 @@ return view.extend({
 		return ((m && m.uplinks) || []).some(function(x) { return x.port && x.port === port; });
 	},
 
-	/* a wired host Top talkers may rank: downstream of this device, as
-	   on the path (wiredPorts; the gateway and whoever else is on a
-	   line's port carry the line's traffic, not their own). Not one a
-	   paired access point reports: its clients, stations or wired, push
-	   none of this device's out. Nor that access point itself: with its
-	   stations counted as its own it is alone on its port, and the
-	   port's traffic is theirs */
-	talkHost: function(c, m) {
-		var peer = ((m || this.m || {}).accessPoints || []).some(function(a) { return !!a.mac && a.mac === c.mac; });
-		return !c.ap && !peer && !c.gateway && !this.linePort(c.port, m);
+	/* the client is a paired access point itself (by its MAC, which it
+	   has while it reports) */
+	pairedAp: function(c, m) {
+		return ((m || this.m || {}).accessPoints || []).some(function(a) { return !!a.mac && a.mac === c.mac; });
 	},
 
-	/* Top talkers: this device's stations and, by the same measure, the
-	   wired hosts with traffic of their own, which is the rate the
-	   Clients list shows for them (portRate: a port to themselves) */
+	/* a wired host Top talkers may rank: downstream of this device, as
+	   on the path (wiredPorts; the gateway and whoever else is on a
+	   line's port carry the line's traffic, not their own), or a paired
+	   access point's (its port is that access point's, no line's of
+	   this device). Not a paired access point itself: its clients are
+	   ranked as their own, and the traffic on its port is theirs */
+	talkHost: function(c, m) {
+		return !this.pairedAp(c, m) && !c.gateway && (!!c.ap || !this.linePort(c.port, m));
+	},
+
+	/* Top talkers: the clients of this device and of its paired access
+	   points alike (#204), each by the rate the Clients list shows for
+	   it: a station's, and a wired host's where it has a port to itself
+	   (ownRate). Not a paired access point that is a station here: what
+	   it moves is its clients' */
 	talkers: function(m) {
 		var self = this, rates = Object.create(null);
 		var hosts = (m.wiredHosts || []).filter(function(c) {
-			var r = self.talkHost(c, m) ? self.portRate(c) : null;
+			var r = self.talkHost(c, m) ? self.ownRate(c) : null;
 			if (r) rates[c.mac] = r;
 			return !!r;
 		});
-		return insight.topTalkers(m.clients, this.st.staRates, TALKERS, hosts, rates);
+		var stations = (m.clients || []).filter(function(c) { return !self.pairedAp(c, m); });
+		return insight.topTalkers(stations, this.st.staRates, TALKERS, hosts, rates);
 	},
 
 	/* the Clients tile on its wired list, on one port's hosts, a paired
@@ -5048,14 +5055,20 @@ return view.extend({
 		return c.shared || c.mixed ? null : this.st.devRates[c.port] || null;
 	},
 
-	/* what the Clients list shows for a wired host: portRate's, except
-	   for one sharing its port here that a paired access point has alone
-	   on a port of its own: the rate that access point reports for it;
-	   else, for one sharing its port, the rate through this router
-	   (trafficRate; null without luci-app-vantage-traffic). Top talkers
-	   keeps portRate: neither kind of host is ranked */
+	/* a wired host's traffic as a port to itself counts it: portRate's,
+	   and for one sharing its port here that a paired access point has
+	   alone on a port of its own, the rate that access point reports
+	   for it. What Top talkers ranks a wired host by */
+	ownRate: function(c) {
+		return c.shared && c.behind && c.behind.rate ? c.behind.rate : this.portRate(c);
+	},
+
+	/* what the Clients list shows for a wired host: ownRate's, else, for
+	   one sharing its port, the rate through this router (trafficRate;
+	   null without luci-app-vantage-traffic), which Top talkers does not
+	   rank by */
 	listRate: function(c) {
-		return c.shared && c.behind && c.behind.rate ? c.behind.rate : c.shared ? this.trafficRate(c) : this.portRate(c);
+		return c.shared && !(c.behind && c.behind.rate) ? this.trafficRate(c) : this.ownRate(c);
 	},
 
 	/* luci-app-vantage-traffic's answer for a poll (takeTraffic; undefined:
@@ -5614,16 +5627,18 @@ return view.extend({
 				])
 			]));
 		if (!t.length) {
-			/* wired hosts that all share their ports are connected, and
-			   none of them can be measured */
+			/* wired hosts that all share their ports, here or on their
+			   access point, are connected, and none of them can be measured */
 			var hosts = (m.wiredHosts || []).filter(function(c) { return self.talkHost(c); });
-			var alone = hosts.some(function(c) { return !c.shared; });
+			var alone = hosts.some(function(c) { return c.ap ? !!c.ap.rate : !c.shared || !!(c.behind && c.behind.rate); });
 			dom.content(this.el.talkers, [ E('p', { 'class': 'vt-empty-inline' }, [ m.clients.length || alone ? _('Nobody is moving data right now.')
 				: hosts.length ? _('No device has a port to itself; traffic on a shared port is not counted per device.') : _('No clients connected.') ]) ].concat(slots));
 			return;
 		}
 		dom.content(this.el.talkers, t.map(function(x, i) {
 			var c = (x.wired ? hostBy : byMac)[x.mac] || { mac: x.mac, name: x.name, icon: 'device' };
+			/* a paired access point's client says whose */
+			var at = c.ap || (x.wired && c.shared && c.behind) || null;
 			var fill = E('span', { 'class': 'vt-talk-fill' });
 			setW(fill, x.share * 100);
 			/* built anew by every poll: data-mac says whose row it is (closeDrawer) */
@@ -5631,7 +5646,8 @@ return view.extend({
 				E('span', { 'class': 'vt-talk-rank vt-tn' }, [ String(i + 1) ]),
 				avatar(c, true),
 				E('span', { 'class': 'vt-talk-main' }, [
-					E('span', { 'class': 'vt-talk-top' }, [ E('span', { 'class': 'vt-talk-name', 'title': c.name }, [ c.name ]) ]),
+					E('span', { 'class': 'vt-talk-top' }, [ E('span', { 'class': 'vt-talk-name', 'title': c.name }, [ c.name ]),
+						at ? E('span', { 'class': 'vt-talk-via' }, [ _('via %s').format(at.name) ]) : '' ]),
 					E('span', { 'class': 'vt-talk-bar' }, [ fill ]),
 					E('span', { 'class': 'vt-talk-sub vt-tn', 'title': _('To device %s, from device %s').format(fmt.bits(x.down), fmt.bits(x.up)) }, [
 						E('b', {}, [ fmt.bits(x.total) ]), E('span', { 'class': 'vt-talk-share' }, [ fmt.pct(x.share * 100) ]), fmt.rates(x.down, x.up) ])

@@ -1495,6 +1495,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-talk-main { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .vt-app .vt-talk-top { display: flex; justify-content: space-between; gap: 10px; }
 .vt-app .vt-talk-name { font-weight: var(--vt-fw-semibold); line-height: 1.3; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vt-app .vt-talk-via { flex: 0 1 auto; min-width: 0; max-width: 55%; align-self: baseline; font-size: var(--vt-fs-micro); color: var(--vt-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vt-app .vt-talk-share { font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-semibold); color: var(--vt-text-2); white-space: nowrap; }
 .vt-app .vt-talk-sub b { color: var(--vt-text); font-weight: var(--vt-fw-semibold); }
 .vt-app .vt-talk-bar { height: 5px; border-radius: var(--vt-r-xs); background: var(--vt-surface-3); overflow: hidden; }

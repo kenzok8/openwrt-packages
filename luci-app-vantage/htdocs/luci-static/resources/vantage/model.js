@@ -1098,9 +1098,11 @@ return baseclass.extend({
 	   protocol once; more: true where the reply had more rules than
 	   were looked at }. expires null where the reply gives no end (none,
 	   or a plugin without the field). No reply in that form (no rules
-	   list), or rules of which none can be read: null, which is not "no
-	   maps". The plugin lists the IPv4 maps only (its nat chain): IPv6
-	   pinholes are in no reply */
+	   list), rules of which none can be read, or no rules and an error
+	   text in their place (a build of the plugin that answers so when it
+	   could not read the firewall, #205): null, which is not "no maps".
+	   The plugin lists the IPv4 maps only (its nat chain): IPv6 pinholes
+	   are in no reply */
 	upnp: function(reply) {
 		var self = this, out = [], seen = Object.create(null);
 		if (!reply || typeof reply !== 'object' || Array.isArray(reply) || !Array.isArray(reply.rules)) return null;
@@ -1121,7 +1123,7 @@ return baseclass.extend({
 				expires: finite(r.expires) && r.expires > 0 && r.expires <= 0xffffffff ? Math.floor(r.expires) : null
 			});
 		});
-		if (reply.rules.length && !out.length) return null;
+		if (!out.length && (reply.rules.length || (typeof reply.error === 'string' && reply.error))) return null;
 		return {
 			maps: out.sort(function(a, b) { return a.extport - b.extport || (a.proto < b.proto ? -1 : a.proto > b.proto ? 1 : 0); }),
 			more: reply.rules.length > MAX_UPNP_MAPS
