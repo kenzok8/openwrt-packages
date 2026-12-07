@@ -1,6 +1,6 @@
 #!/bin/sh
 case "$1" in
- list) echo '{"snapshot":{"history":true},"connections":{"ip":"","proto":"","state":"","q":"","limit":200},"device_save":{"mac":"","name":"","icon":""},"static_ip_get":{"mac":""},"static_ip_save":{"mac":"","action":"","ip":"","name":"","gateway_mode":"","dns_mode":"","dns":""},"settings_save":{"wan":"","nav_layout":"","temp_layout":"","brand_title":"","wallpaper_mode":"","update_check":true},"nat_start":{}}' ;;
+ list) echo '{"snapshot":{"history":true},"connections":{"ip":"","proto":"","state":"","q":"","limit":200},"device_save":{"mac":"","name":"","icon":"","access":""},"static_ip_get":{"mac":""},"static_ip_save":{"mac":"","action":"","ip":"","name":"","gateway_mode":"","dns_mode":"","dns":""},"settings_save":{"wan":"","nav_layout":"","temp_layout":"","brand_title":"","wallpaper_mode":"","update_check":true},"upgrade_start":{"use_mirror":true,"target":""},"upgrade_status":{},"nat_start":{}}' ;;
  call)
   case "$2" in
    snapshot) exec ucode /usr/share/maofan/snapshot.uc ;;
@@ -9,6 +9,8 @@ case "$1" in
    static_ip_get) exec ucode /usr/share/maofan/static_ip.uc get ;;
    static_ip_save) exec ucode /usr/share/maofan/static_ip.uc save ;;
    settings_save) exec ucode /usr/share/maofan/settings_save.uc ;;
+   upgrade_start) exec ucode /usr/share/maofan/upgrade.uc start ;;
+   upgrade_status) exec ucode /usr/share/maofan/upgrade.uc status ;;
    nat_start)
     if mkdir /tmp/maofan-nat.lock 2>/dev/null; then
       ( trap 'rmdir /tmp/maofan-nat.lock 2>/dev/null' EXIT; /usr/libexec/maofan-run nat > /tmp/maofan-nat.log 2>&1 ) </dev/null >/dev/null 2>&1 &

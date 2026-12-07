@@ -3,6 +3,8 @@ import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
 import { discover_wans, strip_vlan } from './wan.uc';
+import { query_wireless } from './wifi.uc';
+import { canon_ip } from './iputil.uc';
 
 const HISTORY_PATH = '/tmp/maofan-history.json';
 const bus = connect();
@@ -209,13 +211,22 @@ for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
 	}
 }
 
-// Load custom device names & icons from /etc/config/maofan
+// Load custom device names, icons & access overrides from /etc/config/maofan
 let custom_devices = {};
+function format_custom_access(val) {
+	if (val == 'wired') return '有线';
+	if (val == 'wifi') return 'Wi-Fi';
+	if (val == '2.4g') return 'Wi-Fi · 2.4 GHz';
+	if (val == '5g') return 'Wi-Fi · 5 GHz';
+	return null;
+}
 cfg.foreach('maofan', 'device', (s) => {
 	if (type(s.mac) == 'string') {
+		let acc = (type(s.access) == 'string' && length(trim(s.access))) ? lc(trim(s.access)) : null;
 		custom_devices[lc(s.mac)] = {
 			name: (type(s.name) == 'string' && length(trim(s.name))) ? trim(s.name) : null,
-			icon: (type(s.icon) == 'string' && length(trim(s.icon))) ? trim(s.icon) : null
+			icon: (type(s.icon) == 'string' && length(trim(s.icon))) ? trim(s.icon) : null,
+			access: format_custom_access(acc) ? acc : null
 		};
 	}
 });
@@ -279,14 +290,32 @@ function format_wifi_encryption(enc) {
 		return 'OWE';
 	if (enc.wep)
 		return 'WEP';
+	if (type(enc.description) == 'string' && length(trim(enc.description))) {
+		let d = lc(enc.description);
+		if (index(d, 'wpa2') >= 0 && (index(d, 'wpa3') >= 0 || index(d, 'sae') >= 0))
+			return 'WPA2/WPA3';
+		if (index(d, 'wpa3') >= 0 || index(d, 'sae') >= 0)
+			return 'WPA3';
+		if (index(d, 'wpa2') >= 0)
+			return 'WPA2';
+		if (index(d, 'wpa') >= 0)
+			return 'WPA';
+		if (index(d, 'owe') >= 0)
+			return 'OWE';
+		if (index(d, 'wep') >= 0)
+			return 'WEP';
+	}
 	return '已加密';
 }
 
+let wifi_query_mode = lc(trim('' + (cfg.get('maofan', 'main', 'wifi_query') ?? 'auto')));
+let wifi_res = query_wireless(call, wifi_query_mode);
 let wireless = {};
 let radios = [];
-for (let radio in (call('iwinfo', 'devices').devices ?? [])) {
-	let rinfo = call('iwinfo', 'info', { device: radio });
-	let assoc = call('iwinfo', 'assoclist', { device: radio }).results ?? [];
+for (let entry in (wifi_res.list ?? [])) {
+	let radio = entry.device;
+	let rinfo = entry.info ?? {};
+	let assoc = entry.assoc ?? [];
 	let band = (rinfo.frequency ?? 0) >= 5000 ? '5 GHz' : '2.4 GHz';
 	if (rinfo.mode == 'Master' && type(rinfo.ssid) == 'string' && length(rinfo.ssid)) {
 		push(radios, {
@@ -409,19 +438,27 @@ function collect_features() {
 }
 let features = collect_features();
 
-// Fast per-IP active connection counter from /proc/net/nf_conntrack
+// Fast per-IP active connection counter (canonical IPv4/IPv6) + HW_OFFLOAD detection
 let conn_by_ip = {};
+let has_hw_offload_flows = false;
 let raw_ct = fs.readfile('/proc/net/nf_conntrack');
 if (raw_ct) {
 	for (let line in split(raw_ct, '\n')) {
+		if (!has_hw_offload_flows && index(line, '[HW_OFFLOAD]') >= 0)
+			has_hw_offload_flows = true;
 		let m = match(line, /\bsrc=([0-9a-fA-F:.]+)\s+dst=([0-9a-fA-F:.]+)/);
 		if (!m)
 			continue;
-		conn_by_ip[m[1]] = (conn_by_ip[m[1]] ?? 0) + 1;
-		if (m[2] != m[1])
-			conn_by_ip[m[2]] = (conn_by_ip[m[2]] ?? 0) + 1;
+		let k1 = canon_ip(m[1]);
+		let k2 = canon_ip(m[2]);
+		if (length(k1))
+			conn_by_ip[k1] = (conn_by_ip[k1] ?? 0) + 1;
+		if (length(k2) && k2 != k1)
+			conn_by_ip[k2] = (conn_by_ip[k2] ?? 0) + 1;
 	}
 }
+if (features?.offload)
+	features.offload.hw_flows = has_hw_offload_flows;
 
 // Build verified online clients list:
 // 1) All currently associated Wi-Fi stations (iwinfo assoclist) are guaranteed online
@@ -471,13 +508,27 @@ for (let mac, client in online_map) {
 	let display_name = cust?.name ?? orig_name;
 	let w = wireless[mac] ?? null;
 	let lease = dhcp_leases_map[mac] ?? null;
-	let ccount = (ip ? (conn_by_ip[ip] ?? 0) : 0);
+	let ccount = 0;
+	let seen_cip = {};
+	let cand_ips = [];
+	if (ip) push(cand_ips, ip);
+	if (client.ipv6) push(cand_ips, client.ipv6);
+	for (let hi in (names[mac]?.ipaddrs ?? [])) push(cand_ips, hi);
+	for (let hi6 in (names[mac]?.ip6addrs ?? [])) push(cand_ips, hi6);
+	for (let ci in cand_ips) {
+		let ck = canon_ip(ci);
+		if (length(ck) && !seen_cip[ck]) {
+			seen_cip[ck] = true;
+			ccount += (conn_by_ip[ck] ?? 0);
+		}
+	}
 
 	push(client_list, {
 		mac: client.mac,
 		name: display_name,
 		hostname: orig_name,
 		custom_name: cust?.name ?? null,
+		custom_access: cust?.access ?? null,
 		icon: cust?.icon ?? null,
 		ip: ip,
 		ipv6: client.ipv6,
@@ -485,7 +536,7 @@ for (let mac, client in online_map) {
 		state: client.state,
 		online: true,
 		last_seen: now,
-		access: w ? ('Wi-Fi · ' + w.band) : '有线／待识别',
+		access: format_custom_access(cust?.access) ?? (w ? ('Wi-Fi · ' + w.band) : '有线／待识别'),
 		signal: w?.signal ?? null,
 		wireless: w,
 		dhcp_expires: lease?.expires ?? null,
@@ -999,7 +1050,8 @@ for (let mac in keys(offline_candidates)) {
 		state: 'OFFLINE',
 		online: false,
 		last_seen: last_seen,
-		access: known.access ?? '历史记录',
+		custom_access: cust?.access ?? null,
+		access: format_custom_access(cust?.access) ?? known.access ?? '历史记录',
 		signal: null,
 		wireless: null,
 		dhcp_expires: lease?.expires ?? null,
@@ -1126,11 +1178,25 @@ if (!nat) {
 	}
 }
 
+function clean_board_model(b) {
+	let raw = trim('' + (b?.model ?? ''));
+	// Strip useless x86 DMI placeholder tokens like "Default string", "To be filled by O.E.M."
+	let cleaned = replace(raw, /(Default string|To be filled by O\.E\.M\.|System Product Name|System manufacturer|Not Specified)/ig, '');
+	cleaned = trim(replace(cleaned, /\s+/g, ' '));
+	if (length(cleaned) >= 2 && !match(cleaned, /^[\s\/.,_-]+$/))
+		return cleaned;
+	let sys = trim('' + (b?.system ?? ''));
+	if (length(sys) >= 2)
+		return sys;
+	let host = trim('' + (b?.hostname ?? ''));
+	return length(host) ? host : (length(raw) ? raw : 'OpenWrt');
+}
+
 let response = {
 	time: now,
 	uptime: info.uptime,
 	board: {
-		model: board.model,
+		model: clean_board_model(board),
 		release: board.release?.description
 	},
 	wan: {

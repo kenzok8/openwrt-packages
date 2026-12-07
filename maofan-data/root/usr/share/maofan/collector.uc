@@ -4,6 +4,8 @@ import { connect } from 'ubus';
 import { cursor } from 'uci';
 import { sample_conntrack_flow, prune_conntrack_flows } from './conntrack-accounting.uc';
 import { discover_wans, sample_wan_counters } from './wan.uc';
+import { query_wireless } from './wifi.uc';
+import { canon_ip } from './iputil.uc';
 
 const HISTORY_PATH = '/tmp/maofan-history.json';
 const HISTORY_TMP = '/tmp/maofan-history.json.new';
@@ -37,6 +39,7 @@ const cfg = cursor();
 let stun_host = cfg.get('maofan', 'main', 'stun_host') ?? 'stun6.gou.fan';
 let auto_nat = (cfg.get('maofan', 'main', 'auto_nat') ?? '1') != '0';
 let wallpaper_mode = lc(trim(cfg.get('maofan', 'main', 'wallpaper_mode') ?? 'bing'));
+let wifi_query_mode = lc(trim('' + (cfg.get('maofan', 'main', 'wifi_query') ?? 'auto')));
 
 let interval = +(cfg.get('maofan', 'main', 'interval') ?? 3);
 if (interval != interval || interval < 1)
@@ -235,6 +238,7 @@ let ct_totals = {};
 let ct_last_poll_mono = -CT_POLL_INTERVAL;
 let lan_ip_to_mac = {};
 let lan_self_ip = null;
+let lan_self_ips = {};
 
 function probe_all_gateways(mono, wan_info) {
 	let active = {};
@@ -417,6 +421,14 @@ function poll_known_clients(now_ts) {
 	let lan = ubus_call('network.interface.lan', 'status');
 	let lan_dev = lan.l3_device;
 	lan_self_ip = lan['ipv4-address']?.[0]?.address ?? null;
+	let next_self = {};
+	for (let a in (lan['ipv4-address'] ?? []))
+		if (a?.address) next_self[canon_ip(a.address)] = true;
+	for (let a in (lan['ipv6-address'] ?? []))
+		if (a?.address) next_self[canon_ip(a.address)] = true;
+	for (let p in (lan['ipv6-prefix-assignment'] ?? []))
+		if (p?.['local-address']?.address) next_self[canon_ip(p['local-address'].address)] = true;
+	lan_self_ips = next_self;
 	if (!lan_dev)
 		return false;
 
@@ -426,10 +438,11 @@ function poll_known_clients(now_ts) {
 		names[lc(mac)] = v;
 
 	let wifi_band = {};
-	for (let radio in (ubus_call('iwinfo', 'devices').devices ?? [])) {
-		let rinfo = ubus_call('iwinfo', 'info', { device: radio });
+	let wifi_res = query_wireless(ubus_call, wifi_query_mode);
+	for (let entry in (wifi_res.list ?? [])) {
+		let rinfo = entry.info ?? {};
 		let band = (rinfo.frequency ?? 0) >= 5000 ? '5 GHz' : '2.4 GHz';
-		for (let st in (ubus_call('iwinfo', 'assoclist', { device: radio }).results ?? [])) {
+		for (let st in (entry.assoc ?? [])) {
 			if (st.mac)
 				wifi_band[lc(st.mac)] = band;
 		}
@@ -446,7 +459,7 @@ function poll_known_clients(now_ts) {
 		let is_v4 = match(addr, /^\d+\.\d+\.\d+\.\d+$/) != null;
 		let is_active = (state == 'REACHABLE' || state == 'DELAY' || state == 'PROBE' || state == 'PERMANENT');
 		let is_router = index(line, ' router ') >= 0;
-		let cur = neigh_map[mac] ?? { ip: null, ipv6: null, v4_active: false, v4_stale: false, v6_active: false };
+		let cur = neigh_map[mac] ?? { ip: null, ipv6: null, ipv6s: [], v4_active: false, v4_stale: false, v6_active: false };
 		if (is_v4) {
 			if (!cur.ip || is_active)
 				cur.ip = addr;
@@ -457,6 +470,8 @@ function poll_known_clients(now_ts) {
 		} else {
 			if (!cur.ipv6 || is_active)
 				cur.ipv6 = addr;
+			if (substr(lc(addr), 0, 5) != 'fe80:')
+				push(cur.ipv6s, addr);
 			if (is_active && !is_router)
 				cur.v6_active = true;
 		}
@@ -505,23 +520,35 @@ function poll_known_clients(now_ts) {
 		changed = true;
 	}
 
-	// Refresh IP -> MAC lookup table for built-in conntrack accounting fallback
+	// Refresh canonical IP -> MAC lookup table for built-in conntrack accounting fallback
 	let next_ip_map = {};
+	function add_ip_map(addr, mac) {
+		if (!addr || !mac)
+			return;
+		let k = canon_ip(addr);
+		if (!length(k) || lan_self_ips[k] || substr(k, 0, 5) == 'fe80:')
+			return;
+		next_ip_map[k] = mac;
+	}
 	for (let mac, item in known_clients) {
-		if (item?.ip && item.ip != lan_self_ip)
-			next_ip_map[item.ip] = mac;
-		if (item?.ipv6 && item.ipv6 != lan_self_ip && substr(lc(item.ipv6), 0, 5) != 'fe80:')
-			next_ip_map[lc(item.ipv6)] = mac;
+		add_ip_map(item?.ip, mac);
+		add_ip_map(item?.ipv6, mac);
+	}
+	for (let mac, v in names) {
+		for (let ip in (v?.ipaddrs ?? []))
+			add_ip_map(ip, mac);
+		for (let ip6 in (v?.ip6addrs ?? []))
+			add_ip_map(ip6, mac);
 	}
 	for (let lease in (ubus_call('luci-rpc', 'getDHCPLeases').dhcp_leases ?? [])) {
-		if (lease?.ipaddr && lease?.macaddr && lease.ipaddr != lan_self_ip)
-			next_ip_map[lease.ipaddr] = lc(lease.macaddr);
+		if (lease?.ipaddr && lease?.macaddr)
+			add_ip_map(lease.ipaddr, lc(lease.macaddr));
 	}
 	for (let mac, n in neigh_map) {
-		if (n?.ip && n.ip != lan_self_ip)
-			next_ip_map[n.ip] = mac;
-		if (n?.ipv6 && substr(lc(n.ipv6), 0, 5) != 'fe80:')
-			next_ip_map[lc(n.ipv6)] = mac;
+		add_ip_map(n?.ip, mac);
+		add_ip_map(n?.ipv6, mac);
+		for (let ip6 in (n?.ipv6s ?? []))
+			add_ip_map(ip6, mac);
 	}
 	lan_ip_to_mac = next_ip_map;
 
@@ -577,19 +604,19 @@ function poll_conntrack_accounting(mono) {
 			continue;
 		has_any_bytes = true;
 
-		let s1k = index(s1, ':') >= 0 ? lc(s1) : s1;
-		let d1k = index(d1, ':') >= 0 ? lc(d1) : d1;
-		let s2k = s2 ? (index(s2, ':') >= 0 ? lc(s2) : s2) : null;
+		let s1k = canon_ip(s1);
+		let d1k = canon_ip(d1);
+		let s2k = s2 ? canon_ip(s2) : null;
 		let m1 = lan_ip_to_mac[s1k];
 		let m2 = lan_ip_to_mac[d1k];
 		let m2r = s2k ? lan_ip_to_mac[s2k] : null;
 
 		let mac = null, rx = 0, tx = 0;
-		if (m1 && !m2 && d1k != lan_self_ip) {
+		if (m1 && !m2 && !lan_self_ips[d1k]) {
 			mac = m1;
 			tx = b1;
 			rx = b2;
-		} else if (!m1 && s1k != lan_self_ip && (m2 || m2r)) {
+		} else if (!m1 && !lan_self_ips[s1k] && (m2 || m2r)) {
 			mac = m2 ?? m2r;
 			rx = b1;
 			tx = b2;

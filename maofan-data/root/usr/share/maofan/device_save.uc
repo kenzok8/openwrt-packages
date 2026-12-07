@@ -7,14 +7,28 @@ const ALLOWED_ICONS = {
 	auto: true,
 	phone: true,
 	laptop: true,
+	desktop: true,
 	tablet: true,
 	tv: true,
 	nas: true,
 	speaker: true,
 	game: true,
+	camera: true,
+	printer: true,
+	ac: true,
+	docker: true,
 	iot: true,
 	router: true,
 	devices: true
+};
+
+const ALLOWED_ACCESS = {
+	'': true,
+	auto: true,
+	wired: true,
+	wifi: true,
+	'2.4g': true,
+	'5g': true
 };
 
 let req = null;
@@ -45,10 +59,17 @@ let icon = type(req.icon) == 'string' ? lc(trim(req.icon)) : 'auto';
 if (!ALLOWED_ICONS[icon])
 	icon = 'auto';
 
+let access = type(req.access) == 'string' ? lc(trim(req.access)) : 'auto';
+if (!ALLOWED_ACCESS[access])
+	access = 'auto';
+
 let section_id = 'd_' + replace(mac, /:/g, '');
 let cfg = cursor();
 
-if (!length(name) && (icon == 'auto' || !length(icon))) {
+let has_icon = (length(icon) && icon != 'auto');
+let has_access = (length(access) && access != 'auto');
+
+if (!length(name) && !has_icon && !has_access) {
 	cfg.delete('maofan', section_id);
 } else {
 	cfg.set('maofan', section_id, 'device');
@@ -57,10 +78,14 @@ if (!length(name) && (icon == 'auto' || !length(icon))) {
 		cfg.set('maofan', section_id, 'name', name);
 	else
 		cfg.delete('maofan', section_id, 'name');
-	if (length(icon) && icon != 'auto')
+	if (has_icon)
 		cfg.set('maofan', section_id, 'icon', icon);
 	else
 		cfg.delete('maofan', section_id, 'icon');
+	if (has_access)
+		cfg.set('maofan', section_id, 'access', access);
+	else
+		cfg.delete('maofan', section_id, 'access');
 }
 
 if (!cfg.commit('maofan')) {
@@ -72,5 +97,6 @@ print({
 	ok: true,
 	mac,
 	name: length(name) ? name : null,
-	icon: (length(icon) && icon != 'auto') ? icon : null
+	icon: has_icon ? icon : null,
+	access: has_access ? access : null
 }, '\n');

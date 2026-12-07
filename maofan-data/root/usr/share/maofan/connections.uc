@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
 import { collect_router_ips } from './wan.uc';
+import { canon_ip, format_display_ip } from './iputil.uc';
 
 const bus = connect();
 const cfg = cursor();
@@ -73,7 +74,7 @@ cfg.foreach('maofan', 'device', (s) => {
 	}
 });
 
-// Build IP -> device metadata map from host hints, DHCP leases, and neighbor table
+// Build canonical IP -> device metadata map from host hints, DHCP leases, and neighbor table
 let ip_map = {};
 let hints = call('luci-rpc', 'getHostHints');
 for (let mac, v in hints) {
@@ -81,10 +82,14 @@ for (let mac, v in hints) {
 	let cust = custom_by_mac[lmac];
 	let label = cust?.name ?? v?.name ?? lmac;
 	let ic = cust?.icon ?? null;
-	for (let ip in (v?.ipaddrs ?? []))
-		ip_map[ip] = { ip, mac: lmac, name: label, icon: ic };
-	for (let ip6 in (v?.ip6addrs ?? []))
-		ip_map[ip6] = { ip: ip6, mac: lmac, name: label, icon: ic };
+	for (let ip in (v?.ipaddrs ?? [])) {
+		let k = canon_ip(ip);
+		if (length(k)) ip_map[k] = { ip: format_display_ip(ip), mac: lmac, name: label, icon: ic };
+	}
+	for (let ip6 in (v?.ip6addrs ?? [])) {
+		let k = canon_ip(ip6);
+		if (length(k)) ip_map[k] = { ip: format_display_ip(ip6), mac: lmac, name: label, icon: ic };
+	}
 }
 
 let leases = call('luci-rpc', 'getDHCPLeases');
@@ -93,8 +98,9 @@ for (let lease in (leases?.dhcp_leases ?? [])) {
 		continue;
 	let lmac = lc(lease.macaddr);
 	let cust = custom_by_mac[lmac];
-	if (!ip_map[lease.ipaddr]) {
-		ip_map[lease.ipaddr] = {
+	let k = canon_ip(lease.ipaddr);
+	if (length(k) && !ip_map[k]) {
+		ip_map[k] = {
 			ip: lease.ipaddr,
 			mac: lmac,
 			name: cust?.name ?? lease.hostname ?? lmac,
@@ -115,22 +121,36 @@ for (let item in dump_list) {
 if (!lan)
 	lan = call('network.interface.lan', 'status');
 
-let router_ips = collect_router_ips(dump_list);
+let raw_router_ips = collect_router_ips(dump_list);
+let router_ips = {};
+for (let rip in keys(raw_router_ips))
+	router_ips[canon_ip(rip)] = true;
 for (let a in (lan['ipv4-address'] ?? []))
-	if (a?.address) router_ips[a.address] = true;
+	if (a?.address) router_ips[canon_ip(a.address)] = true;
 for (let a in (lan['ipv6-address'] ?? []))
-	if (a?.address) router_ips[a.address] = true;
+	if (a?.address) router_ips[canon_ip(a.address)] = true;
+for (let p in (lan['ipv6-prefix-assignment'] ?? []))
+	if (p?.['local-address']?.address) router_ips[canon_ip(p['local-address'].address)] = true;
+router_ips[canon_ip('127.0.0.1')] = true;
+router_ips[canon_ip('::1')] = true;
 
 for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
 	let m = match(line, /^([0-9a-fA-F:.]+) dev ([A-Za-z0-9_.:-]+).*lladdr ([0-9a-fA-F:]{17}) /);
 	if (!m || m[2] != lan.l3_device)
 		continue;
 	let ip = m[1], lmac = lc(m[3]);
-	if (!ip_map[ip]) {
+	let k = canon_ip(ip);
+	if (length(k) && !ip_map[k]) {
 		let cust = custom_by_mac[lmac];
-		ip_map[ip] = { ip, mac: lmac, name: cust?.name ?? lmac, icon: cust?.icon ?? null };
+		let hint_name = hints[lmac]?.name ?? hints[uc(lmac)]?.name ?? null;
+		ip_map[k] = { ip: format_display_ip(ip), mac: lmac, name: cust?.name ?? hint_name ?? lmac, icon: cust?.icon ?? null };
 	}
 }
+
+let filter_ip_canon = length(filter_ip) && filter_ip != '__router__' ? canon_ip(filter_ip) : '';
+let filter_mac = length(filter_ip_canon)
+	? (ip_map[filter_ip_canon]?.mac ?? (match(filter_ip, /^[0-9a-fA-F:]{17}$/) ? lc(filter_ip) : null))
+	: null;
 
 const SERVICE_PORTS = {
 	'21': 'FTP', '22': 'SSH', '23': 'Telnet', '25': 'SMTP', '53': 'DNS',
@@ -237,13 +257,17 @@ for (let line in split(raw_ct, '\n')) {
 	}
 
 	// Determine owning local device (prefer known LAN client, then router itself, else src_ip)
-	let owner_ip = src_ip;
-	let dev = ip_map[src_ip];
-	if (!dev && ip_map[dst_ip]) {
-		owner_ip = dst_ip;
-		dev = ip_map[dst_ip];
+	let src_canon = canon_ip(src_ip);
+	let dst_canon = canon_ip(dst_ip);
+	let src_disp = format_display_ip(src_ip);
+	let dst_disp = format_display_ip(dst_ip);
+	let owner_ip = src_disp;
+	let dev = ip_map[src_canon];
+	if (!dev && ip_map[dst_canon]) {
+		owner_ip = dst_disp;
+		dev = ip_map[dst_canon];
 	}
-	let is_router = !dev && (router_ips[src_ip] || router_ips[dst_ip] || src_ip == '127.0.0.1' || src_ip == '::1');
+	let is_router = !dev && (router_ips[src_canon] || router_ips[dst_canon]);
 	let dev_key = is_router ? '__router__' : (dev ? dev.mac : owner_ip);
 	let dev_name = is_router ? '路由器自身' : (dev ? dev.name : owner_ip);
 	let dev_icon = is_router ? 'router' : (dev ? dev.icon : null);
@@ -253,7 +277,7 @@ for (let line in split(raw_ct, '\n')) {
 	if (!agg) {
 		agg = {
 			key: dev_key,
-			ip: is_router ? (lan['ipv4-address']?.[0]?.address ?? src_ip) : owner_ip,
+			ip: is_router ? (lan['ipv4-address']?.[0]?.address ?? src_disp) : (dev?.ip ?? owner_ip),
 			mac: dev_mac,
 			name: dev_name,
 			icon: dev_icon,
@@ -272,7 +296,11 @@ for (let line in split(raw_ct, '\n')) {
 	if (length(filter_ip)) {
 		if (filter_ip == '__router__') {
 			if (!is_router) continue;
-		} else if (src_ip != filter_ip && dst_ip != filter_ip && dev_mac != lc(filter_ip)) {
+		} else if (
+			src_canon != filter_ip_canon &&
+			dst_canon != filter_ip_canon &&
+			(!filter_mac || dev_mac != filter_mac)
+		) {
 			continue;
 		}
 	}
@@ -284,8 +312,8 @@ for (let line in split(raw_ct, '\n')) {
 	let svc = dst_port != null ? guess_service(proto, dst_port) : null;
 	if (length(filter_q)) {
 		let hay = lc(
-			dev_name + ' ' + src_ip + ':' + (src_port ?? '') + ' ' +
-			dst_ip + ':' + (dst_port ?? '') + ' ' + proto + ' ' +
+			dev_name + ' ' + src_disp + ':' + (src_port ?? '') + ' ' +
+			dst_disp + ':' + (dst_port ?? '') + ' ' + proto + ' ' +
 			(svc ?? '') + ' ' + (dev_mac ?? '')
 		);
 		if (index(hay, filter_q) < 0)
@@ -296,9 +324,9 @@ for (let line in split(raw_ct, '\n')) {
 		proto,
 		state: raw_state || (assured ? 'ASSURED' : 'ACTIVE'),
 		state_group: grp,
-		src_ip,
+		src_ip: src_disp,
 		src_port,
-		dst_ip,
+		dst_ip: dst_disp,
 		dst_port,
 		service: svc,
 		device_name: dev_name,

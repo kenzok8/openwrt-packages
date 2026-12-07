@@ -37,15 +37,29 @@ if (type(parsed?.images) != 'array' || !length(parsed.images))
 
 let items = [];
 for (let img in parsed.images) {
-	if (type(img?.url) != 'string' || !length(img.url))
-		continue;
-	let u = img.url;
-	if (substr(u, 0, 1) == '/')
-		u = 'https://cn.bing.com' + u;
-	if (!match(u, /^https?:\/\//))
+	let fallback_u = (type(img?.url) == 'string' && length(img.url)) ? img.url : '';
+	if (length(fallback_u) && substr(fallback_u, 0, 1) == '/')
+		fallback_u = 'https://cn.bing.com' + fallback_u;
+	if (length(fallback_u) && !match(fallback_u, /^https?:\/\//))
+		fallback_u = '';
+
+	let uhd_u = '';
+	if (type(img?.urlbase) == 'string' && length(img.urlbase)) {
+		uhd_u = img.urlbase + '_UHD.jpg';
+		if (substr(uhd_u, 0, 1) == '/')
+			uhd_u = 'https://cn.bing.com' + uhd_u;
+		if (!match(uhd_u, /^https?:\/\//))
+			uhd_u = '';
+	}
+
+	let u = length(uhd_u) ? uhd_u : fallback_u;
+	if (!length(u))
 		continue;
 	let title = (type(img.title) == 'string' && length(trim(img.title))) ? trim(img.title) : '';
-	push(items, { url: u, title: title });
+	let item = { url: u, title: title };
+	if (length(uhd_u) && length(fallback_u) && fallback_u != uhd_u)
+		item.fallback = fallback_u;
+	push(items, item);
 }
 
 if (!length(items))
