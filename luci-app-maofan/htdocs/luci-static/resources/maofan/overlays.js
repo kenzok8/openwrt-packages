@@ -7,14 +7,19 @@ var SVG_NS = 'http://www.w3.org/2000/svg';
 var ICON_CHOICES = [
 	{ key: 'auto', label: '自动' },
 	{ key: 'phone', label: '手机' },
-	{ key: 'laptop', label: '电脑' },
+	{ key: 'laptop', label: '笔记本' },
+	{ key: 'desktop', label: '台式机' },
 	{ key: 'tablet', label: '平板' },
 	{ key: 'tv', label: '电视' },
 	{ key: 'nas', label: 'NAS' },
+	{ key: 'router', label: '路由/AP' },
 	{ key: 'speaker', label: '音箱' },
 	{ key: 'game', label: '游戏机' },
-	{ key: 'iot', label: '智能家居' },
-	{ key: 'devices', label: '其他设备' }
+	{ key: 'camera', label: '摄像头' },
+	{ key: 'printer', label: '打印机' },
+	{ key: 'ac', label: '空调家电' },
+	{ key: 'docker', label: '容器/VM' },
+	{ key: 'iot', label: '智能家居' }
 ];
 
 var EXTRA_ICONS = {
@@ -26,6 +31,11 @@ var EXTRA_ICONS = {
 	search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4.2-4.2',
 	settings: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z',
 	sparkles: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z',
+	desktop: 'M3 5a1.5 1.5 0 0 1 1.5-1.5h10A1.5 1.5 0 0 1 16 5v7a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 3 12V5zM7 17.5h5M9.5 13.5v4M19 4h1.5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H19a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM19.8 8h.01',
+	camera: 'M3 8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8zM16 10l5-3v10l-5-3M9.5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+	printer: 'M6 9V4h12v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v6H6v-6zM17 12h.01',
+	ac: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zM6 9h12M8 16c0 1.4-1 2.2-1 3.5M12 16c0 1.4-1 2.2-1 3.5M16 16c0 1.4-1 2.2-1 3.5',
+	docker: 'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5',
 	game: 'M6 9h12a4 4 0 0 1 3.9 4.8l-.8 3.6A2.5 2.5 0 0 1 18.7 19c-.9 0-1.7-.4-2.2-1.1L15 16H9l-1.5 1.9A2.7 2.7 0 0 1 5.3 19a2.5 2.5 0 0 1-2.4-1.6l-.8-3.6A4 4 0 0 1 6 9zM8 12v3M6.5 13.5h3M15.5 12.5h.01M17.5 14.5h.01',
 	iot: 'M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.5zM9.5 15a3.5 3.5 0 0 1 5 0M12 17.5h.01'
 };
@@ -758,8 +768,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	var nameEl = el('div', 'mf-dr-name', '—');
 	var editBtn = el('button', 'mf-icon-btn mf-dr-edit-btn');
 	editBtn.type = 'button';
-	editBtn.title = '重命名与更换图标';
-	editBtn.setAttribute('aria-label', '重命名与更换图标');
+	editBtn.title = '编辑名称、接入方式与图标';
+	editBtn.setAttribute('aria-label', '编辑名称、接入方式与图标');
 	editBtn.appendChild(helpers.icon('edit', 'mf-ico'));
 	var statusBadge = el('span', 'mf-badge-sm ok', '活跃在线');
 
@@ -827,6 +837,19 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		iconGrid.appendChild(b);
 	});
 
+	var editAccessSelect = el('select', 'mf-dr-select');
+	[
+		['auto', '自动识别（默认）'],
+		['wired', '有线'],
+		['wifi', 'Wi-Fi（无线 AP / Mesh）'],
+		['2.4g', 'Wi-Fi · 2.4 GHz'],
+		['5g', 'Wi-Fi · 5 GHz']
+	].forEach(function(pair) {
+		var opt = el('option', '', pair[1]);
+		opt.value = pair[0];
+		editAccessSelect.appendChild(opt);
+	});
+
 	var editErrorEl = el('div', 'mf-dr-edit-err', '');
 	editErrorEl.style.display = 'none';
 
@@ -843,6 +866,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	var editPanel = add(el('div', 'mf-dr-edit-panel'), [
 		el('div', 'mf-dr-edit-label', '设备名称'),
 		editNameInput,
+		el('div', 'mf-dr-edit-label', '接入方式'),
+		editAccessSelect,
 		el('div', 'mf-dr-edit-label', '设备图标'),
 		iconGrid,
 		editErrorEl,
@@ -1097,6 +1122,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			var c = currentData.client;
 			editNameInput.value = c.custom_name || '';
 			editNameInput.placeholder = '输入名称（留空恢复：' + (c.hostname || c.mac) + '）';
+			editAccessSelect.value = c.custom_access || 'auto';
 			selectedIcon = c.icon || 'auto';
 			updateIconPickerSelection();
 			setTimeout(function() { editNameInput.focus(); }, 50);
@@ -1302,7 +1328,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			var res = await api.deviceSave(
 				currentData.client.mac,
 				editNameInput.value.trim(),
-				selectedIcon
+				selectedIcon,
+				editAccessSelect.value
 			);
 			if (!res || !res.ok)
 				throw Error((res && res.error) || '保存失败');
@@ -1409,6 +1436,13 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			} else {
 				durationBadge.style.display = 'none';
 			}
+		} else if (c.custom_access && c.custom_access !== 'wired') {
+			accessBadge.className = 'mf-badge-sm info';
+			var custAccLabel = c.custom_access === '5g'
+				? 'Wi-Fi · 5 GHz'
+				: (c.custom_access === '2.4g' ? 'Wi-Fi · 2.4 GHz' : 'Wi-Fi 接入');
+			setText(accessBadge, custAccLabel);
+			durationBadge.style.display = 'none';
 		} else {
 			accessBadge.className = 'mf-badge-sm muted';
 			setText(accessBadge, '有线接入');

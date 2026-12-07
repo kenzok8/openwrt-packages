@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -144,6 +144,14 @@ function guessDeviceIcon(name) {
 		return 'tv';
 	if (/ps5|ps4|playstation|xbox|switch|nintendo|steamdeck/.test(s))
 		return 'game';
+	if (/camera|ipc|ezviz|tapo|imou|hikvision|dahua|cam\b/.test(s))
+		return 'camera';
+	if (/printer|epson|canon|brother|hp-?laser|hp-?desk|hp-?envy/.test(s))
+		return 'printer';
+	if (/gree|midea|haier|daikin|aircon|washer|fridge|hisense-?ac/.test(s))
+		return 'ac';
+	if (/docker|proxmox|pve|qemu|esxi|lxc|k8s|ubuntu|debian|centos|alpine|vm-/.test(s))
+		return 'docker';
 	if (/ipad|tablet|pad/.test(s))
 		return 'tablet';
 	if (/iphone|xiaomi|redmi|huawei|honor|oppo|vivo|oneplus|pixel|galaxy|phone|android/.test(s))
@@ -152,9 +160,13 @@ function guessDeviceIcon(name) {
 		return 'nas';
 	if (/soundbox|homepod|echo|speaker|xiaoai|mi?ai/.test(s))
 		return 'speaker';
-	if (/lumi|aqara|mijia|yeelight|camera|plug|sensor|esp|tuya|iot|smart/.test(s))
+	if (/router|openwrt|immortalwrt|mesh|ap-|ax\d+|be\d+/.test(s))
+		return 'router';
+	if (/lumi|aqara|mijia|yeelight|plug|sensor|esp|tuya|iot|smart/.test(s))
 		return 'iot';
-	if (/mac|imac|macbook|pc|desktop|laptop|win|thinkpad|ubuntu|linux|book/.test(s))
+	if (/desktop|imac|workstation|win-|pc\b/.test(s))
+		return 'desktop';
+	if (/mac|macbook|laptop|thinkpad|surface|book/.test(s))
 		return 'laptop';
 	return 'devices';
 }
@@ -752,7 +764,7 @@ function mount(root, api) {
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-7';
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-5';
 	document.head.appendChild(css);
 	root.classList.add('mf-dashboard');
 
@@ -891,6 +903,10 @@ function mount(root, api) {
 
 	function createUpdateModal() {
 		var openState = false;
+		var currentInfo = null;
+		var upgrading = false;
+		var pollTimer = null;
+		var reloadTimer = null;
 		var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
 		backdrop.style.display = 'none';
 
@@ -912,34 +928,184 @@ function mount(root, api) {
 		var verBadge = el('span', 'mf-badge-sm ok', '');
 		var dateEl = el('span', 'mf-note', '');
 		var notesList = el('ul', 'mf-upd-notes');
+
+		// Web online upgrade controls & live progress panel
+		var mirrorCheck = document.createElement('input');
+		mirrorCheck.type = 'checkbox';
+		mirrorCheck.className = 'mf-set-checkbox';
+		mirrorCheck.checked = true;
+		var mirrorRow = add(el('label', 'mf-set-check-row mf-upg-mirror'), [
+			mirrorCheck,
+			el('span', '', '使用国内加速镜像（ghfast.top，失败自动切换直连）')
+		]);
+
+		var upgStageEl = el('span', 'mf-upg-stage', '');
+		var upgPctEl = el('strong', 'mf-upg-pct', '0%');
+		var upgFillEl = el('div', 'mf-bar-fill mf-bar-down');
+		var upgLogEl = el('pre', 'mf-upg-log', '');
+		var upgBox = add(el('div', 'mf-upg-box'), [
+			add(el('div', 'mf-upg-head'), [upgStageEl, upgPctEl]),
+			add(el('div', 'mf-bar-track mf-upg-bar'), [upgFillEl]),
+			upgLogEl
+		]);
+		upgBox.style.display = 'none';
+
+		var cmdLabel = el('div', 'mf-upg-cmd-label', '或通过 SSH 手动升级：');
 		var cmdBox = el('div', 'mf-upd-cmd-box');
 		var cmdCode = el('code', 'mf-upd-cmd-code', '');
 		var copyCmdBtn = el('button', 'mf-btn mf-btn-xs', '复制');
 		copyCmdBtn.type = 'button';
 		add(cmdBox, [cmdCode, copyCmdBtn]);
-		cmdBox.style.display = 'none';
+		var cmdWrap = add(el('div', 'mf-upg-cmd-wrap'), [cmdLabel, cmdBox]);
+		cmdWrap.style.display = 'none';
 
 		var body = add(el('div', 'mf-upd-body'), [
 			add(el('div', 'mf-upd-meta'), [verBadge, dateEl]),
 			notesList,
-			cmdBox
+			mirrorRow,
+			upgBox,
+			cmdWrap
 		]);
 
 		var ignoreBtn = el('button', 'mf-btn mf-btn-sm', '忽略此版本');
 		ignoreBtn.type = 'button';
-		var goLink = el('a', 'mf-btn mf-btn-sm mf-primary mf-upd-go', '前往发布页 ↗');
+		var goLink = el('a', 'mf-btn mf-btn-sm mf-upd-go', '发布页 ↗');
 		goLink.target = '_blank';
 		goLink.rel = 'noreferrer';
-		var foot = add(el('div', 'mf-upd-foot'), [ignoreBtn, goLink]);
+		var upgBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '立即在线升级');
+		upgBtn.type = 'button';
+		var foot = add(el('div', 'mf-upd-foot mf-upg-foot'), [
+			add(el('div', 'mf-upg-foot-left'), [ignoreBtn, goLink]),
+			upgBtn
+		]);
 
 		add(modal, [head, body, foot]);
 		backdrop.appendChild(modal);
 		root.appendChild(backdrop);
 
+		function stopPolling() {
+			clearTimeout(pollTimer);
+			pollTimer = null;
+		}
+
+		function setUpgradingUI(active) {
+			upgrading = !!active;
+			mirrorCheck.disabled = upgrading;
+			ignoreBtn.disabled = upgrading;
+			upgBtn.disabled = upgrading;
+		}
+
+		function renderUpgradeState(st) {
+			if (!st || st.state === 'idle')
+				return;
+			upgBox.style.display = '';
+			var pct = Math.max(0, Math.min(100, Number(st.percent) || 0));
+			setText(upgStageEl, st.message || (st.state === 'running' ? '正在执行在线升级…' : ''));
+			setText(upgPctEl, pct + '%');
+			upgFillEl.style.width = pct + '%';
+			if (st.log) {
+				upgLogEl.textContent = st.log;
+				upgLogEl.style.display = '';
+				upgLogEl.scrollTop = upgLogEl.scrollHeight;
+			} else {
+				upgLogEl.style.display = 'none';
+			}
+
+			if (st.state === 'running') {
+				setUpgradingUI(true);
+				upgBox.className = 'mf-upg-box is-running';
+				upgFillEl.className = 'mf-bar-fill mf-bar-down';
+				setText(upgBtn, '升级中…');
+				clearTimeout(pollTimer);
+				pollTimer = setTimeout(pollUpgradeStatus, 1000);
+			} else if (st.state === 'done') {
+				stopPolling();
+				setUpgradingUI(false);
+				upgBox.className = 'mf-upg-box is-done';
+				upgFillEl.className = 'mf-bar-fill mf-bar-ok';
+				upgFillEl.style.width = '100%';
+				setText(upgPctEl, '100%');
+				setText(upgBtn, '立即刷新页面');
+				upgBtn.onclick = function() {
+					clearTimeout(reloadTimer);
+					window.location.reload();
+				};
+				try {
+					localStorage.removeItem('maofan-update-cache');
+					localStorage.removeItem('maofan-update-dismissed');
+				} catch (e) {}
+				clearTimeout(reloadTimer);
+				reloadTimer = setTimeout(function() {
+					window.location.reload();
+				}, 3200);
+			} else if (st.state === 'error') {
+				stopPolling();
+				setUpgradingUI(false);
+				upgBox.className = 'mf-upg-box is-err';
+				upgFillEl.className = 'mf-bar-fill mf-bar-danger';
+				setText(upgBtn, '重试在线升级');
+				upgBtn.onclick = startOnlineUpgrade;
+			}
+		}
+
+		async function pollUpgradeStatus() {
+			if (!openState || !api.upgradeStatus)
+				return;
+			try {
+				var st = await api.upgradeStatus();
+				if (!openState)
+					return;
+				if (st && st.ok !== false)
+					renderUpgradeState(st);
+			} catch (e) {
+				if (upgrading && openState) {
+					// During rpcd reload right at completion, keep polling gently
+					clearTimeout(pollTimer);
+					pollTimer = setTimeout(pollUpgradeStatus, 1500);
+				}
+			}
+		}
+
+		async function startOnlineUpgrade() {
+			if (upgrading || !api.upgradeStart)
+				return;
+			clearTimeout(reloadTimer);
+			setUpgradingUI(true);
+			upgBox.style.display = '';
+			upgBox.className = 'mf-upg-box is-running';
+			upgFillEl.className = 'mf-bar-fill mf-bar-down';
+			upgFillEl.style.width = '8%';
+			setText(upgPctEl, '8%');
+			setText(upgStageEl, '正在启动后台升级任务…');
+			upgLogEl.textContent = '';
+			upgLogEl.style.display = 'none';
+			setText(upgBtn, '升级中…');
+			try {
+				var res = await api.upgradeStart({
+					use_mirror: !!mirrorCheck.checked,
+					target: (currentInfo && currentInfo.version) ? currentInfo.version : ''
+				});
+				if (!res || res.ok === false)
+					throw Error((res && res.error) || '无法启动在线升级');
+				clearTimeout(pollTimer);
+				pollTimer = setTimeout(pollUpgradeStatus, 700);
+			} catch (e) {
+				renderUpgradeState({
+					state: 'error',
+					percent: 0,
+					message: '启动失败：' + (e.message || e),
+					log: ''
+				});
+			}
+		}
+
+		upgBtn.onclick = startOnlineUpgrade;
+
 		function close() {
 			if (!openState)
 				return;
 			openState = false;
+			stopPolling();
 			backdrop.classList.remove('is-open');
 			setTimeout(function() {
 				if (!openState)
@@ -949,7 +1115,7 @@ function mount(root, api) {
 
 		closeBtn.onclick = close;
 		backdrop.onclick = function(ev) {
-			if (ev.target === backdrop)
+			if (ev.target === backdrop && !upgrading)
 				close();
 		};
 
@@ -981,6 +1147,15 @@ function mount(root, api) {
 			open: function(info) {
 				if (!info)
 					return;
+				currentInfo = info;
+				var canOnline = !!(api.upgradeStart && api.upgradeStatus);
+				mirrorRow.style.display = canOnline ? '' : 'none';
+				upgBtn.style.display = canOnline ? '' : 'none';
+				if (!upgrading) {
+					upgBox.style.display = 'none';
+					setText(upgBtn, '立即在线升级');
+					upgBtn.onclick = startOnlineUpgrade;
+				}
 				setText(verBadge, 'v' + VERSION + ' → v' + info.version);
 				setText(dateEl, info.date ? ('发布于 ' + info.date) : '');
 				var lis = (info.notes && info.notes.length ? info.notes : ['包含界面优化与问题修复，建议升级到最新版本。']).map(function(item) {
@@ -989,9 +1164,9 @@ function mount(root, api) {
 				notesList.replaceChildren.apply(notesList, lis);
 				if (info.install_cmd) {
 					setText(cmdCode, info.install_cmd);
-					cmdBox.style.display = '';
+					cmdWrap.style.display = '';
 				} else {
-					cmdBox.style.display = 'none';
+					cmdWrap.style.display = 'none';
 				}
 				if (info.release_url) {
 					goLink.href = info.release_url;
@@ -1004,6 +1179,12 @@ function mount(root, api) {
 				requestAnimationFrame(function() {
 					backdrop.classList.add('is-open');
 				});
+				if (canOnline) {
+					api.upgradeStatus().then(function(st) {
+						if (openState && st && st.state === 'running')
+							renderUpgradeState(st);
+					}).catch(function() {});
+				}
 			},
 			close: close,
 			isOpen: function() { return openState; }
@@ -1072,7 +1253,7 @@ function mount(root, api) {
 
 		var wpSelect = el('select', 'mf-set-input');
 		[
-			['bing', '必应每日 1080P 风景（默认）'],
+			['bing', '必应每日 4K 风景（默认）'],
 			['local', '本地目录轮播（/www/luci-static/maofan/background/）'],
 			['gradient', '内置纯流体渐变（零网络请求）']
 		].forEach(function(opt) {
@@ -1110,11 +1291,83 @@ function mount(root, api) {
 			msgEl
 		]);
 
+		var verMeta = el('span', 'mf-set-ver', 'v' + VERSION);
+		var ghSvg = svgNode('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true', class: 'mf-gh-ico' });
+		ghSvg.appendChild(svgNode('path', {
+			fill: 'currentColor',
+			d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z'
+		}));
+		var ghLink = el('a', 'mf-set-link mf-set-gh');
+		ghLink.href = 'https://github.com/huladabang/luci-theme-maofan';
+		ghLink.target = '_blank';
+		ghLink.rel = 'noreferrer';
+		ghLink.title = '查看 MaoFan 主题 GitHub 项目主页';
+		ghLink.setAttribute('aria-label', 'GitHub 项目主页');
+		ghLink.appendChild(ghSvg);
+
+		var heartSvg = svgNode('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true', class: 'mf-heart-ico' });
+		heartSvg.appendChild(svgNode('path', {
+			fill: 'none',
+			stroke: 'currentColor',
+			'stroke-width': '1.5',
+			'stroke-linecap': 'round',
+			'stroke-linejoin': 'round',
+			d: 'M8 13.7S2 9.8 2 5.4A3.2 3.2 0 0 1 8 3.6a3.2 3.2 0 0 1 6 1.8c0 4.4-6 8.3-6 8.3z'
+		}));
+		var sponsorLink = el('a', 'mf-set-link mf-set-sponsor');
+		sponsorLink.href = 'https://mao.fan/fadian';
+		sponsorLink.target = '_blank';
+		sponsorLink.rel = 'noreferrer';
+		sponsorLink.title = '为爱发电 · 请作者喝杯咖啡';
+		sponsorLink.setAttribute('aria-label', '赞赏支持');
+		sponsorLink.appendChild(heartSvg);
+
+		var checkUpdBtn = el('button', 'mf-set-link-btn', '检查更新');
+		checkUpdBtn.type = 'button';
+		var footMeta = add(el('div', 'mf-set-foot-meta'), [
+			add(el('span', 'mf-set-ver-group'), [ghLink, verMeta]),
+			el('span', 'mf-set-sep', '·'),
+			checkUpdBtn,
+			el('span', 'mf-set-sep', '·'),
+			sponsorLink
+		]);
+
 		var cancelBtn = el('button', 'mf-btn mf-btn-sm', '取消');
 		cancelBtn.type = 'button';
 		var saveBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '保存并应用');
 		saveBtn.type = 'button';
-		var foot = add(el('div', 'mf-upd-foot'), [cancelBtn, saveBtn]);
+		var foot = add(el('div', 'mf-upd-foot mf-set-foot'), [
+			footMeta,
+			add(el('div', 'mf-set-foot-actions'), [cancelBtn, saveBtn])
+		]);
+
+		checkUpdBtn.onclick = async function() {
+			if (checkUpdBtn.disabled)
+				return;
+			checkUpdBtn.disabled = true;
+			setText(checkUpdBtn, '检查中…');
+			setMsg('', false);
+			try {
+				var updUrl = (latest && latest.update && latest.update.url) || 'https://mao.fan/openwrt/theme/latest.json';
+				var info = await fetchUpdateInfo(updUrl);
+				if (!info)
+					throw Error('未能解析版本信息');
+				if (core.compareVersion(info.version, VERSION) > 0) {
+					try { localStorage.removeItem('maofan-update-dismissed'); } catch (e) {}
+					applyUpdateInfo(info);
+					close();
+					if (updateModal)
+						updateModal.open(info);
+				} else {
+					setMsg('当前已是最新版本 v' + VERSION, false);
+				}
+			} catch (e) {
+				setMsg('检查更新失败，请确认外网连接后重试', true);
+			} finally {
+				checkUpdBtn.disabled = false;
+				setText(checkUpdBtn, '检查更新');
+			}
+		};
 
 		add(modal, [head, body, foot]);
 		backdrop.appendChild(modal);
@@ -1283,6 +1536,36 @@ function mount(root, api) {
 		ui.updatePill.style.display = '';
 	}
 
+	function fetchUpdateInfo(url) {
+		if (typeof fetch !== 'function' || !/^https?:\/\//i.test(String(url || '').trim()))
+			return Promise.reject(Error('无法请求更新源'));
+		var cleanUrl = String(url).trim();
+		var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+		var tId = ctrl ? setTimeout(function() { ctrl.abort(); }, 4500) : null;
+		return fetch(cleanUrl, {
+			method: 'GET',
+			cache: 'no-store',
+			signal: ctrl ? ctrl.signal : undefined
+		}).then(function(resp) {
+			if (!resp.ok)
+				throw Error('HTTP ' + resp.status);
+			return resp.json();
+		}).then(function(data) {
+			var info = normalizeUpdatePayload(data);
+			try {
+				localStorage.setItem('maofan-update-cache', JSON.stringify({
+					url: cleanUrl,
+					ts: Date.now(),
+					info: info
+				}));
+			} catch (e) {}
+			return info;
+		}).finally(function() {
+			if (tId)
+				clearTimeout(tId);
+		});
+	}
+
 	function maybeCheckUpdate(cfgObj) {
 		if (updateChecked || !cfgObj || cfgObj.enabled === false || !cfgObj.url)
 			return;
@@ -1310,32 +1593,11 @@ function mount(root, api) {
 		setTimeout(function() {
 			if (stopped)
 				return;
-			var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-			var tId = ctrl ? setTimeout(function() { ctrl.abort(); }, 3500) : null;
-			fetch(url, {
-				method: 'GET',
-				cache: 'no-store',
-				signal: ctrl ? ctrl.signal : undefined
-			}).then(function(resp) {
-				if (!resp.ok)
-					throw Error('HTTP ' + resp.status);
-				return resp.json();
-			}).then(function(data) {
-				var info = normalizeUpdatePayload(data);
-				try {
-					localStorage.setItem('maofan-update-cache', JSON.stringify({
-						url: url,
-						ts: Date.now(),
-						info: info
-					}));
-				} catch (e) {}
+			fetchUpdateInfo(url).then(function(info) {
 				if (info && !stopped)
 					applyUpdateInfo(info);
 			}).catch(function() {
 				// Quietly ignore offline / 404 / timeout without disturbing the user
-			}).finally(function() {
-				if (tId)
-					clearTimeout(tId);
 			});
 		}, 1500);
 	}
@@ -1643,7 +1905,27 @@ function mount(root, api) {
 			el('span', '', '暂未检测到 nlbwmon 或内核 conntrack 流量计数，单设备流量暂不可用。')
 		]);
 		nlbwNoticeEl.style.display = 'none';
-		add(devicesCard, [devHead, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl]);
+
+		var offloadDismissed = false;
+		try { offloadDismissed = sessionStorage.getItem('maofan-offload-notice-dismissed') === '1'; } catch (e) {}
+		var offloadCloseBtn = el('button', 'mf-notice-close', '×');
+		offloadCloseBtn.type = 'button';
+		offloadCloseBtn.title = '本次会话不再提示';
+		offloadCloseBtn.setAttribute('aria-label', '关闭提示');
+		var offloadNoticeText = el('span', '', '');
+		var offloadNoticeEl = add(el('div', 'mf-notice info mf-notice-dismissible'), [
+			icon('info', 'mf-notice-svg'),
+			offloadNoticeText,
+			offloadCloseBtn
+		]);
+		offloadNoticeEl.style.display = 'none';
+		offloadCloseBtn.onclick = function() {
+			offloadDismissed = true;
+			offloadNoticeEl.style.display = 'none';
+			try { sessionStorage.setItem('maofan-offload-notice-dismissed', '1'); } catch (e) {}
+		};
+
+		add(devicesCard, [devHead, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl, offloadNoticeEl]);
 
 		// Router hardware status card (strict 4-column alignment for bar metrics)
 		var hwCard = el('section', 'mf-card mf-hw-card');
@@ -1821,6 +2103,9 @@ function mount(root, api) {
 			emptyClientsEl: emptyClientsEl,
 			toggleMoreBtn: toggleMoreBtn,
 			nlbwNoticeEl: nlbwNoticeEl,
+			offloadNoticeEl: offloadNoticeEl,
+			offloadNoticeText: offloadNoticeText,
+			isOffloadDismissed: function() { return offloadDismissed; },
 			rowBottom: rowBottom,
 			hwCard: hwCard,
 			cpuPctEl: cpuPctEl,
@@ -1964,7 +2249,7 @@ function mount(root, api) {
 				entry.accessType = accessKind;
 				entry.accessIcoWrap.replaceChildren(icon(accessKind, 'mf-acc-svg'));
 			}
-			var accessLabel = isWifi ? rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') : (isHist ? '历史记录' : '有线');
+			var accessLabel = isWifi ? (rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') || 'Wi-Fi') : (isHist ? '历史记录' : '有线');
 			setText(entry.accessText, accessLabel);
 			entry.accessText.parentNode.title = d.client.signal != null
 				? (rawAccess + ' · 信号 ' + d.client.signal + ' dBm')
@@ -2511,6 +2796,15 @@ function mount(root, api) {
 		setText(ui.emptyClientsEl, isOfflineTab ? '暂无离线客户端记录' : '暂无在线客户端');
 		ui.emptyClientsEl.style.display = activeList.length ? 'none' : '';
 		ui.nlbwNoticeEl.style.display = (s.accounting && s.accounting.available) ? 'none' : '';
+		var offFeat = (s.features && s.features.offload) || {};
+		var hasBypassAccel = offFeat.mode === 'hw' || offFeat.mode === 'sfe' || !!offFeat.hw_flows;
+		if (hasBypassAccel && !ui.isOffloadDismissed()) {
+			var accelName = offFeat.mode === 'sfe' ? 'SFE 快速转发' : '硬件流卸载';
+			setText(ui.offloadNoticeText, '已开启' + accelName + '，部分加速流量可能绕过内核统计，导致实时速率或单设备流量偏低/偏高。');
+			ui.offloadNoticeEl.style.display = '';
+		} else {
+			ui.offloadNoticeEl.style.display = 'none';
+		}
 
 		// Router hardware status
 		var prev = s._previous || null;

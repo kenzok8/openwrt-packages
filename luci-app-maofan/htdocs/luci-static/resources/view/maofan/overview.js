@@ -21,7 +21,7 @@ var connections = rpc.declare({
 var deviceSave = rpc.declare({
 	object: 'maofan',
 	method: 'device_save',
-	params: ['mac', 'name', 'icon'],
+	params: ['mac', 'name', 'icon', 'access'],
 	expect: {}
 });
 
@@ -43,6 +43,19 @@ var settingsSave = rpc.declare({
 	object: 'maofan',
 	method: 'settings_save',
 	params: ['wan', 'nav_layout', 'temp_layout', 'brand_title', 'wallpaper_mode', 'update_check'],
+	expect: {}
+});
+
+var upgradeStart = rpc.declare({
+	object: 'maofan',
+	method: 'upgrade_start',
+	params: ['use_mirror', 'target'],
+	expect: {}
+});
+
+var upgradeStatus = rpc.declare({
+	object: 'maofan',
+	method: 'upgrade_status',
 	expect: {}
 });
 
@@ -107,8 +120,8 @@ return view.extend({
 					opts.limit || 200
 				);
 			},
-			deviceSave: function(mac, name, icon) {
-				return deviceSave(mac || '', name || '', icon || 'auto');
+			deviceSave: function(mac, name, icon, access) {
+				return deviceSave(mac || '', name || '', icon || 'auto', access || 'auto');
 			},
 			staticIpGet: function(mac) {
 				return staticIpGet(mac || '');
@@ -144,6 +157,13 @@ return view.extend({
 				firewall: resolveMenuUrl(menuTree, ['admin/network/firewall'], 'admin/network/firewall'),
 				syslog: resolveMenuUrl(menuTree, ['admin/status/logs/syslog', 'admin/status/logs', 'admin/status/syslog'], 'admin/status/syslog'),
 				software: resolveMenuUrl(menuTree, ['admin/system/package-manager', 'admin/system/opkg'], 'admin/system/package-manager')
+			},
+			upgradeStart: function(opts) {
+				opts = opts || {};
+				return upgradeStart(opts.use_mirror !== false, opts.target ? String(opts.target) : '');
+			},
+			upgradeStatus: function() {
+				return upgradeStatus();
 			},
 			nat: nat,
 			reboot: function() {

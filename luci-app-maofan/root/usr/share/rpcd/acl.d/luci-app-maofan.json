@@ -3,12 +3,12 @@
 		"description": "Read Maofan dashboard and connection telemetry",
 		"read": {
 			"ubus": {
-				"maofan": [ "snapshot", "connections", "static_ip_get" ]
+				"maofan": [ "snapshot", "connections", "static_ip_get", "upgrade_status" ]
 			}
 		},
 		"write": {
 			"ubus": {
-				"maofan": [ "device_save", "static_ip_save", "settings_save" ]
+				"maofan": [ "device_save", "static_ip_save", "settings_save", "upgrade_start" ]
 			}
 		}
 	},
