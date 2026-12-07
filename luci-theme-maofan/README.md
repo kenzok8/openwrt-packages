@@ -49,7 +49,7 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maof
 curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --no-enable
 
 # 安装指定版本
-curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --version 1.1.0
+curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --version 1.2.0
 
 # 指定自定义 GitHub 镜像前缀
 MIRROR="https://ghfast.top/" sh -c "$(curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh)"
@@ -125,7 +125,7 @@ python3 tests/check_packages.py
   - **旁路由自动适配**：设备没有 WAN 连接（单臂/旁路由）时自动回退到 `lan` 上联，实时速率、连接数、上网信息、网关延迟与 NAT 检测全部按 LAN 口展示，不再误报「WAN 未连接」。
   - **客户端与终端详情抽屉**：精准区分 **在线 / 离线** 客户端（有 `nlbwmon` 用 `nlbwmon`，无 `nlbwmon` 自动切换内核 `conntrack` 零依赖统计）；点击任意设备打开右侧抽屉，查看实时速率与近 7 天柱状图、Wi-Fi 4/5/6/7 协商速率与信号评分、自定义设备名/图标，并支持**抽屉内原地分配/解绑静态 IP**（已安装 [luci-app-device-gateway](https://github.com/huladabang/luci-app-device-gateway) 时自动联动网关预设与自定义 DNS，未安装时自动读写原生 `dhcp`）。
   - **路由器硬件与物理接口**：CPU / 内存 / 存储 / CPU+Wi-Fi 双温度渐变健康条、流量加速 / BBR / FullCone 状态格、无线网络概览与底部全宽 RJ45 / SFP+ / USB 物理接口面板（支持 DSA、swconfig、`br-lan` 自定义改口与多网口软路由）。
-  - **轻量更新提醒**：浏览器端每 24 小时静默检查一次新版本（默认读取 `https://mao.fan/openwrt/theme/latest.json`，也兼容 GitHub Releases API），弹窗一键复制升级命令（兼容 HTTP 内网环境），平时完全隐形。
+  - **轻量更新提醒与 Web 在线升级**：浏览器端每 24 小时静默检查一次新版本（默认读取 `https://mao.fan/openwrt/theme/latest.json`，也兼容 GitHub Releases API），支持在更新弹窗或设置页中**一键在线升级**（强制校验 `SHA256SUMS.txt`、实时展示进度日志、兼容 `opkg` / `apk`），同时也保留 SSH 一键命令兜底。
 
 - **低开销后台采集（`maofan-data`）**
   - 纯 `ucode` 编写的 `procd` 守护进程 `maofan-collector`，实时曲线与壁纸缓存全驻留 `/tmp` 内存盘，每日统计按低频（6 小时 / 跨天 / 退出）原子落盘，保护路由器 Flash 寿命。
@@ -142,6 +142,7 @@ config main 'main'
 	option stun_host 'stun6.gou.fan'                            # STUN 检测服务器
 	option stun_port '3478'
 	option wan 'auto'                                           # 上联接口：auto（自动识别单/多 WAN，旁路由无 WAN 时自动回退到 lan）、单接口名或逗号列表如 'wan1,wan2'
+	option wifi_query 'auto'                                    # 无线信息查询方式：auto（遇到 Wi-Fi 7 mld-* 自动切 CLI） / ubus / cli
 	option collector '1'                                        # 启用后台内存采集器
 	option auto_nat '1'                                         # 启动/断线重连/换 IP/每 12 小时自动测 NAT
 	option interval '3'                                         # 采样间隔（秒）
@@ -156,7 +157,46 @@ config main 'main'
 
 ---
 
+## 常见问题（FAQ）
+
+- **开启硬件流卸载（`flow_offloading_hw`）或 SFE / TurboACC 加速后，WAN 速率偏低或单设备流量异常？**
+  - 这是内核硬件流卸载（如 MT7986 PPE/WED）或 SFE 快速路径绕过 `pppoe-wan` / 回写 `nf_conntrack` 计数失真导致的底层现象，并非仪表盘统计错误。如需精准实时速率与单设备流量统计，可关闭硬件流卸载（仅保留软件卸载或关闭加速）并安装 `nlbwmon`。
+- **GL.iNet 等 Wi-Fi 7 MLO 设备上出现 LuCI 频繁掉线？**
+  - 部分旧版 `rpcd-mod-iwinfo` 查询 `mld-*` 接口会触发段错误。`v1.2.0` 起 `wifi_query='auto'` 会自动检测并切换为独立的 `/usr/bin/iwinfo` CLI 模式；若固件接口命名特殊，也可手动执行 `uci set maofan.main.wifi_query='cli' && uci commit maofan && /etc/init.d/maofan-collector restart`。
+
+---
+
+## 支持与赞赏
+
+本项目全部功能基于 Apache-2.0 永久免费开源。如果 MaoFan 主题帮到了你，欢迎点一颗 **Star**，也欢迎请作者喝杯咖啡支持持续适配更多机型与固件：
+
+- ☕ **赞赏支持（微信 / 支付宝）**：https://mao.fan/fadian
+
+---
+
 ## 许可证与致谢
 
 - 本项目代码采用 [Apache-2.0](LICENSE) 许可证开源。
 - 保留了 OpenWrt 官方 `luci-theme-bootstrap` 底层兼容样式与署名（来源 `openwrt/luci` `openwrt-24.10` 分支），详情见 [NOTICE](NOTICE)。
+
+---
+
+## 贡献者
+
+感谢每一位为 MaoFan 主题提交 PR、实机测试与反馈建议的朋友！
+
+<a href="https://github.com/huladabang/luci-theme-maofan/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=huladabang/luci-theme-maofan" alt="Contributors" />
+</a>
+
+---
+
+## Star History
+
+<a href="https://www.star-history.com/#huladabang/luci-theme-maofan&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=huladabang/luci-theme-maofan&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=huladabang/luci-theme-maofan&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=huladabang/luci-theme-maofan&type=Date" />
+  </picture>
+</a>

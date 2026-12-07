@@ -566,14 +566,15 @@ body > footer a:hover {
 		margin-left: 96px;
 	}
 
-	/* Desktop Top Horizontal Navigation Bar Mode (data-nav="top") */
+	/* Desktop Top Horizontal Navigation Bar Mode (data-nav="top", A2: content-aligned + menu next to brand) */
 	html[data-nav="top"] body > header {
 		inset: 0 0 auto 0;
 		width: 100%;
 		height: 60px;
+		box-sizing: border-box;
 		flex-direction: row;
 		align-items: center;
-		padding: 0 24px;
+		padding: 0 max(28px, calc((100% - 1360px) / 2 + 28px));
 		gap: 12px;
 		border-right: 0;
 		border-bottom: 1px solid var(--mf-border);
@@ -711,14 +712,18 @@ body > footer a:hover {
 		display: none;
 	}
 	html[data-nav="top"] #maincontent.container {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 1360px;
 		margin: 0 auto;
 		padding: 80px 28px 24px;
-		max-width: 1440px;
 	}
 	html[data-nav="top"] body > footer {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 1360px;
 		margin: 0 auto 18px;
 		padding: 12px 28px 0;
-		max-width: 1440px;
 	}
 }
 
@@ -826,7 +831,14 @@ ul.cbi-tabmenu {
 .cbi-section > ul.cbi-tabmenu {
 	background: var(--mf-card-subtle);
 	box-shadow: none;
+	gap: 6px;
+	padding: 6px;
 	margin-bottom: 14px;
+}
+
+.cbi-section > ul.cbi-tabmenu > .cbi-tab-disabled {
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
 }
 
 ul.tabs > li,
@@ -856,6 +868,8 @@ ul.cbi-tabmenu > .cbi-tab-disabled:hover {
 
 .cbi-section > ul.cbi-tabmenu > .cbi-tab-disabled:hover {
 	background: var(--mf-card);
+	border-color: var(--mf-accent);
+	color: var(--mf-ink);
 }
 
 ul.tabs > li.active,
@@ -1352,21 +1366,37 @@ input[type="radio"]::after {
 	border: 1px solid var(--mf-border);
 	border-radius: 12px;
 	margin: 4px 8px 4px 0;
-	background: var(--mf-card-subtle);
+	background: var(--mf-card);
 	background-image: none;
 	box-shadow: none;
 	overflow: hidden;
 	min-width: 128px;
-	max-width: 240px;
+	max-width: 280px;
 }
 
 .ifacebox .ifacebox-head {
-	padding: 5px 10px;
+	padding: 6px 10px;
 	font-size: 12px;
 	font-weight: 650;
+	background: var(--mf-card-subtle);
+	background-image: none;
+	color: var(--mf-ink);
 	border-bottom: 1px solid var(--mf-border);
 	border-radius: 0;
 	text-shadow: none;
+}
+
+.ifacebox .ifacebox-head.active:not([style]) {
+	background: rgba(14, 165, 233, 0.11);
+	background-image: none;
+	color: var(--mf-ink);
+	border-bottom-color: rgba(14, 165, 233, 0.22);
+}
+
+html[data-darkmode="true"] .ifacebox .ifacebox-head.active:not([style]) {
+	background: rgba(56, 189, 248, 0.15);
+	color: var(--mf-ink);
+	border-bottom-color: rgba(56, 189, 248, 0.24);
 }
 
 .ifacebox .ifacebox-head[style] {
@@ -1484,16 +1514,35 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 }
 
 .cbi-progressbar {
-	height: 18px;
+	position: relative;
+	height: 12px;
+	margin: 1.7em 0 6px 0;
 	border-radius: 999px;
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card-subtle);
-	overflow: hidden;
+	overflow: visible;
 }
 
 .cbi-progressbar > div {
+	height: 100%;
 	background: var(--mf-accent);
 	border-radius: 999px;
+}
+
+.cbi-progressbar::before {
+	content: attr(title);
+	position: absolute;
+	top: -1.55em;
+	left: 0;
+	max-width: 100%;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.25;
+	color: var(--mf-ink);
+	text-shadow: none;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .cbi-dynlist > .item {

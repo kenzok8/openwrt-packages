@@ -45,7 +45,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="{{ media }}/cascade.css?v=1.1.0-3">
+		<link rel="stylesheet" href="{{ media }}/cascade.css?v=1.2.0-3">
 		
 		<link rel="icon" href="{{ media }}/cat-logo.svg" type="image/svg+xml">
 		{% if (node?.css): %}

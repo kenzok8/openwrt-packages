@@ -8,14 +8,14 @@
 				<a href="{{ entityencode(version.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">
 					{{ version.distname }} {{ version.distversion }}{% if (version.distrevision): %} ({{ version.distrevision }}){% endif %}</a>
 				/
-				<a class="mf-footer-theme" href="https://github.com/huladabang/luci-theme-maofan/releases" target="_blank" rel="noreferrer" title="查看 MaoFan 主题 GitHub 发布页">MaoFan 猫点饭主题 1.1.0</a>
+				<a class="mf-footer-theme" href="https://github.com/huladabang/luci-theme-maofan/releases" target="_blank" rel="noreferrer" title="查看 MaoFan 主题 GitHub 发布页">MaoFan 猫点饭主题 1.2.0</a>
 				{% if (lua_active): %}
 					/ {{ _('Lua compatibility mode active') }}
 				{% endif %}
 			</span>
 			<ul class="breadcrumb pull-right" id="modemenu" style="display:none"></ul>
 		</footer>
-		<script src="{{ media }}/theme.js?v=1.1.0-3"></script>
+		<script src="{{ media }}/theme.js?v=1.2.0-1"></script>
 		<script>L.require('menu-maofan')</script>
 		{% endif %}
 	</body>

@@ -37,8 +37,12 @@
 					let parsed_wp = json(raw_wp);
 					if (type(parsed_wp?.items) == 'array') {
 						for (let item in parsed_wp.items) {
-							if (type(item?.url) == 'string' && match(item.url, /^https?:\/\//))
-								push(wallpapers, { url: item.url, title: type(item.title) == 'string' ? item.title : '' });
+							if (type(item?.url) == 'string' && match(item.url, /^https?:\/\//)) {
+								let entry = { url: item.url, title: type(item.title) == 'string' ? item.title : '' };
+								if (type(item.fallback) == 'string' && match(item.fallback, /^https?:\/\//))
+									entry.fallback = item.fallback;
+								push(wallpapers, entry);
+							}
 						}
 					}
 				} catch (e) {}
@@ -75,7 +79,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="{{ media }}/login.css?v=1.1.0-1">
+		<link rel="stylesheet" href="{{ media }}/login.css?v=1.2.0-1">
 	</head>
 	<body class="mf-login-body" data-gradient="0">
 		<div class="mf-login-bg" aria-hidden="true">
@@ -218,57 +222,59 @@
 					}
 					idx = ((idx % wallpapers.length) + wallpapers.length) % wallpapers.length;
 					var item = wallpapers[idx];
-					var url = item.url;
-					if (item.dynamic)
-						url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+					var tryUrl = function(rawUrl, allowFallback) {
+						var url = rawUrl;
+						if (item.dynamic)
+							url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
 
-					loadingWp = true;
-					if (bgBtn) bgBtn.classList.add('is-loading');
+						loadingWp = true;
+						if (bgBtn) bgBtn.classList.add('is-loading');
 
-					var settled = false;
-					var img = new Image();
-					var timer = setTimeout(function() {
-						if (settled) return;
-						settled = true;
-						loadingWp = false;
-						if (bgBtn) bgBtn.classList.remove('is-loading');
-						photoFailed = true;
-					}, 4000);
+						var settled = false;
+						var img = new Image();
+						var onFail = function() {
+							if (settled) return;
+							settled = true;
+							clearTimeout(timer);
+							if (allowFallback && item.fallback && item.fallback !== rawUrl) {
+								tryUrl(item.fallback, false);
+								return;
+							}
+							loadingWp = false;
+							photoFailed = true;
+							if (bgBtn) bgBtn.classList.remove('is-loading');
+							setGradient(gradIdx + 1);
+						};
+						var timer = setTimeout(onFail, allowFallback && item.fallback ? 4500 : 4000);
 
-					img.onload = function() {
-						if (settled) return;
-						settled = true;
-						clearTimeout(timer);
-						loadingWp = false;
-						photoFailed = false;
-						wpIdx = idx;
-						var nextEl = activeLayer === 0 ? layerA : layerB;
-						var prevEl = activeLayer === 0 ? layerB : layerA;
-						activeLayer = 1 - activeLayer;
-						if (nextEl) {
-							nextEl.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
-							nextEl.classList.add('is-visible');
-						}
-						if (prevEl) prevEl.classList.remove('is-visible');
-						body.classList.add('has-photo');
-						if (bgBtn) {
-							bgBtn.classList.remove('is-loading');
-							bgBtn.title = item.title ? (item.title + ' · 点击换一张') : '点击换一张壁纸';
-						}
-						try { sessionStorage.setItem('maofan-wp-idx', String(idx)); } catch (e) {}
+						img.onload = function() {
+							if (settled) return;
+							settled = true;
+							clearTimeout(timer);
+							loadingWp = false;
+							photoFailed = false;
+							wpIdx = idx;
+							var nextEl = activeLayer === 0 ? layerA : layerB;
+							var prevEl = activeLayer === 0 ? layerB : layerA;
+							activeLayer = 1 - activeLayer;
+							if (nextEl) {
+								nextEl.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+								nextEl.classList.add('is-visible');
+							}
+							if (prevEl) prevEl.classList.remove('is-visible');
+							body.classList.add('has-photo');
+							if (bgBtn) {
+								bgBtn.classList.remove('is-loading');
+								bgBtn.title = item.title ? (item.title + ' · 点击换一张') : '点击换一张壁纸';
+							}
+							try { sessionStorage.setItem('maofan-wp-idx', String(idx)); } catch (e) {}
+						};
+
+						img.onerror = onFail;
+						img.src = url;
 					};
 
-					img.onerror = function() {
-						if (settled) return;
-						settled = true;
-						clearTimeout(timer);
-						loadingWp = false;
-						photoFailed = true;
-						if (bgBtn) bgBtn.classList.remove('is-loading');
-						setGradient(gradIdx + 1);
-					};
-
-					img.src = url;
+					tryUrl(item.url, true);
 				}
 
 				setGradient(gradIdx);
