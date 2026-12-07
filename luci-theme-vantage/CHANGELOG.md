@@ -7,6 +7,29 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## 1.3.2 - unreleased
+
+- **Dashboard: Top talkers ranks a paired access point's clients too**
+  (#204, [@MohdMusab](https://github.com/MohdMusab)). With
+  `luci-app-vantage-aps` the Clients list showed a satellite's clients
+  and their live rates, while Top talkers ranked only this router's own,
+  so the busiest device of the network could be missing from it. They
+  now rank together, and such a row says "via" and the access point's
+  name. Mesh peers and the access points themselves stay out, as before.
+- **Theme: a table's header no longer covers its first rows in a list
+  that scrolls on its own** (#206,
+  [@qiyuey](https://github.com/qiyuey),
+  [@taoquanooo](https://github.com/taoquanooo)). An app that puts its
+  table in a box with a height of its own, such as the Devices list of
+  the Tailscale community app or the client list of ApFree WiFiDog, had
+  the header pushed down over the first row on wide screens. The header
+  now sticks at the top of that box; tables in the page keep theirs
+  under the top bar.
+- **Dashboard: the UPnP tile says when the port maps could not be read**
+  (#205, [@VIKINGYFY](https://github.com/VIKINGYFY)). A UPnP app whose
+  status answers with an error in place of the maps made the tile say
+  there were none.
+
 ## 1.3.1 - 2026-12-04
 
 - **Dashboard: name a port** (#196,

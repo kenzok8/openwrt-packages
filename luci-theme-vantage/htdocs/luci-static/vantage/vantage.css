@@ -2962,6 +2962,10 @@ body[data-page="admin-statistics-graphs"] p.controls > .nowrap > .cbi-button { m
    scroller (pushed down by --stick-top over the rows): keep those static */
 .cbi-tblsection .table .tr > .th.th, .cbi-section:has(.cbi-tblsection) .table .tr > .th.th, #packages .tr > .th.th, .cbi-section > .table.assoclist .tr > .th.th { position: static; }
 @media (max-width: 1180px) { .cbi-section .table .tr > .th.th { position: static; } }
+/* a table in a scroller the theme does not know (an app's list with a
+   height of its own): menu-vantage.js marks it, and there the header
+   sticks at that scroller's top (#206) */
+.vt-own-scroll { --stick-top: 0px; }
 
 /* add-ons: adblock and banIP inject status palettes keyed on the OS
    colour scheme (@media prefers-color-scheme), so with the theme toggle
