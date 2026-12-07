@@ -74,6 +74,21 @@ tools_ready() {
 	for tool in curl flock sha256sum; do command -v "$tool" >/dev/null 2>&1 || return 1; done
 	[ "$manager" != apk ] || [ -s "$key_dir/carbon-apk.pem" ]
 }
+apk_repos_file() {
+	_index="$key_dir/carbon-empty.adb"
+	[ -s "$_index" ] && [ -r /etc/apk/world ] || { printf '/dev/null\n'; return 0; }
+	_tags=$(sed '/^[[:space:]]*#/d' /etc/apk/world |
+		tr ' \t\r' '\n\n\n' |
+		sed -n 's/^[^@][^@]*@\([^=<>~]*\).*/\1/p' |
+		{ grep -E '^[A-Za-z0-9._+-]+$' || true; } | sort -u)
+	[ -n "$_tags" ] || { printf '/dev/null\n'; return 0; }
+	_file="$job/repositories"
+	: > "$_file"
+	for _tag in $_tags; do
+		printf '@%s %s\n' "$_tag" "$_index" >> "$_file"
+	done
+	printf '%s\n' "$_file"
+}
 load_release() {
 	target=''; tag=''; filename=''; digest=''; size=0; checked=0; notes=''
 	[ -s "$state_dir/release.json" ] && json_load_file "$state_dir/release.json" || return 1
@@ -242,7 +257,9 @@ install_release() {
 	save_preferences
 	write_status installing
 	case "$manager" in
-		apk) apk --keys-dir "$key_dir" --repositories-file /dev/null --no-network add "$package" 9>&- || { failure=install; return 1; } ;;
+		apk)
+			repos=$(apk_repos_file)
+			apk --keys-dir "$key_dir" --repositories-file "$repos" --no-network add "$package" 9>&- || { failure=install; return 1; } ;;
 		opkg) opkg_call install "$package" 9>&- || { failure=install; return 1; } ;;
 	esac
 	restore_preferences || { failure=settings; return 1; }

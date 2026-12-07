@@ -3409,6 +3409,7 @@
 				devTrack: new Map(),
 				allDevs: null, topoRates: new Map(), topoPrevDevs: null, topoRateGen: 0,
 				fdb: null, fdbCrowded: false, fdbSwitches: null, routes: null, gateways: null,
+				wiredMacs: null, wiredMacKey: '',
 				topoBackendRetryAt: 0, topoBackendGen: 0, topoBackendInFlight: false, clientFilter: null,
 				fetched: { ifs: false, devices: false, wireless: false, stations: false, info: false, conntrack: false, temps: false, cpu: false, topoBackend: false }
 			};
@@ -3762,14 +3763,23 @@
 					fdb: st.fdb, crowded: st.fdbCrowded, switches: st.fdbSwitches,
 					routes: st.routes, gateways: st.gateways, devRates: st.topoRates
 				});
+				const macs = model.wired && Array.isArray(model.wired.macs) ? model.wired.macs : null;
+				const nextKey = macs ? macs.join(',') : '';
+				const changed = (!!macs !== !!st.wiredMacs) || nextKey !== st.wiredMacKey;
+				st.wiredMacs = macs ? new Set(macs) : null;
+				st.wiredMacKey = nextKey;
 				view.topology.render(model);
+				if (changed && st.clientFilter && st.clientFilter.type === 'wired') paintClients();
 			}
 
 			function matchesClientFilter(d, f) {
 				if (!f) return true;
 				if (f.type === 'ssid') return !!(f.ifname && d.wifi && d.wifiIfname === f.ifname);
 				if (f.type === 'radio') return !!(d.wifi && Array.isArray(f.ifnames) && f.ifnames.indexOf(d.wifiIfname) >= 0);
-				if (f.type === 'wired') return !d.wifi && !d.gateway;
+				if (f.type === 'wired') {
+					if (d.wifi || d.gateway) return false;
+					return st.wiredMacs ? st.wiredMacs.has(String(d.macaddr || '').toLowerCase()) : true;
+				}
 				if (f.type === 'port') return !!(f.port && !d.wifi && !d.gateway && d.port === f.port);
 				return true;
 			}
@@ -4429,6 +4439,8 @@
 				st.fdbSwitches = null;
 				st.routes = null;
 				st.gateways = null;
+				st.wiredMacs = null;
+				st.wiredMacKey = '';
 				st.fetched.topoBackend = false;
 			}
 
