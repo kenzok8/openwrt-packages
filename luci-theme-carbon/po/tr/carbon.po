@@ -242,6 +242,10 @@ msgstr "Bağlantı kesildi. LuCI yeniden bağlandığında ilerleme gösterilmey
 msgid "Connections"
 msgstr "Bağlantılar"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Content width"
+msgstr "İçerik genişliği"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Core monitoring"
 msgstr "Temel izleme"
@@ -370,6 +374,10 @@ msgstr "Menü kaydedilemedi."
 msgid "Free"
 msgstr "Boş"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Full width"
+msgstr "Tam genişlik"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Game console"
 msgstr "Oyun konsolu"
@@ -378,6 +386,10 @@ msgstr "Oyun konsolu"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
 msgstr "Ağ geçidi"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "GbE PHY"
+msgstr "GbE PHY"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "GitHub (opens in a new tab)"
@@ -447,6 +459,10 @@ msgstr "İnternet"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Internet & Network"
 msgstr "İnternet ve ağ"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid content width setting."
+msgstr "Geçersiz içerik genişliği ayarı."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -819,6 +835,14 @@ msgstr "Yazılım"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Speaker"
 msgstr "Hoparlör"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard"
+msgstr "Standart"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard keeps a consistent maximum width across pages (1240–1720 px by screen size). Full width fills the available screen width. Saved on this router across devices and firmware upgrades."
+msgstr "Standart, ekran boyutuna göre tüm sayfalarda tutarlı bir azami genişlik (1240–1720 px) korur. Tam genişlik, kullanılabilir ekran genişliğini doldurur. Cihazlar arasında ve yazılım güncellemelerinde yönlendiricide saklanır."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Stat tiles"

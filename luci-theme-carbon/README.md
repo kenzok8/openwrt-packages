@@ -126,6 +126,7 @@ Carbon becomes the default theme. Refresh the page, then **log out and log in on
 | Customize dashboard | *Customize* button under the dashboard (or reset in System → Carbon Theme Settings → Dashboard layout); saved in UCI (`/etc/config/carbon`) |
 | Check and install theme updates | System → Carbon Theme Settings (Simple and Pro modes) |
 | Custom logo | System → Carbon Theme Settings → Logo (*Restore default* undoes it) |
+| Content width | System → Carbon Theme Settings → Content width (*Standard* keeps a uniform width across pages; *Full width* fills the screen, saved in UCI) |
 | LuCI's original status page | *Show detailed status* under the dashboard |
 
 ### Online upgrades (v1.1.0+)

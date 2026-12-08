@@ -242,6 +242,10 @@ msgstr "連線暫時中斷，LuCI 恢復後將繼續顯示進度。%s"
 msgid "Connections"
 msgstr "作用中連線"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Content width"
+msgstr "內容寬度"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Core monitoring"
 msgstr "核心監控"
@@ -370,6 +374,10 @@ msgstr "儲存選單失敗。"
 msgid "Free"
 msgstr "可用"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Full width"
+msgstr "全寬"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Game console"
 msgstr "遊戲主機"
@@ -378,6 +386,10 @@ msgstr "遊戲主機"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
 msgstr "閘道"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "GbE PHY"
+msgstr "GbE PHY"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "GitHub (opens in a new tab)"
@@ -447,6 +459,10 @@ msgstr "網際網路"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Internet & Network"
 msgstr "上網與網路"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid content width setting."
+msgstr "內容寬度設定無效。"
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -819,6 +835,14 @@ msgstr "套件"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Speaker"
 msgstr "喇叭"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard"
+msgstr "標準"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard keeps a consistent maximum width across pages (1240–1720 px by screen size). Full width fills the available screen width. Saved on this router across devices and firmware upgrades."
+msgstr "標準模式在各頁面維持一致的最大寬度（依螢幕尺寸為 1240–1720 px）；全寬模式會鋪滿可用螢幕寬度。設定儲存在路由器上，跨裝置同步並在韌體升級後保留。"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Stat tiles"

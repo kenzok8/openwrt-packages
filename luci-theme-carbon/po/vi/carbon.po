@@ -242,6 +242,10 @@ msgstr "Mất kết nối. Tiến trình sẽ tiếp tục hiển thị khi LuCI
 msgid "Connections"
 msgstr "Kết nối"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Content width"
+msgstr "Độ rộng nội dung"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Core monitoring"
 msgstr "Giám sát chính"
@@ -370,6 +374,10 @@ msgstr "Không thể lưu menu."
 msgid "Free"
 msgstr "Trống"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Full width"
+msgstr "Toàn chiều rộng"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Game console"
 msgstr "Máy chơi game"
@@ -378,6 +386,10 @@ msgstr "Máy chơi game"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
 msgstr "Cổng mặc định"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "GbE PHY"
+msgstr "GbE PHY"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "GitHub (opens in a new tab)"
@@ -447,6 +459,10 @@ msgstr "Internet"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Internet & Network"
 msgstr "Internet và mạng"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid content width setting."
+msgstr "Cài đặt độ rộng nội dung không hợp lệ."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -819,6 +835,14 @@ msgstr "Phần mềm"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Speaker"
 msgstr "Loa"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard"
+msgstr "Tiêu chuẩn"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard keeps a consistent maximum width across pages (1240–1720 px by screen size). Full width fills the available screen width. Saved on this router across devices and firmware upgrades."
+msgstr "Tiêu chuẩn giữ độ rộng tối đa đồng nhất trên mọi trang (1240–1720 px theo kích thước màn hình). Toàn chiều rộng lấp đầy toàn bộ chiều rộng màn hình khả dụng. Được lưu trên router, đồng bộ giữa các thiết bị và giữ nguyên khi nâng cấp firmware."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Stat tiles"

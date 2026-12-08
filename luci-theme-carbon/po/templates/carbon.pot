@@ -241,6 +241,10 @@ msgstr ""
 msgid "Connections"
 msgstr ""
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Content width"
+msgstr ""
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Core monitoring"
 msgstr ""
@@ -369,6 +373,10 @@ msgstr ""
 msgid "Free"
 msgstr ""
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Full width"
+msgstr ""
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Game console"
 msgstr ""
@@ -376,6 +384,10 @@ msgstr ""
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
+msgstr ""
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "GbE PHY"
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -445,6 +457,10 @@ msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Internet & Network"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid content width setting."
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
@@ -817,6 +833,14 @@ msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Speaker"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard keeps a consistent maximum width across pages (1240–1720 px by screen size). Full width fills the available screen width. Saved on this router across devices and firmware upgrades."
 msgstr ""
 
 #: htdocs/luci-static/carbon/carbon.js

@@ -34,6 +34,15 @@
 			try { window.localStorage.setItem(key, val); } catch (e) { /* ignore */ }
 		}
 	};
+	const sessionStore = {
+		get(key, def) {
+			try { const v = window.sessionStorage.getItem(key); return v == null ? def : v; }
+			catch (e) { return def; }
+		},
+		set(key, val) {
+			try { window.sessionStorage.setItem(key, val); } catch (e) { /* ignore */ }
+		}
+	};
 
 	/* ------------------------------------------------------------------
 	 * i18n — theme strings come from po/<lang>/carbon.po, compiled into
@@ -72,6 +81,29 @@
 		({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 	const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+	/* Scroll only `container` (never the document or outer ancestors) so `item`
+	   is visible — avoids WebKit's scrollIntoView() bubbling past fixed panels. */
+	function scrollIntoContainer(container, item) {
+		if (!container || !item) return;
+		if (typeof container.getBoundingClientRect !== 'function' || typeof item.getBoundingClientRect !== 'function')
+			return;
+		if (!(container.scrollHeight > container.clientHeight)) return;
+		const cRect = container.getBoundingClientRect();
+		const iRect = item.getBoundingClientRect();
+		const viewHeight = container.clientHeight || cRect.height;
+		if (!viewHeight || !iRect.height) return;
+		const top = cRect.top + (container.clientTop || 0);
+		const bottom = top + viewHeight;
+		let delta = 0;
+		if (iRect.top < top)
+			delta = iRect.top - top;
+		else if (iRect.bottom > bottom)
+			delta = Math.min(iRect.bottom - bottom, iRect.top - top);
+		if (delta) {
+			const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+			container.scrollTop = clamp((container.scrollTop || 0) + delta, 0, maxScroll);
+		}
+	}
 	const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 	const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 	const canWaapi = () => typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
@@ -153,6 +185,59 @@
 					{ month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 			}
 			catch (e) { return dt.toISOString().slice(5, 16).replace('T', ' '); }
+		},
+		sensorName(name) {
+			const raw = String(name || '').trim();
+			if (!raw) return '';
+			const cleaned = raw.replace(/[-_ ]?thermal$/i, '').replace(/[-_]+/g, ' ').trim();
+			if (!cleaned) return '';
+			let m;
+			if (/^(?:coretemp|k10temp|zenpower|x86[ ]?pkg[ ]?temp)$/i.test(cleaned)) return t('CPU');
+			if ((m = cleaned.match(/^cpu(?:[ ]?(\d+))?$/i))) return m[1] ? t('CPU') + ' ' + m[1] : t('CPU');
+			if ((m = cleaned.match(/^ath\d+k(?:[ ]?hwmon)?(?:[ ]?(\d+))?$/i))) return m[1] ? t('Wi-Fi') + ' ' + m[1] : t('Wi-Fi');
+			if ((m = cleaned.match(/^mt7\d{2,3}[a-z]?(?:[ ]?phy(\d+))?$/i))) return m[1] != null ? t('Wi-Fi') + ' ' + m[1] : t('Wi-Fi');
+			if (/^iwlwifi(?:[ ]?\d+)?$/i.test(cleaned)) return t('Wi-Fi');
+			if ((m = cleaned.match(/^(?:ubi32|nss(?:[ ]?(?:top|core))?)(?:[ ]?(\d+))?$/i))) return m[1] ? 'NPU ' + m[1] : 'NPU';
+			if ((m = cleaned.match(/^gephy(?:[ ]?(\d+))?$/i))) return m[1] ? t('GbE PHY') + ' ' + m[1] : t('GbE PHY');
+			if ((m = cleaned.match(/^acpitz(?:[ ]?(\d+))?$/i))) return m[1] ? 'ACPI ' + m[1] : 'ACPI';
+			if ((m = cleaned.match(/^nvme(?:[ ]?(\d+))?$/i))) return m[1] ? 'NVMe ' + m[1] : 'NVMe';
+			const acronyms = {
+				cpu: t('CPU'), soc: 'SoC', gpu: 'GPU', npu: 'NPU', ddr: 'DDR',
+				nvme: 'NVMe', phy: 'PHY', pmic: 'PMIC', pcie: 'PCIe', usb: 'USB',
+				wifi: t('Wi-Fi'), wan: 'WAN', lan: 'LAN', sfp: 'SFP', pon: 'PON',
+				acpi: 'ACPI', nss: 'NSS'
+			};
+			return cleaned.split(/\s+/).map((tok) => {
+				const a = tok.match(/^([a-z]+)(\d*)$/i);
+				if (a && Object.prototype.hasOwnProperty.call(acronyms, a[1].toLowerCase())) {
+					const mapped = acronyms[a[1].toLowerCase()];
+					return a[2] ? mapped + ' ' + a[2] : mapped;
+				}
+				return /^[a-z]+$/.test(tok) ? tok[0].toUpperCase() + tok.slice(1) : tok;
+			}).join(' ');
+		},
+		sensors(list) {
+			const norm = (s) => String(s || '').toLowerCase().replace(/[\s_-]+/g, '');
+			const items = (Array.isArray(list) ? list : []).map((x) => {
+				const raw = String(x && x.name || '').trim();
+				const cleaned = raw.replace(/[-_ ]?thermal$/i, '').replace(/[-_]+/g, ' ').trim();
+				const base = fmt.sensorName(raw);
+				return { raw, cleaned, base, value: x ? x.value : 0 };
+			});
+			const counts = Object.create(null);
+			items.forEach((it) => { if (it.base) counts[it.base] = (counts[it.base] || 0) + 1; });
+			return items.map((it) => {
+				const sameAsCleaned = !!(it.base && norm(it.base) === norm(it.cleaned));
+				const tag = it.cleaned.replace(/[ ]?hwmon$/i, '').trim() || it.cleaned;
+				const label = it.base && counts[it.base] > 1 && !sameAsCleaned && tag
+					? it.base + ' (' + tag + ')'
+					: it.base;
+				const tipName = it.raw && it.base && !sameAsCleaned
+					? it.base + ' (' + it.raw + ')'
+					: (label || t('Temperature'));
+				const temp = (it.value / 1000).toFixed(1) + ' °C';
+				return { label, temp, tip: tipName + ': ' + temp, value: it.value };
+			});
 		}
 	};
 
@@ -509,6 +594,15 @@
 		set(v) { store.set('carbon.mode', v === 'pro' ? 'pro' : 'simple'); }
 	};
 
+	/* Content width (standard / full) — SSR sets data-content-width="full" on <html> */
+	C.contentWidth = {
+		get() { return rootEl.getAttribute('data-content-width') === 'full' ? 'full' : 'standard'; },
+		set(v) {
+			if (v === 'full') rootEl.setAttribute('data-content-width', 'full');
+			else rootEl.removeAttribute('data-content-width');
+		}
+	};
+
 	/* Collapsed sidebar (icon rail) — class on <html> so it applies before first paint */
 	C.sidebar = {
 		collapsed() { return rootEl.classList.contains('cb-collapsed'); },
@@ -606,7 +700,7 @@
 			active = clamp(i, 0, all.length - 1);
 			all.forEach((li, k) => li.classList.toggle('active', k === active));
 			list.setAttribute('aria-activedescendant', all[active].id);
-			all[active].scrollIntoView({ block: 'nearest' });
+			scrollIntoContainer(list, all[active]);
 		};
 		const place = (anchor, beside) => {
 			const r = anchor.getBoundingClientRect(), gap = 6, pad = 8;
@@ -658,7 +752,7 @@
 
 		function open(o) {
 			o = o || {};
-			if (list) return;
+			if (list || el.disabled) return;
 			opener = o.anchor || el;
 			list = h('ul', { class: 'cb-lb-list', id: id, role: 'listbox', tabindex: '-1', 'aria-label': opts.label || null });
 			let group = null;
@@ -1586,6 +1680,24 @@
 		if (C._navModel) C.renderNav(C._navModel);
 	};
 
+	const navScrollBound = new WeakSet();
+	const navModes = new WeakMap();
+	const navScrollKey = (mode) => 'carbon.navScroll.' + mode;
+	function saveNavScroll(nav) {
+		const mode = navModes.get(nav);
+		if (!mode || nav.style.display === 'none' || !(nav.scrollHeight > nav.clientHeight)) return;
+		sessionStore.set(navScrollKey(mode), String(Math.round(nav.scrollTop || 0)));
+	}
+	function bindNavScroll(nav) {
+		if (!nav || navScrollBound.has(nav)) return;
+		navScrollBound.add(nav);
+		nav.addEventListener('scroll', () => saveNavScroll(nav), { passive: true });
+		nav.addEventListener('click', (e) => {
+			if (e.target && typeof e.target.closest === 'function' && e.target.closest('a[href]'))
+				saveNavScroll(nav);
+		}, true);
+	}
+
 	C.renderNav = function (model) {
 		const isNewModel = model !== C._navModel;
 		C._navModel = model;
@@ -1593,6 +1705,10 @@
 			C._simpleMenuAttr = model.simpleMenuAttr;
 		const nav = document.getElementById('topmenu');
 		if (!nav) return;
+		const navMode = (C.mode.get() === 'simple' || (simpleMenuDrawer && !simpleMenuDrawer.closed)) ? 'simple' : 'pro';
+		bindNavScroll(nav);
+		saveNavScroll(nav);
+		navModes.set(nav, navMode);
 		nav.innerHTML = '';
 		hideFlyout(true);
 
@@ -1610,7 +1726,7 @@
 			return a;
 		};
 
-		if (C.mode.get() === 'simple' || (simpleMenuDrawer && !simpleMenuDrawer.closed)) {
+		if (navMode === 'simple') {
 			const cfg = (simpleMenuDrawer && !simpleMenuDrawer.closed) ? simpleMenuDrawer.draft : savedSimpleMenu(model, known);
 			const groups = [
 				{ key: 'common', label: C.SIMPLE_MENU[0].group },
@@ -1735,9 +1851,18 @@
 		}
 
 		nav.style.display = '';
+		if (nav.scrollHeight > nav.clientHeight) {
+			const saved = Number(sessionStore.get(navScrollKey(navMode), '0'));
+			nav.scrollTop = Number.isFinite(saved) && saved > 0
+				? clamp(saved, 0, nav.scrollHeight - nav.clientHeight)
+				: 0;
+		}
+		else {
+			nav.scrollTop = 0;
+		}
 		const cur = nav.querySelector('.cb-nav-item.active, .cb-nav-link.active');
-		if (cur && cur.scrollIntoView && nav.scrollHeight > nav.clientHeight)
-			cur.scrollIntoView({ block: 'nearest' });
+		scrollIntoContainer(nav, cur);
+		saveNavScroll(nav);
 	};
 
 	/* ------------------------------------------------------------------
@@ -4100,11 +4225,11 @@
 					]));
 				}
 				if (st.temps && st.temps.length) {
-					const sensorName = (n) => String(n || '').replace(/[-_ ]?thermal$/i, '').replace(/[-_]+/g, ' ').trim();
-					const all = st.temps.map((x) => (sensorName(x.name) || t('Temperature')) + ': ' + (x.value / 1000).toFixed(1) + ' °C').join('\n');
-					st.temps.slice(0, 3).forEach((x) => {
-						const label = st.temps.length > 1 && sensorName(x.name) ? t('Temperature') + ' · ' + sensorName(x.name) : t('Temperature');
-						kv.appendChild(h('li', { title: all }, [h('span', { text: label }), h('span', { text: (x.value / 1000).toFixed(1) + ' °C' })]));
+					const items = fmt.sensors(st.temps);
+					const all = items.map((x) => x.tip).join('\n');
+					items.slice(0, 3).forEach((x) => {
+						const label = items.length > 1 && x.label ? t('Temperature') + ' · ' + x.label : t('Temperature');
+						kv.appendChild(h('li', { title: all }, [h('span', { text: label }), h('span', { text: x.temp })]));
 					});
 				}
 			}
@@ -4173,20 +4298,19 @@
 				paintKv();
 				if (!view.tiles.temp) return;
 				const tt = view.tiles.temp;
-				const temps = st.temps || [];
-				const sensorName = (n) => String(n || '').replace(/[-_ ]?thermal$/i, '').replace(/[-_]+/g, ' ').trim();
-				if (!temps.length) {
+				const items = fmt.sensors(st.temps);
+				if (!items.length) {
 					tt.val.textContent = '—';
 					tt.sub.textContent = t('Unavailable');
 					tt.el.title = '';
 					return;
 				}
-				const top = temps[0], deg = top.value / 1000;
+				const top = items[0], deg = top.value / 1000;
 				tt.ico.style.setProperty('--c', deg >= 75 ? COLORS.red : COLORS.orange);
 				tt.val.innerHTML = esc(deg.toFixed(1)) + '<small>°C</small>';
-				const name = sensorName(top.name) || t('Temperature');
-				tt.sub.textContent = temps.length > 1 ? name + ' (+' + (temps.length - 1) + ')' : name;
-				tt.el.title = temps.map((x) => (sensorName(x.name) || t('Temperature')) + ': ' + (x.value / 1000).toFixed(1) + ' °C').join('\n');
+				const name = top.label || t('Temperature');
+				tt.sub.textContent = items.length > 1 ? name + ' (+' + (items.length - 1) + ')' : name;
+				tt.el.title = items.map((x) => x.tip).join('\n');
 			}
 
 			/* ---------------- grid mount & live layout apply ---------------- */

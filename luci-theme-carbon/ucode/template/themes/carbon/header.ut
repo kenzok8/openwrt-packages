@@ -20,6 +20,7 @@
 	   only switch to a centered card layout. */
 	const is_login = (duser != null);
 	const default_home = !is_login && ubus.call('uci', 'get', { config: 'carbon', section: 'home', option: 'enabled' })?.value == '1';
+	const content_width = !is_login && ubus.call('uci', 'get', { config: 'carbon', section: 'layout', option: 'content_width' })?.value == 'full' ? 'full' : '';
 	const dash_uci = !is_login ? ubus.call('uci', 'get', { config: 'carbon', section: 'dashboard' })?.values : null;
 	let dashboard_attr = '';
 	if (type(dash_uci) == 'object') {
@@ -71,7 +72,7 @@
 -%}
 
 <!DOCTYPE html>
-<html lang="{{ dispatcher.lang }}">
+<html lang="{{ dispatcher.lang }}"{% if (content_width): %} data-content-width="{{ content_width }}"{% endif %}>
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

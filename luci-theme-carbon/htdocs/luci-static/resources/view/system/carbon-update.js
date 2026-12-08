@@ -17,6 +17,7 @@ const check = call('check');
 const upgrade = call('upgrade', [ 'version' ]);
 const configure = call('configure', [ 'mirror' ]);
 const setDefaultHome = call('set_default_home', [ 'enabled' ]);
+const setContentWidth = call('set_content_width', [ 'width' ]);
 const setDashboard = call('set_dashboard', [ 'action', 'hero', 'topology', 'sections', 'monitor', 'tiles', 'details' ]);
 const setSimpleMenu = call('set_simple_menu', [ 'action', 'common', 'system' ]);
 const setLogo = call('logo', [ 'action' ]);
@@ -54,6 +55,7 @@ const errors = {
 	space: N_('Not enough temporary storage or unable to create update files.'),
 	state: N_('Unable to access update state storage.'),
 	invalid_home: N_('Invalid homepage setting.'),
+	invalid_width: N_('Invalid content width setting.'),
 	invalid_dashboard: N_('Invalid dashboard layout.'),
 	invalid_simple_menu: N_('Invalid simple menu configuration.'),
 	invalid_mirror: N_('Enter an HTTPS mirror prefix such as https://mirror.example.com/ (letters, digits and . _ ~ % + - only).'),
@@ -203,6 +205,66 @@ function homeSection(data) {
 		title: tr('Use Carbon as the homepage'), labelFor: 'carbon-default-home', status: state,
 		tip: tr('Off keeps the firmware homepage. On opens the overview with Carbon. The logo always opens the Carbon overview.'),
 		control: E('span', { 'class': 'cbi-checkbox' }, [input])
+	});
+}
+
+function widthSection(data) {
+	let width = data.content_width === 'full' ? 'full' : 'standard';
+	const options = [
+		{ value: 'standard', label: tr('Standard') },
+		{ value: 'full', label: tr('Full width') }
+	];
+	const state = note();
+	const applyDom = (next) => {
+		if (window.Carbon && window.Carbon.contentWidth && typeof window.Carbon.contentWidth.set === 'function')
+			window.Carbon.contentWidth.set(next);
+		else if (document.documentElement) {
+			if (next === 'full') document.documentElement.setAttribute('data-content-width', 'full');
+			else document.documentElement.removeAttribute('data-content-width');
+		}
+	};
+	let input = null;
+	const syncValue = (next) => {
+		if (picker) picker.set(next);
+		if (input) input.value = next;
+	};
+	const onSelect = async (next) => {
+		if (!writable() || input.disabled || next === width) return;
+		input.disabled = true;
+		state.textContent = tr('Saving…');
+		try {
+			const result = await setContentWidth(next);
+			if (result && result.error) state.textContent = message(result.error);
+			else {
+				width = result && result.content_width === 'full' ? 'full' : 'standard';
+				applyDom(width);
+				state.textContent = tr('Saved.');
+			}
+		}
+		catch (e) {
+			state.textContent = /denied|forbidden|403|-32002|ubus code 6/i.test(String(e && e.message || e)) ? message('logo_denied') : e.message;
+		}
+		finally {
+			syncValue(width);
+			input.disabled = !writable();
+		}
+	};
+	/* Reuse the theme picker; keep this page usable under other themes too. */
+	const picker = window.Carbon && typeof window.Carbon.listbox === 'function' ? window.Carbon.listbox({
+		options, value: width, label: tr('Content width'), matchWidth: true,
+		onChange: next => onSelect(next)
+	}) : null;
+	input = picker ? picker.el : E('select', {
+		'id': 'carbon-content-width', 'class': 'cbi-input-select',
+		'change': () => onSelect(input.value)
+	}, options.map(option => E('option', { 'value': option.value }, option.label)));
+	input.id = 'carbon-content-width';
+	input.value = width;
+	input.disabled = !writable();
+	return row({
+		title: tr('Content width'), labelFor: 'carbon-content-width', status: state,
+		tip: tr('Standard keeps a consistent maximum width across pages (1240–1720 px by screen size). Full width fills the available screen width. Saved on this router across devices and firmware upgrades.'),
+		control: input
 	});
 }
 
@@ -435,7 +497,7 @@ return view.extend({
 		const customHome = data.home_info?.hasOverview && data.home_info.path && data.home_info.path !== 'admin/status/overview';
 		return E('div', { 'class': 'cbi-map cb-update' }, [
 			E('h2', {}, tr('Carbon Theme Settings')),
-			group(tr('Appearance'), [...(customHome ? [homeSection(data)] : []), logoSection(data)]),
+			group(tr('Appearance'), [...(customHome ? [homeSection(data)] : []), logoSection(data), widthSection(data)]),
 			group(tr('Customize'), [dashboardSection(data), simpleMenuSection(data)]),
 			group(tr('Updates'), [updates.main, updates.notes, mirrorSection(data), updates.log])
 		]);

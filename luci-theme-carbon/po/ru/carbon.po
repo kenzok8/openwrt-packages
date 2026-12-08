@@ -242,6 +242,10 @@ msgstr "Соединение прервано. Ход выполнения по�
 msgid "Connections"
 msgstr "Соединения"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Content width"
+msgstr "Ширина содержимого"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Core monitoring"
 msgstr "Основной мониторинг"
@@ -370,6 +374,10 @@ msgstr "Не удалось сохранить меню."
 msgid "Free"
 msgstr "Свободно"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Full width"
+msgstr "На всю ширину"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Game console"
 msgstr "Игровая консоль"
@@ -378,6 +386,10 @@ msgstr "Игровая консоль"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
 msgstr "Шлюз"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "GbE PHY"
+msgstr "GbE PHY"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "GitHub (opens in a new tab)"
@@ -447,6 +459,10 @@ msgstr "Интернет"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Internet & Network"
 msgstr "Интернет и сеть"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid content width setting."
+msgstr "Недопустимая настройка ширины содержимого."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -819,6 +835,14 @@ msgstr "Программы"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Speaker"
 msgstr "Колонка"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard"
+msgstr "Стандартная"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard keeps a consistent maximum width across pages (1240–1720 px by screen size). Full width fills the available screen width. Saved on this router across devices and firmware upgrades."
+msgstr "Стандартная сохраняет единую максимальную ширину на всех страницах (1240–1720 px в зависимости от экрана). На всю ширину заполняет всю доступную ширину экрана. Настройки сохраняются на роутере между устройствами и после обновления прошивки."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Stat tiles"

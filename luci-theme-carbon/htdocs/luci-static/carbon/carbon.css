@@ -73,8 +73,6 @@
 	--cb-ease: cubic-bezier(.25, .1, .25, 1);
 
 	--cb-content-max: 1240px;
-	/* dashboards and table pages grow with the screen (see 16-responsive) */
-	--cb-content-wide: 1240px;
 
 	color-scheme: light;
 }
@@ -362,8 +360,10 @@ form.inline { display: inline; margin: 0; }
 /* nav list */
 .cb-nav {
 	flex: 1;
+	min-height: 0;
 	overflow-y: auto;
 	overflow-x: hidden;
+	overscroll-behavior: contain;
 	margin: 0 -10px;
 	padding: 2px 10px 12px;
 	scrollbar-width: none;
@@ -639,7 +639,7 @@ form.inline { display: inline; margin: 0; }
 	align-items: center;
 	justify-content: center;
 	gap: 5px;
-	height: 30px;
+	height: 32px;
 	padding: 0 10px;
 	border-radius: 9px;
 	color: var(--cb-red);
@@ -1793,6 +1793,7 @@ input:where([type="submit"], [type="button"], [type="reset"]):focus-visible { ou
 .cb-lb:hover,
 .cb-lb[aria-expanded="true"] { background-image: linear-gradient(var(--cb-nav-hover), var(--cb-nav-hover)); }
 .cb-lb:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--cb-focus); }
+.cb-lb:disabled { opacity: .5; cursor: default; pointer-events: none; }
 .cb-lb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-lb-chev { display: inline-flex; flex: none; color: var(--cb-text-2); transition: transform .2s var(--cb-ease); }
 .cb-lb-chev svg { width: 14px; height: 14px; }
@@ -4205,12 +4206,11 @@ button.cb-topo-node:active { transform: scale(.985); }
    16. Responsive
    ========================================================================== */
 
-/* wide screens: pages that profit from width (the dashboard grid, tables)
-   grow in steps; plain forms keep a readable 1240px */
-@media (min-width: 1800px) { :root { --cb-content-wide: 1480px; } }
-@media (min-width: 2300px) { :root { --cb-content-wide: 1720px; } }
-body.cb-has-dash,
-body:has(#maincontent .table) { --cb-content-max: var(--cb-content-wide); }
+/* wide screens: all pages share one stepped width ceiling so switching tabs
+   or pages never shifts layout; full-width mode removes the ceiling */
+@media (min-width: 1800px) { :root { --cb-content-max: 1480px; } }
+@media (min-width: 2300px) { :root { --cb-content-max: 1720px; } }
+:root[data-content-width="full"] { --cb-content-max: none; }
 
 /* a wide devices card lays its list out in two columns */
 .cb-clients { container-type: inline-size; }
@@ -4534,6 +4534,8 @@ body:has(#maincontent .table) { --cb-content-max: var(--cb-content-wide); }
 .cb-update .cb-set-sub { margin: 3px 0 0; }
 .cb-update .cb-set-sub:empty { display: none; }
 .cb-update .cb-set-control { flex: 0 1 auto; display: flex; justify-content: flex-end; min-width: 0; max-width: 100%; }
+.cb-update .cb-set-control > .cb-lb,
+.cb-update .cb-set-control > select { min-width: 10rem; max-width: 100%; height: 34px; margin: 0; }
 /* rows with a text field or picker give the control more room */
 .cb-update .cb-set-wide .cb-set-control { flex: 0 1 26rem; }
 .cb-update .cb-set-wide .cb-update-field { flex: 1 1 auto; justify-content: flex-end; }

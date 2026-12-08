@@ -242,6 +242,10 @@ msgstr "Conexão interrompida. O progresso será retomado quando o LuCI se recon
 msgid "Connections"
 msgstr "Conexões"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Content width"
+msgstr "Largura do conteúdo"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Core monitoring"
 msgstr "Monitoramento principal"
@@ -370,6 +374,10 @@ msgstr "Falha ao salvar o menu."
 msgid "Free"
 msgstr "Livre"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Full width"
+msgstr "Largura total"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Game console"
 msgstr "Console de videogame"
@@ -378,6 +386,10 @@ msgstr "Console de videogame"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
 msgstr "Gateway"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "GbE PHY"
+msgstr "PHY GbE"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "GitHub (opens in a new tab)"
@@ -447,6 +459,10 @@ msgstr "Internet"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Internet & Network"
 msgstr "Internet e rede"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid content width setting."
+msgstr "Configuração de largura do conteúdo inválida."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -819,6 +835,14 @@ msgstr "Software"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Speaker"
 msgstr "Alto-falante"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard"
+msgstr "Padrão"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard keeps a consistent maximum width across pages (1240–1720 px by screen size). Full width fills the available screen width. Saved on this router across devices and firmware upgrades."
+msgstr "Padrão mantém uma largura máxima uniforme em todas as páginas (1240–1720 px conforme o tamanho da tela). Largura total preenche toda a largura disponível da tela. Salvo neste roteador entre dispositivos e atualizações de firmware."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Stat tiles"

@@ -242,6 +242,10 @@ msgstr "연결이 끊겼습니다. LuCI가 다시 연결되면 진행 상황을 
 msgid "Connections"
 msgstr "연결"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Content width"
+msgstr "콘텐츠 너비"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Core monitoring"
 msgstr "핵심 모니터링"
@@ -370,6 +374,10 @@ msgstr "메뉴 저장에 실패했습니다."
 msgid "Free"
 msgstr "여유"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Full width"
+msgstr "전체 너비"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Game console"
 msgstr "게임기"
@@ -378,6 +386,10 @@ msgstr "게임기"
 #: htdocs/luci-static/carbon/topology.js
 msgid "Gateway"
 msgstr "게이트웨이"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "GbE PHY"
+msgstr "GbE PHY"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "GitHub (opens in a new tab)"
@@ -447,6 +459,10 @@ msgstr "인터넷"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Internet & Network"
 msgstr "인터넷 및 네트워크"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Invalid content width setting."
+msgstr "콘텐츠 너비 설정이 올바르지 않습니다."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
@@ -819,6 +835,14 @@ msgstr "소프트웨어"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Speaker"
 msgstr "스피커"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard"
+msgstr "표준"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Standard keeps a consistent maximum width across pages (1240–1720 px by screen size). Full width fills the available screen width. Saved on this router across devices and firmware upgrades."
+msgstr "표준은 화면 크기에 따라 모든 페이지에서 일관된 최대 너비(1240–1720 px)를 유지합니다. 전체 너비는 사용 가능한 화면 너비를 가득 채웁니다. 이 라우터에 저장되어 여러 기기와 펌웨어 업그레이드 후에도 유지됩니다."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Stat tiles"
