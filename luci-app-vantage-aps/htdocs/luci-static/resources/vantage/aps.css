@@ -111,5 +111,5 @@
 
 /* touch: 16px text in fields (iOS zooms into anything smaller) */
 @media (pointer: coarse) {
-	.vt-app .vt-pair-field, .vt-app .vt-pair-code { font-size: 16px; }
+	.vt-app .vt-pair-field, .vt-app .vt-pair-code { font-size: max(16px, var(--vt-fs-lg)); }
 }
