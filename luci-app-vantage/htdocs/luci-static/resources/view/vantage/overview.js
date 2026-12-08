@@ -168,7 +168,7 @@ var TILE_SLOW_MS = 500;
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
-var VERSION = '1.3.1';                /* this package's, as its Makefile has it (tests/version.test.js) */
+var VERSION = '1.3.2';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
 var HOSTAPD_OBJ = /^[A-Za-z0-9_.-]{1,64}$/;
 
@@ -946,7 +946,7 @@ function writeStore(v) {
    dotted numbers, this one and the kept one alike: anything else kept
    counts as nothing kept, and with a VERSION of another form there is
    no line. */
-var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.1/CHANGELOG.md';
+var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.2/CHANGELOG.md';
 var SEEN_KEY = 'vantage.seen.v1';
 var VERSION_FORM = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 
@@ -1974,8 +1974,9 @@ return view.extend({
 		st.staPrev = sr.next;
 		if (Object.keys(sr.rates).length || !local.length) st.staRates = sr.rates;
 		/* a poll that rates no one keeps the last rates, but never a
-		   station's from another association (a lone client that moved) */
-		else local.forEach(function(c) { if (was && was[c.mac] && was[c.mac].src !== sr.next[c.mac].src) delete st.staRates[c.mac]; });
+		   station's from another association (a lone client that moved
+		   here, from another interface or from a paired access point) */
+		else local.forEach(function(c) { if (was && (!was[c.mac] || was[c.mac].src !== sr.next[c.mac].src)) delete st.staRates[c.mac]; });
 		/* theirs: this poll's rates as the access point counts them */
 		m.clients.forEach(function(c) { if (c.ap) { if (c.ap.rate) st.staRates[c.mac] = c.ap.rate; else delete st.staRates[c.mac]; } });
 
@@ -2125,13 +2126,14 @@ return view.extend({
 	/* UPnP: the maps of the poll's answer (upnp: { reply, at } or null),
 	   whether the reply had more than were looked at, and when it came
 	   in; or null where there is none to read (a failed call, a reply
-	   not in the plugin's form, rules of which none can be read): not
-	   "no maps". The first one that can be read makes the tile, which
-	   then stays for the session (m.upnp), as a tunnel keeps the
+	   not in the plugin's form, rules of which none can be read, the
+	   plugin's own error in their place): not "no maps". The first
+	   answer of the plugin's, its maps or its error, makes the tile,
+	   which then stays for the session (m.upnp), as a tunnel keeps the
 	   WireGuard tile */
 	noteUpnp: function(m, u) {
 		var st = this.st, r = u && u.reply ? model.upnp(u.reply) : null;
-		st.upnp = r ? { maps: r.maps, more: r.more, at: u.at } : null;
+		st.upnp = r && !r.failed ? { maps: r.maps, more: r.more, at: u.at } : null;
 		if (r) st.upnpSeen = true;
 		m.upnp = st.upnpSeen === true;
 	},
@@ -3743,20 +3745,40 @@ return view.extend({
 		return ((m && m.uplinks) || []).some(function(x) { return x.port && x.port === port; });
 	},
 
-	/* the client is a paired access point itself (by its MAC, which it
-	   has while it reports) */
+	/* the client is a paired access point itself: by its MAC, which it
+	   has while it reports, or another address it calls its own (the
+	   radio it is a station here with, on a wireless link) */
+	/* The time axis as laid out: a minute's label that runs into an end
+	   label, or into the minute kept before it, is hidden; the ends stay.
+	   The fractions it was picked by are for a chart of ordinary width in
+	   English: a narrow chart, a longer word or larger text need the
+	   measure. Labels the layout hides already have no width */
+	fitTicks: function(first, ticks, last) {
+		var box = function(n) { return n.getBoundingClientRect ? n.getBoundingClientRect() : null; };
+		var a = box(first), z = box(last);
+		if (!a || !z) return;
+		var free = a.right + 4;
+		ticks.map(function(n) { return { n: n, b: box(n) }; })
+			.filter(function(t) { return t.b.width > 0; })
+			.sort(function(p, q) { return p.b.left - q.b.left; })
+			.forEach(function(t) {
+				if (t.b.left < free || t.b.right > z.left - 4) t.n.style.visibility = 'hidden';
+				else free = t.b.right + 4;
+			});
+	},
 	pairedAp: function(c, m) {
-		return ((m || this.m || {}).accessPoints || []).some(function(a) { return !!a.mac && a.mac === c.mac; });
+		return ((m || this.m || {}).accessPoints || []).some(function(a) { return (!!a.mac && a.mac === c.mac) || (a.macs || []).indexOf(c.mac) >= 0; });
 	},
 
 	/* a wired host Top talkers may rank: downstream of this device, as
 	   on the path (wiredPorts; the gateway and whoever else is on a
 	   line's port carry the line's traffic, not their own), or a paired
-	   access point's (its port is that access point's, no line's of
-	   this device). Not a paired access point itself: its clients are
-	   ranked as their own, and the traffic on its port is theirs */
+	   access point's, heard here or not (theirs: the port that counts
+	   it is that access point's, no line's of this device). Not a
+	   paired access point itself: its clients are ranked as their own,
+	   and the traffic on its port is theirs */
 	talkHost: function(c, m) {
-		return !this.pairedAp(c, m) && !c.gateway && (!!c.ap || !this.linePort(c.port, m));
+		return !this.pairedAp(c, m) && !c.gateway && (!!c.ap || !!this.theirs(c) || !this.linePort(c.port, m));
 	},
 
 	/* Top talkers: the clients of this device and of its paired access
@@ -4784,14 +4806,17 @@ return view.extend({
 		}));
 
 		/* minute ticks get a label unless it would collide with the ends */
-		dom.content(el.chartX, [ E('span', { 'class': 'vt-mx vt-mx-0' }, [ spanAgo(dm.span) ]) ].concat(ticks.filter(function(k) {
+		var x0 = E('span', { 'class': 'vt-mx vt-mx-0' }, [ spanAgo(dm.span) ]), x1 = E('span', { 'class': 'vt-mx vt-mx-1' }, [ _('now', 'vantage') ]);
+		var xs = ticks.filter(function(k) {
 			var f = 1 - k * 60000 / dm.span;
 			return f > 0.2 && f < 0.85;
 		}).map(function(k) {
 			var l = E('span', { 'class': 'vt-mx vt-mx-t' + (k % 2 ? ' vt-mx-odd' : '') }, [ _('−%d min').format(k) ]);
 			l.style.left = ((1 - k * 60000 / dm.span) * 100).toFixed(2) + '%';
 			return l;
-		})).concat([ E('span', { 'class': 'vt-mx vt-mx-1' }, [ _('now', 'vantage') ]) ]));
+		});
+		dom.content(el.chartX, [ x0 ].concat(xs, [ x1 ]));
+		this.fitTicks(x0, xs, x1);
 
 		var age = dm.age;
 		txt(el.chartSub, dm.full ? _('last 5 min')
@@ -5055,12 +5080,19 @@ return view.extend({
 		return c.shared || c.mixed ? null : this.st.devRates[c.port] || null;
 	},
 
+	/* the paired access point that counts a wired host: it has the host
+	   alone on a port of its own, while the host's port here holds
+	   others' traffic too (shared, or mixed). Else null */
+	theirs: function(c) {
+		return (c.shared || c.mixed) && c.behind && c.behind.rate ? c.behind : null;
+	},
+
 	/* a wired host's traffic as a port to itself counts it: portRate's,
-	   and for one sharing its port here that a paired access point has
-	   alone on a port of its own, the rate that access point reports
-	   for it. What Top talkers ranks a wired host by */
+	   or the rate a paired access point reports for it (theirs). What
+	   Top talkers ranks a wired host by */
 	ownRate: function(c) {
-		return c.shared && c.behind && c.behind.rate ? c.behind.rate : this.portRate(c);
+		var b = this.theirs(c);
+		return b ? b.rate : this.portRate(c);
 	},
 
 	/* what the Clients list shows for a wired host: ownRate's, else, for
@@ -5068,7 +5100,7 @@ return view.extend({
 	   null without luci-app-vantage-traffic), which Top talkers does not
 	   rank by */
 	listRate: function(c) {
-		return c.shared && !(c.behind && c.behind.rate) ? this.trafficRate(c) : this.ownRate(c);
+		return c.shared && !this.theirs(c) ? this.trafficRate(c) : this.ownRate(c);
 	},
 
 	/* luci-app-vantage-traffic's answer for a poll (takeTraffic; undefined:
@@ -5485,7 +5517,7 @@ return view.extend({
 	   counts it (luci-app-vantage-traffic; listRate) */
 	wiredCells: function(c, maxRate) {
 		var r = this.listRate(c), total = r ? r.rx + r.tx : 0;
-		var theirs = c.shared && r && c.behind && c.behind.rate ? c.behind : null, ours = c.shared && !!r && !theirs;
+		var theirs = this.theirs(c), ours = c.shared && !!r && !theirs;
 		var bar = E('span', { 'class': 'vt-mini-fill' });
 		setW(bar, maxRate > 0 ? total / maxRate * 100 : 0);
 		var tags = [];
@@ -5512,7 +5544,7 @@ return view.extend({
 			this.whoCell(c, tags),
 			link,
 			E('td', { 'class': 'vt-td-net', 'data-title': _('Network') }, [ E('div', { 'class': 'vt-net' }, [ E('span', { 'class': 'vt-net-ssid' }, [ c.network || c.bridge || fmt.DASH ]) ]) ]),
-			E('td', { 'class': 'vt-td-live', 'data-title': _('Live') }, c.shared && !theirs && !ours ? [
+			E('td', { 'class': 'vt-td-live', 'data-title': _('Live') }, (c.shared || c.mixed) && !theirs && !ours ? [
 				E('span', { 'class': 'vt-muted', 'title': _('Not counted per device on a shared port') }, [ fmt.DASH ])
 			] : [
 				E('div', { 'class': 'vt-live-cell' }, [
@@ -5630,7 +5662,7 @@ return view.extend({
 			/* wired hosts that all share their ports, here or on their
 			   access point, are connected, and none of them can be measured */
 			var hosts = (m.wiredHosts || []).filter(function(c) { return self.talkHost(c); });
-			var alone = hosts.some(function(c) { return c.ap ? !!c.ap.rate : !c.shared || !!(c.behind && c.behind.rate); });
+			var alone = hosts.some(function(c) { return c.ap ? !!c.ap.rate : !(c.shared || c.mixed) || !!self.theirs(c); });
 			dom.content(this.el.talkers, [ E('p', { 'class': 'vt-empty-inline' }, [ m.clients.length || alone ? _('Nobody is moving data right now.')
 				: hosts.length ? _('No device has a port to itself; traffic on a shared port is not counted per device.') : _('No clients connected.') ]) ].concat(slots));
 			return;
@@ -5638,7 +5670,7 @@ return view.extend({
 		dom.content(this.el.talkers, t.map(function(x, i) {
 			var c = (x.wired ? hostBy : byMac)[x.mac] || { mac: x.mac, name: x.name, icon: 'device' };
 			/* a paired access point's client says whose */
-			var at = c.ap || (x.wired && c.shared && c.behind) || null;
+			var at = c.ap || (x.wired && self.theirs(c)) || null;
 			var fill = E('span', { 'class': 'vt-talk-fill' });
 			setW(fill, x.share * 100);
 			/* built anew by every poll: data-mac says whose row it is (closeDrawer) */
@@ -6227,9 +6259,10 @@ return view.extend({
 	drawerClient: function(mac) {
 		var self = this, st = this.st, c = null, gone = null;
 		this.m.clients.forEach(function(x) { if (x.mac === mac) c = x; });
+		/* on a cable now: that, not the Wi-Fi it left a moment ago */
+		if (!c) (this.m.wiredHosts || []).forEach(function(x) { if (x.mac === mac) c = x; });
 		if (!c) st.gone.forEach(function(g) { if (g.client.mac === mac) gone = g; });
 		if (!c && gone) c = Object.assign({}, gone.client, { gone: true, goneAt: gone.at });
-		if (!c) (this.m.wiredHosts || []).forEach(function(x) { if (x.mac === mac) c = x; });
 		if (c && typeof c.port === 'string') return this.drawerWired(c);
 		if (!c) (this.m.offline || []).forEach(function(x) { if (x.mac === mac) c = x; });
 		if (c && c.offline) return this.drawerOffline(c);
@@ -6334,7 +6367,7 @@ return view.extend({
 
 	drawerWired: function(c) {
 		var self = this, r = this.listRate(c), shared = c.shared ? this.st.devRates[c.port] : null;
-		var theirs = c.shared && r && c.behind && c.behind.rate ? c.behind : null, ours = c.shared && !!r && !theirs;
+		var theirs = this.theirs(c), ours = c.shared && !!r && !theirs;
 		var counting = this.st.traffic;
 		var title = this.drawerWho(c);
 		var rename = this.canWrite ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.startRename(c); } }, [ icon('pencil'), E('span', {}, [ c.alias ? _('Rename', 'vantage') : _('Name this device') ]) ]) : '';
@@ -6366,7 +6399,7 @@ return view.extend({
 					E('small', {}, [ _('Not counted: traffic with devices on the same network') ])
 				].concat(this.trafficNotes().map(function(n) { return E('small', {}, [ n ]); }), [
 					shared ? E('small', {}, [ _('the port in total: %s').format('↓ ' + fmt.bits(shared.tx) + ' · ↑ ' + fmt.bits(shared.rx)) ]) : ''
-				]) : c.shared ? [
+				]) : c.shared || (c.mixed && !r) ? [
 					E('span', { 'class': 'vt-muted' }, [ _('Not counted per device on a shared port') ])
 				].concat(counting && counting.acct === false ? [ E('small', {}, [ _('Connection accounting is off on this router: per-device traffic counts nothing') ]) ] : [], [
 					shared ? E('small', {}, [ _('the port in total: %s').format('↓ ' + fmt.bits(shared.tx) + ' · ↑ ' + fmt.bits(shared.rx)) ]) : ''

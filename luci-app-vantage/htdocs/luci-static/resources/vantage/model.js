@@ -1098,9 +1098,10 @@ return baseclass.extend({
 	   protocol once; more: true where the reply had more rules than
 	   were looked at }. expires null where the reply gives no end (none,
 	   or a plugin without the field). No reply in that form (no rules
-	   list), rules of which none can be read, or no rules and an error
-	   text in their place (a build of the plugin that answers so when it
-	   could not read the firewall, #205): null, which is not "no maps".
+	   list) or rules of which none can be read: null, which is not "no
+	   maps". No rules and an error text in their place (a build of the
+	   plugin that answers so when it could not read the firewall, #205):
+	   { failed: true }, the plugin's own word that it could not tell.
 	   The plugin lists the IPv4 maps only (its nat chain): IPv6 pinholes
 	   are in no reply */
 	upnp: function(reply) {
@@ -1123,7 +1124,8 @@ return baseclass.extend({
 				expires: finite(r.expires) && r.expires > 0 && r.expires <= 0xffffffff ? Math.floor(r.expires) : null
 			});
 		});
-		if (!out.length && (reply.rules.length || (typeof reply.error === 'string' && reply.error))) return null;
+		if (!out.length && reply.rules.length) return null;
+		if (!out.length && typeof reply.error === 'string' && reply.error) return { failed: true };
 		return {
 			maps: out.sort(function(a, b) { return a.extport - b.extport || (a.proto < b.proto ? -1 : a.proto > b.proto ? 1 : 0); }),
 			more: reply.rules.length > MAX_UPNP_MAPS
@@ -2039,17 +2041,31 @@ return baseclass.extend({
 			var me = a.mac && !remote[a.mac] ? localHost[a.mac] : null;
 			if (me) a.macs.forEach(function(m) {
 				if (!behind(a, m) || macCount[m] || claims[m] !== 1 || remote[m] || apOwn[m]) return;
-				apOwn[m] = true;
+				apOwn[m] = a;
 				(me.own || (me.own = { id: a.id, name: a.name, macs: [] })).macs.push(fmt.mac(m));
 			});
 		});
-		var heard = wired.length;
-		wired = wired.filter(function(h) { return !remote[h.mac] && !apOwn[h.mac]; });
-		/* a port a host moved away from: who is left on it */
+		/* away: by port, the MAC of the access point whose stations and
+		   addresses were heard there, '' for those of more than one */
+		var heard = wired.length, away = Object.create(null);
+		wired = wired.filter(function(h) {
+			var a = remote[h.mac] ? remote[h.mac].a : apOwn[h.mac];
+			if (a) away[h.port] = h.port in away && away[h.port] !== a.mac ? '' : a.mac || '';
+			return !a;
+		});
+		/* a port a host moved away from: who is left on it. One left
+		   alone there still has the others' traffic in its port's
+		   counters (mixed), unless it is the access point they all are
+		   of: stations bridged to a VLAN of the wire where their access
+		   point's own address is not heard are no wired host's traffic */
 		if (wired.length !== heard) {
 			var left = Object.create(null);
 			wired.forEach(function(h) { left[h.port] = (left[h.port] || 0) + 1; });
-			wired.forEach(function(h) { h.peers = left[h.port]; h.shared = left[h.port] > 1; });
+			wired.forEach(function(h) {
+				h.peers = left[h.port];
+				h.shared = left[h.port] > 1;
+				if (h.port in away && !h.shared && away[h.port] !== h.mac) h.mixed = true;
+			});
 		}
 		remoteMacs.forEach(function(mac) {
 			var a = remote[mac].a, s = remote[mac].s, n = a.nodes.filter(function(x) { return x.id === s.node; })[0];

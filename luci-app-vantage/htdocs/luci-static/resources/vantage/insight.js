@@ -213,11 +213,13 @@ return baseclass.extend({
 	   point), ranked with the stations and marked wired. A port counts as a radio does, from this side of
 	   the link: its tx went to the device, so down is tx in every row */
 	topTalkers: function(clients, rates, n, hosts, hostRates) {
-		var list = [], sum = 0;
+		var list = [], sum = 0, seen = Object.create(null);
 		function add(c, r, wired) {
 			if (!r) return;
 			var down = num(r.tx), up = num(r.rx), total = down + up;
-			if (!(total > 0)) return;
+			/* a device once: its rate is kept by MAC, whichever list has it twice */
+			if (!(total > 0) || seen[c.mac]) return;
+			seen[c.mac] = true;
 			sum += total;
 			var t = { mac: c.mac, name: c.name, down: down, up: up, total: total };
 			if (wired) t.wired = true;

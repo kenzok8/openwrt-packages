@@ -1208,9 +1208,10 @@ html[data-darkmode="true"] .vt-app {
 	font-size: var(--vt-fs-micro); line-height: 1; color: var(--vt-chart-axis); white-space: nowrap;
 }
 .vt-app .vt-mult-gap span { padding: 2px 4px; border-radius: var(--vt-r-xs); background: var(--vt-surface); }
-/* a band too narrow for its label shows the hatching alone */
+/* a band too narrow for its label shows the hatching alone: 60 px at
+   the default text size, in the band's own em so that it grows with it */
 .vt-app .vt-mult-gap { container-type: inline-size; }
-@container (max-width: 60px) { .vt-app .vt-mult-gap span { display: none; } }
+@container (max-width: 5.72em) { .vt-app .vt-mult-gap span { display: none; } }
 .vt-app .vt-mult-dot {
 	position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; z-index: 2;
 	background: var(--vt-sc); box-shadow: 0 0 0 2px var(--vt-surface); pointer-events: none;
@@ -1908,7 +1909,7 @@ html[data-darkmode="true"] .vt-app {
 
 /* touch: 16px text in fields (iOS zooms into anything smaller) */
 @media (pointer: coarse) {
-	.vt-app .vt-filter .vt-filter-input, .vt-app .vt-rename .vt-rename-input { font-size: 16px; }
+	.vt-app .vt-filter .vt-filter-input, .vt-app .vt-rename .vt-rename-input { font-size: max(16px, var(--vt-fs-lg)); }
 	/* menu items are touch targets, as the theme's dropdown choices */
 	.vt-app .vt-fmenu-item, .vt-app .vt-select option { min-height: var(--vt-ctl); }
 	.vt-app .vt-wg-more, .vt-app .vt-upnp-more { min-height: var(--vt-ctl); }
