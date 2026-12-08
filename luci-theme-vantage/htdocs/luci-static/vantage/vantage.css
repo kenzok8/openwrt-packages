@@ -36,13 +36,16 @@
 	--font: system-ui, -apple-system, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
 	--mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
 
-	--fs-micro: 10.5px;
-	--fs-sm: 12px;
-	--fs-base: 13px;
-	--fs-md: 14px;
-	--fs-lg: 16px;
-	--fs-xl: 20px;
-	--fs-2xl: 24px;
+	/* the type scale, in rem: 10.5 12 13 14 16 20 24 px at the browser's
+	   default text size of 16 px, and larger or smaller with that setting
+	   (#208). Never em: text under a parent of font-size 0 would go with it */
+	--fs-micro: .65625rem;
+	--fs-sm: .75rem;
+	--fs-base: .8125rem;
+	--fs-md: .875rem;
+	--fs-lg: 1rem;
+	--fs-xl: 1.25rem;
+	--fs-2xl: 1.5rem;
 
 	/* spacing: steps of 4px, with 2px and 6px for tight insides */
 	--sp-0-5: 2px;
@@ -237,7 +240,7 @@ html[data-darkmode="true"] {
 	--v-fw-bold: var(--fw-bold);
 	--v-font: var(--font);
 	--v-mono: var(--mono);
-	--v-fs-micro: var(--fs-micro);       /* the type scale: 10.5 12 13 14 16 20 24 px */
+	--v-fs-micro: var(--fs-micro);       /* the type scale */
 	--v-fs-sm: var(--fs-sm);
 	--v-fs-base: var(--fs-base);
 	--v-fs-md: var(--fs-md);
@@ -563,6 +566,15 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 	-webkit-backdrop-filter: saturate(1.2) blur(10px);
 	border-bottom: 1px solid var(--line);
 }
+/* solid on iPhones and iPads (#199): Safari 26 colours its own top bar
+   from a fixed or sticky element at the page's edge and takes nothing
+   from a translucent one (it ignores theme-color in a normal tab), so
+   the bar stayed the other theme's colour after a switch in the page.
+   Only WebKit there knows -webkit-touch-callout: every other browser
+   keeps the frosted bar */
+@supports (-webkit-touch-callout: none) {
+	.vt-topbar { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
 
 .vt-crumbs {
 	display: flex; align-items: center; gap: 6px;
@@ -853,7 +865,7 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	height: 52px;
 	border: 0; background: none; outline: none;
 	color: var(--text);
-	font: 400 var(--fs-lg)/1 var(--font);
+	font: 400 max(16px, var(--fs-lg))/1 var(--font);   /* a field: 16 px at least, see the touch rule */
 }
 .vt-pal-input::placeholder { color: var(--text-3); }
 .vt-pal-input:focus, .vt-pal-input:focus-visible { outline: none; box-shadow: none; border: 0; }
@@ -1153,7 +1165,7 @@ legend { font-size: var(--fs-md); font-weight: 600; padding: 0; margin-bottom: v
 	border: 1px solid var(--line-2);
 	border-radius: var(--r);
 	font-size: var(--fs-base);
-	line-height: 20px;
+	line-height: max(20px, 1.25em);      /* 20 px as ever; a text box's lines apart with larger text */
 	transition: border-color .12s, box-shadow .12s;
 }
 .vt-main textarea, .cbi-input-textarea, .modal textarea { max-width: 100%; min-height: 88px; font-family: var(--mono); font-size: var(--fs-sm); resize: vertical; }
@@ -3389,6 +3401,10 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 		backdrop-filter: blur(12px);
 		-webkit-backdrop-filter: blur(12px);
 	}
+	/* solid on iPhones, for Safari's bottom bar (see .vt-topbar) */
+	@supports (-webkit-touch-callout: none) {
+		.vt-rail, html[data-rail="pinned"] .vt-rail { background: var(--bg-rail); backdrop-filter: none; -webkit-backdrop-filter: none; }
+	}
 	.vt-rail > .vt-brand, .vt-rail-foot { display: none; }
 	body.vt-auth .vt-shell::before { display: none; }
 	/* a swipe past either end must not swipe the page. The hairline
@@ -3573,6 +3589,10 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	/* LuCI's wide columns (col-7 and up: a package's description, a
 	   connection's addresses) take the card's width */
 	:is(.vt-main, .modal) .table .tr > .td[data-title]:is(.col-7, .col-8, .col-9, .col-10) { flex-basis: 100%; }
+	/* a card's cell is as high as its label and value, with the inset of
+	   every other card's: the table's row height and padding above are
+	   not its (larger text ran into the next cell) */
+	#connections .tr > .td { height: auto; padding-top: 4px; padding-bottom: 4px; }
 	#connections .tr:not(.table-titles) > .td:is(:nth-child(3), :nth-child(4)) { white-space: normal; overflow-wrap: anywhere; }
 	/* a zone and its forwards read across the card */
 	#cbi-firewall-zone .tr > .td:has(.zone-forwards) { flex-basis: 100%; }
@@ -3626,7 +3646,7 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 /* touch, at any width: 16px text in fields (iOS zooms below that),
    bigger check marks, a little more air between rows */
 @media (pointer: coarse), (max-width: 720px) {
-	.vt-main input, .vt-main select, .vt-main textarea:not([readonly]), .cbi-dropdown:not(.btn, .cbi-button), .modal input, .modal select { font-size: 16px !important; }
+	.vt-main input, .vt-main select, .vt-main textarea:not([readonly]), .cbi-dropdown:not(.btn, .cbi-button), .modal input, .modal select, .vt-login input { font-size: max(16px, var(--fs-lg)) !important; }
 }
 @media (pointer: coarse) {
 	input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }

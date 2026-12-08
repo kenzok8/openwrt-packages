@@ -7,8 +7,25 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
-## 1.3.2 - unreleased
+## 1.3.3 - unreleased
 
+- **Theme: text follows the browser's font size setting** (#208,
+  [@hrw](https://github.com/hrw)). Every text size was fixed in pixels,
+  so a larger default font size in the browser's settings changed
+  nothing. The sizes now scale with that setting; with the browser's
+  default of 16 px they are the same as before.
+- **Theme: the login fields are 16 px on phones and touch screens**,
+  like every other field: iPhones zoom into a smaller one when it is
+  tapped.
+
+## 1.3.2 - 2026-12-08
+
+- **Theme: Safari's own bars on iPhones and iPads follow the theme**
+  (#199, [@Avinava](https://github.com/Avinava)). After a switch between
+  light and dark in the page, Safari 26 kept its status area and the
+  strip around its toolbar in the other theme's colour. The top bar and
+  the phone's bottom bar are solid there now, which is what Safari takes
+  its colours from; other browsers keep the frosted bars.
 - **Dashboard: Top talkers ranks a paired access point's clients too**
   (#204, [@MohdMusab](https://github.com/MohdMusab)). With
   `luci-app-vantage-aps` the Clients list showed a satellite's clients
@@ -16,6 +33,14 @@ packages are listed at
   so the busiest device of the network could be missing from it. They
   now rank together, and such a row says "via" and the access point's
   name. Mesh peers and the access points themselves stay out, as before.
+- **Dashboard: a wired device no longer shows a paired access point's
+  Wi-Fi traffic as its own.** Where an access point's clients sit on a
+  VLAN that its own address is not on, the one wired device left on
+  that VLAN's port got the whole port's rate in the Clients list and in
+  Top talkers. It now shows the rate its access point counts for it, or
+  none.
+- **Dashboard: details of a device that moved from Wi-Fi to a cable**
+  no longer say it is disconnected for the first minutes.
 - **Theme: a table's header no longer covers its first rows in a list
   that scrolls on its own** (#206,
   [@qiyuey](https://github.com/qiyuey),
@@ -28,7 +53,8 @@ packages are listed at
 - **Dashboard: the UPnP tile says when the port maps could not be read**
   (#205, [@VIKINGYFY](https://github.com/VIKINGYFY)). A UPnP app whose
   status answers with an error in place of the maps made the tile say
-  there were none.
+  there were none. The tile now says it can't tell, from the first load
+  on.
 
 ## 1.3.1 - 2026-12-04
 

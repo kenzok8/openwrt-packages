@@ -65,7 +65,7 @@ const MOTION_EVENT = 'vantage:tick';
    key, also what the dashboard reads under another theme) counts until
    the router has one. */
 /* this package's version, as its Makefile has it (tests/version.test.js) */
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 /* Check for updates (Appearance): when asked, and never on its own unless
    the daily check below is on, the browser reads the project's 24.10
    package list on GitHub Pages (the same release as 25.12's), without
@@ -1039,7 +1039,8 @@ function setupChannelAnalysis() {
 				Array.prototype.map.call(svg.querySelectorAll(':scope > g > text.v-ca-label'), t => {
 					if (t.hasAttribute('transform')) t.removeAttribute('transform');
 					const b = t.getBBox();
-					const dx = Math.min(0, right - (b.x + b.width));   /* keep it inside the plot */
+					/* keep it inside the plot; one wider than the plot keeps its beginning */
+					const dx = Math.max(Math.min(0, right - (b.x + b.width)), Math.min(0, 4 - b.x));
 					return { t, x: b.x + dx, dx, y: b.y, w: b.width, h: b.height };
 				}).filter(l => l.w > 0).sort((a, b) => a.y - b.y || a.x - b.x).forEach(l => {
 					let dy = 0;
