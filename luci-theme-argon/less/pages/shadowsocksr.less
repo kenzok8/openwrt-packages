@@ -1,0 +1,12 @@
+// out: false
+
+[data-page="admin-services-shadowsocksr-status"] #cbi-Version {
+    .legacy-cbi-section-spacing();
+
+    // The Lua CBI SimpleForm wraps its status rows in a generated section ID.
+    .cbi-section-node > [id^="cbi-Version-"] {
+        display: flex;
+        flex-direction: column;
+        gap: var(--control-gap);
+    }
+}

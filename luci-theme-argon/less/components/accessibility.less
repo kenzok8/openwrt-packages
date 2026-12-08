@@ -31,6 +31,11 @@
   }
 }
 
+// Clicking static content can focus the main landmark used by the skip link.
+#maincontent:focus {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .main-left,
   .main-right,

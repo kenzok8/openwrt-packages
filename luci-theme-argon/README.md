@@ -41,7 +41,7 @@ It also supports automatic and manual switching between light and dark modes.
 - Sign-in loads a smaller stylesheet. Online wallpapers refresh in the background and fall back to your local media if the image fails.
 - Keyboard navigation, high-contrast controls and wireless details work better on small screens.
 
-From v3.1.0 or later, open **System → Argon Config → Theme updates**, select **Check for updates**, then **Update now**. On v3.0.0 or earlier, install v3.2.0 manually once to enable future online updates. See the [release notes](RELEASE.md).
+From v3.1.0 or later, open **System → Argon Config → Theme updates**, select **Check for updates**, then **Update now**. On v3.0.0 or earlier, install v3.2.1 manually once to enable future online updates. See the [release notes](RELEASE.md).
 
 ## 3.0 highlights
 

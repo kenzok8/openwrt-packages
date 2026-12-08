@@ -6953,6 +6953,27 @@ pre.command-output {
   contain: none !important;
   clip-path: none !important;
 }
+[data-page="admin-services-shadowsocksr-status"] #cbi-Version .cbi-section > .cbi-section-node:not(.cbi-section-node-tabbed):where(:has(> .cbi-value, > [id] > .cbi-value)) {
+  padding-block: var(--field-gap);
+}
+[data-page="admin-services-shadowsocksr-status"] #cbi-Version .cbi-section > .cbi-section-descr:not(:empty) ~ .cbi-section-node:not(.cbi-section-node-tabbed) {
+  padding-block-start: 0;
+}
+[data-page="admin-services-shadowsocksr-status"] #cbi-Version .cbi-section > .cbi-value {
+  padding-block: var(--field-gap);
+}
+[data-page="admin-services-shadowsocksr-status"] #cbi-Version .cbi-section > .cbi-value ~ .cbi-value,
+[data-page="admin-services-shadowsocksr-status"] #cbi-Version .cbi-section > .cbi-section-descr:not(:empty) ~ .cbi-value {
+  padding-block-start: 0;
+}
+[data-page="admin-services-shadowsocksr-status"] #cbi-Version .cbi-section > .cbi-section-create {
+  padding: var(--field-gap) var(--section-inset);
+}
+[data-page="admin-services-shadowsocksr-status"] #cbi-Version .cbi-section-node > [id^="cbi-Version-"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--control-gap);
+}
 /* openvpn bug fix */
 .OpenVPN a {
   line-height: initial !important;

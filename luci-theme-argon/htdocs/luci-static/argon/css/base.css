@@ -551,6 +551,9 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+#maincontent:focus {
+  outline: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .main-left,
   .main-right,
