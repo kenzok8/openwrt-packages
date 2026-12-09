@@ -4,6 +4,7 @@
 # Appearance button; an option left out keeps each browser's own pick:
 #
 #   option theme 'auto'       auto, light or dark
+#   option text '100'         the size of everything, in percent: 100, 125, 150 or 200
 #   option login 'grid'       the login page's background: grid, stars or none
 #   option backdrop 'grid'    the dashboard's network path background, likewise
 #   option brand 'none'       next to the logo: none, hostname or model

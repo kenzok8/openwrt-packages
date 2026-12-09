@@ -43,10 +43,11 @@
 
 	/* Packets enter on a grid line from an edge (at the start: anywhere on
 	   the grid), turn left or right at one crossing in four, and trail off
-	   in five shades. The page grid is 32px from the top left corner, its
-	   lines 1px wide. */
+	   in five shades. The page grid starts at the top left corner, its
+	   lines 1px wide and 2rem apart (vantage.css): GRID is that in pixels,
+	   32 at the default text size, read with the window's size. */
 	function packets() {
-		var GRID = 32, SHADES = 5, ALPHA = [ .9, .55, .32, .16, .06 ];
+		var GRID = 0, SHADES = 5, ALPHA = [ .9, .55, .32, .16, .06 ];
 		var DIRS = [ [ 1, 0 ], [ 0, 1 ], [ -1, 0 ], [ 0, -1 ] ];
 		var list = [], col, boost = 1, target = 1;
 
@@ -82,6 +83,10 @@
 		return {
 			size: function () {
 				col = token('--accent-text', '#c8f031');
+				/* another text size, or a window that holds it down: other
+				   lines, and the packets start over on them */
+				var grid = 2 * parseFloat(getComputedStyle(document.documentElement).fontSize) || 32;
+				if (grid !== GRID) { GRID = grid; list.length = 0; }
 				var n = Math.min(40, Math.round(w * h / 36000));
 				while (list.length < n) list.push(spawn({}, true));
 				list.length = n;

@@ -31,12 +31,13 @@
 	const look_login = look('login', [ 'grid', 'stars', 'none' ]);
 	const look_power = look('power', [ 'normal', 'low' ]);
 	const look_unfocused = look('unfocused', [ 'still', 'moving' ]);
+	const look_text = look('text', [ '100', '125', '150', '200' ]);
 	const host = (() => { const h = uci.get_first('system', 'system', 'hostname'); return (type(h) == 'string' && length(h)) ? substr(h, 0, 63) : null; })();
 	// A pending challenge is guidance until the user submits a response.
 	const auth_failed = auth_plugin && length(filter(auth_fields ?? [], field => length(http.formvalue(field.name) ?? '')));
 -%}
 <!DOCTYPE html>
-<html lang="{{ entityencode(dispatcher.lang ?? 'en', true) }}" data-darkmode="true" data-vt-look-theme="{{ look_theme }}" data-vt-look-login="{{ look_login }}" data-vt-look-power="{{ look_power }}" data-vt-look-unfocused="{{ look_unfocused }}">
+<html lang="{{ entityencode(dispatcher.lang ?? 'en', true) }}" data-darkmode="true" data-vt-look-theme="{{ look_theme }}" data-vt-look-login="{{ look_login }}" data-vt-look-power="{{ look_power }}" data-vt-look-unfocused="{{ look_unfocused }}" data-vt-look-text="{{ look_text }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -52,16 +53,22 @@
 	var dark = (p === 'dark') || (p !== 'light' && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
 	r.setAttribute('data-darkmode', dark ? 'true' : 'false');
 	r.setAttribute('data-theme', p);
+	/* Text size, by the same order (vantage.css, html) */
+	v = [ null, r.getAttribute('data-vt-look-text'), null ]; ok = [ '100', '125', '150', '200' ]; p = '100';
+	try { v[0] = localStorage.getItem('vantage.text.own'); v[2] = localStorage.getItem('vantage.text'); } catch (e) {}
+	for (i = 2; i >= 0; i--) if (ok.indexOf(v[i]) >= 0) p = v[i];
+	r.setAttribute('data-vt-text', p);
 })(document.documentElement);
 </script>
 <link rel="stylesheet" href="{{ media }}/vantage.css">
+<script src="{{ media }}/text.js"></script>
 <link rel="icon" href="{{ media }}/logo.svg" type="image/svg+xml">
 </head>
 <body class="vt-login-page" data-page="{{ entityencode(join('-', ctx.request_path), true) }}">
 <main class="vt-login">
 	<div class="vt-login-card">
 		<div class="vt-login-head">
-			<svg class="vt-login-mark" viewBox="0 0 32 32" width="44" height="44" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" class="vt-brand-tile"/><path d="M9 10.5 16 22" class="vt-brand-l"/><path d="M16 22 23 10.5" class="vt-brand-r"/><circle cx="23" cy="10.5" r="1.9" class="vt-brand-dot"/></svg>
+			<svg class="vt-login-mark vt-svg" viewBox="0 0 32 32" width="44" height="44" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" class="vt-brand-tile"/><path d="M9 10.5 16 22" class="vt-brand-l"/><path d="M16 22 23 10.5" class="vt-brand-r"/><circle cx="23" cy="10.5" r="1.9" class="vt-brand-dot"/></svg>
 			<h1 class="vt-login-title">{{ entityencode(host ?? _('Authorization Required'), true) }}</h1>
 		</div>
 

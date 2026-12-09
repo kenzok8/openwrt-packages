@@ -250,11 +250,14 @@ return baseclass.extend({
 	},
 
 	/* the chart runs across while it fits, else down (again only when
-	   its width changed: switching changes the height alone) */
+	   its width or the size of its text changed: switching changes the
+	   height alone) */
 	fit() {
 		const el = this.el;
-		if (!el || !el.offsetWidth || el.offsetWidth === this.fitW) return;
-		this.fitW = el.offsetWidth;
+		if (!el || !el.offsetWidth) return;
+		const now = el.offsetWidth + ' ' + window.getComputedStyle(el).fontSize;
+		if (now === this.fitFor) return;
+		this.fitFor = now;
 		el.classList.remove('v-nft-vertical');
 		const wide = Array.prototype.some.call(el.querySelectorAll(':scope > .v-nft-chart-row'), (r) => r.scrollWidth > r.clientWidth + 1);
 		el.classList.toggle('v-nft-vertical', wide);

@@ -7,13 +7,102 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
-## 1.3.3 - unreleased
+## 1.3.3 - 2026-12-08
 
-- **Theme: text follows the browser's font size setting** (#208,
-  [@hrw](https://github.com/hrw)). Every text size was fixed in pixels,
-  so a larger default font size in the browser's settings changed
-  nothing. The sizes now scale with that setting; with the browser's
-  default of 16 px they are the same as before.
+- **Theme: Text size under Appearance** (#208,
+  [@hrw](https://github.com/hrw)): 1×, 1.25×, 1.5× or 2×, for the whole
+  page: text, controls, icons, the dashboard and the login page. It is
+  saved on the router like the other picks. A larger size lays the page
+  out as a narrower window would, so nothing is cut off; a narrow window
+  or a phone holds the size down to what its width can show, and
+  Appearance says so. LuCI's own pixel-drawn plots (the Realtime graphs,
+  Channel Analysis) keep their size.
+- **Theme: the page follows the browser's font size setting** (#208).
+  Every size was fixed in pixels, so a larger default font size in the
+  browser's settings changed nothing. The page now scales with that
+  setting as it does with Text size, also when it is changed while a
+  page is open; with the browser's default of 16 px it is the same as
+  before. Touch targets stay 44 px with a smaller setting.
+- **Theme: iStoreOS's QuickStart and Network Guide follow the theme's
+  dark mode** (#203, [@ET-010](https://github.com/ET-010)). The two apps
+  chose light or dark by the system's colour scheme, so under a dark
+  theme on a light system their cards stayed white with unreadable text,
+  and the other way round. Their own palettes now follow the theme's
+  switch on their pages, and the parts they colour by hand (the device
+  table, its tabs, links, pager and dialogs, the home tiles and quick
+  action cards, Network Guide's headings and code) are repainted under
+  a dark theme. From QuickStart 0.18 its rebuilt home and device
+  management follow the app's own scheme (the system's, unless the
+  app's switch is set), while Network Guide follows the theme's switch;
+  charts keep the app's colours.
+- **Theme: a table that a page moves keeps its header in place.** Moved
+  into or out of a box that scrolls on its own, or when that box starts
+  or stops scrolling, its header stayed where it was until the window
+  was resized: behind the top bar, or a bar's height into the box.
+- **Theme: the Wireless scan's column titles stay at the top of the
+  dialog** while the list scrolls. They stood well down the dialog,
+  with networks passing above them.
+- **Theme: AntiBlock's Statistics wraps its long lines on phones in
+  every browser.** The System Log's phone rules reached that page too,
+  and a browser that cannot grow a text box showed its lines unwrapped.
+- **Theme: help boxes.** Moving from one (i) to another while the page
+  redrew its form could leave the second box closed, and a box could
+  open in the window's corner for an (i) that had just gone.
+- **Phones: nothing reaches past the screen's edge on a narrow phone**.
+  On a 320 px touch screen the top bar's buttons and the dashboard's
+  client cards were wider than the page. In the network path there, a
+  paired access point's client rows and the compact form's lines put
+  the name above its numbers; a network's band label could be cut off
+  beside them.
+- **Dashboard: naming a device or a port leaves other people's unsaved
+  changes alone.** If someone had staged a change to
+  `/etc/config/vantage` with `uci set` and not committed it, saving a
+  name (or "Don't warn about its signal") committed it with the name,
+  and a name that could not be written threw it away. Their change now
+  stays staged until their own `uci commit`. A new entry's section is
+  named after its device (`config port 'port_lan3'`,
+  `config client 'client_00005e005321'`) instead of counted (`port1`),
+  so a change staged for an entry that was removed since cannot land on
+  another device's; saved entries keep their names.
+- **Dashboard: a port's details.**
+  - A switch port that carries several VLANs lists the devices of all of
+    them, not only the first VLAN's.
+  - With too many devices to list, the details say so instead of "No
+    devices heard on this port"; where the Clients tile is hidden, "+N
+    more" opens the rest in place.
+  - The keyboard focus stays on the same device after a refresh, and
+    Escape closes a name form from any of its controls.
+  - A name saved for a port that is no longer reported is listed at the
+    bottom of the Ports tile and can be removed from that port's details.
+- **Dashboard: Top talkers.** An empty tile no longer says that ports
+  are shared, or that nobody is moving data, when it cannot tell; the
+  shares shown never add up to more than 100 %.
+- **Qualcomm `qcawificfg80211` radios: no false rates.** A station the
+  driver reports without byte counters shows no rate, instead of
+  0 bit/s or a spike of several Gbit/s when the counters come back.
+- **Tailscale add-on: "Routes from other devices" counts every route.**
+  A device that serves more than sixteen was counted as sixteen, so
+  "+n more" came out too low.
+- **Network path: this device's other addresses** (#213,
+  [@hrw](https://github.com/hrw)). The device's node showed one address,
+  whatever the number of its networks. It now counts its other IPv4
+  addresses beside it ("+3 more"), an access point's own LAN addresses
+  included; a click on that label lists each with its network's name.
+  The device's details have a "Networks" section with the IPv4
+  addresses of every network, up to eight a network.
+- **Other access points: clients of MediaTek and Qualcomm vendor
+  drivers** (#214, [@doudou0424](https://github.com/doudou0424)). Those
+  drivers report every client as "not authorized", and the access
+  point's report left all of them out, so its node showed no clients.
+  The report lists them now, as the device's own dashboard does. On
+  Qualcomm `qcawificfg80211` radios, whose station list has no byte
+  counters, the report takes each client's traffic from the driver, as
+  the access point's own dashboard does; a client the driver has no
+  counters for shows no rate instead of 0 bit/s. The access point needs
+  the new `luci-app-vantage-aps` too.
+- **Other access points: a client that changed networks on its access
+  point** is shown on the one it joined last. While both networks still
+  listed it, it could stay on the one it had left.
 - **Theme: the login fields are 16 px on phones and touch screens**,
   like every other field: iPhones zoom into a smaller one when it is
   tapped.
@@ -25,7 +114,8 @@ packages are listed at
   light and dark in the page, Safari 26 kept its status area and the
   strip around its toolbar in the other theme's colour. The top bar and
   the phone's bottom bar are solid there now, which is what Safari takes
-  its colours from; other browsers keep the frosted bars.
+  its colours from, and in Safari on Apple Vision Pro, which a stylesheet
+  cannot tell from an iPad; every other browser keeps the frosted bars.
 - **Dashboard: Top talkers ranks a paired access point's clients too**
   (#204, [@MohdMusab](https://github.com/MohdMusab)). With
   `luci-app-vantage-aps` the Clients list showed a satellite's clients

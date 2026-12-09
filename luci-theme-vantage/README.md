@@ -88,6 +88,11 @@ port, and a fifth, optional, a Tailscale tile.
   5 (with per-device traffic, the hosts sharing a port too, where its
   reads keep up), and its Low-power router mode asks for the slow parts
   only every 30 seconds and stops the motion.
+- **Text size.** Appearance has a Text size, 1× to 2×, that scales the
+  whole page (text, controls, icons, the dashboard, the login page) for
+  every browser of the router; the browser's own font size setting
+  counts too. A larger size is laid out as a narrower window would be,
+  so nothing is cut off.
 
 **The theme** (`luci-theme-vantage`) restyles every LuCI page.
 

@@ -15,40 +15,40 @@ msgctxt "Yet unknown nftables table family (\"family\" table \"name\")"
 msgid "\"%h\" table \"%h\""
 msgstr "\"%h\" 表 \"%h\""
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:328
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:331
 msgctxt "vantage-theme"
 msgid "%d more chain at this hook"
 msgid_plural "%d more chains at this hook"
 msgstr[0] "此钩子还有 %d 条链"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1748
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1777
 msgctxt "vantage-theme"
 msgid "%d result"
 msgid_plural "%d results"
 msgstr[0] "%d 个结果"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:321
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:324
 msgctxt "vantage-theme"
 msgid "%d rule"
 msgid_plural "%d rules"
 msgstr[0] "%d 条规则"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:395
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:398
 msgctxt "vantage-theme"
 msgid "%s matched"
 msgstr "已匹配 %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:282
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:285
 msgctxt "vantage-theme"
 msgid "%s: table %s (%s), priority %d"
 msgstr "%s：表 %s（%s），优先级 %d"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:423
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:426
 msgctxt "vantage-theme"
 msgid "(open above)"
 msgstr "（上方已展开）"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:424
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:427
 msgctxt "vantage-theme"
 msgid "(too deep to open here)"
 msgstr "（层级过深，不在此展开）"
@@ -62,51 +62,51 @@ msgctxt "vantage-theme"
 msgid "Accept"
 msgstr "接受"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1642
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1671
 msgid "Actions"
 msgstr "操作"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:387
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:390
 msgctxt "nft match any traffic"
 msgid "Any packet"
 msgstr "任意数据包"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1630
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1631
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1632
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1635
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1639
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2160
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2305
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:173
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1659
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1660
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1661
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1664
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1668
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2239
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2385
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:177
 msgctxt "vantage-theme"
 msgid "Appearance"
 msgstr "外观"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:65
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:72
 msgid "Authorization Required"
 msgstr "需要授权"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2162
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2241
 msgctxt "vantage-theme"
 msgid "Auto"
 msgstr "自动"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:354
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:357
 msgctxt "vantage-theme"
 msgid "Back to %s"
 msgstr "返回 %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:356
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:359
 msgctxt "vantage-theme"
 msgid "Back to the calling chain"
 msgstr "返回调用链"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2142
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2221
 msgid "Bits/s"
 msgstr "比特/秒"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:158
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:162
 msgctxt "vantage-theme"
 msgid "Breadcrumb"
 msgstr "面包屑"
@@ -124,21 +124,21 @@ msgctxt "vantage-theme"
 msgid "Bridged between ports"
 msgstr "端口间桥接"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:765
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:791
 msgid "Buffered"
 msgstr "已缓冲"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2142
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2221
 msgid "Bytes/s"
 msgstr "字节/秒"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:787
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:797
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:801
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:813
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:823
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:827
 msgid "Cache"
 msgstr "缓存"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:765
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:791
 msgid "Cached"
 msgstr "已缓存"
 
@@ -157,67 +157,67 @@ msgctxt "vantage-theme"
 msgid "Chains no rule jumps to directly"
 msgstr "没有规则直接跳转到的链"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:860
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:886
 msgid "Channel"
 msgstr "信道"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2200
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2280
 msgid "Check for updates"
 msgstr "检查更新"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2255
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2335
 msgid "Checking…"
 msgstr "正在检查…"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2149
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2228
 msgid "Client rates"
 msgstr "客户端速率"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:446
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:452
 msgid "Clients"
 msgstr "客户端"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1269
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1296
 msgid "Collapse navigation"
 msgstr "收起导航"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2161
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:170
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2240
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:174
 msgid "Colour theme"
 msgstr "颜色主题"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1666
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1695
 msgid "Command palette"
 msgstr "命令面板"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:387
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:390
 msgctxt "vantage-theme"
 msgid "Conditions in the rules table"
 msgstr "条件见规则表"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:426
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:429
 msgctxt "vantage-theme"
 msgid "Continues in %s and does not come back here"
 msgstr "转入 %s，不再返回此处"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:426
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:429
 msgctxt "vantage-theme"
 msgid "Continues in %s, then comes back here"
 msgstr "转入 %s，随后返回此处"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2266
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2346
 msgid "Could not check for updates."
 msgstr "无法检查更新。"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2346
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2427
 msgid "Could not save this for every browser. Try again."
 msgstr "无法为所有浏览器保存此设置，请重试。"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2290
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2370
 msgid "Daily update check"
 msgstr "每日检查更新"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2162
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2241
 msgctxt "vantage-theme"
 msgid "Dark"
 msgstr "深色"
@@ -227,12 +227,12 @@ msgctxt "vantage-theme"
 msgid "Drop"
 msgstr "丢弃"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:357
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:360
 msgctxt "vantage-theme"
 msgid "Drop: %s policy"
 msgstr "丢弃：%s 策略"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:344
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:347
 msgctxt "vantage-theme"
 msgid "Drops unmatched"
 msgstr "丢弃未匹配流量"
@@ -241,11 +241,11 @@ msgstr "丢弃未匹配流量"
 msgid "Egress"
 msgstr "出口"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2149
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2228
 msgid "Every 2 s"
 msgstr "每 2 秒"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2152
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2231
 msgid ""
 "Every 2 s for this router's Wi-Fi clients and hosts alone on a port; per-"
 "device traffic reads every 2 s where it can. Other rates as often as their "
@@ -254,12 +254,12 @@ msgstr ""
 "每 2 秒：本路由器的 Wi-Fi 客户端和独占一个端口的主机；按设备统计的流量在可行"
 "时每 2 秒读取一次。其他速率按其来源的读取频率更新。“低性能路由器”会关闭此项。"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2149
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2228
 msgid "Every 5 s"
 msgstr "每 5 秒"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1269
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:141
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1296
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:145
 msgid "Expand navigation"
 msgstr "展开导航"
 
@@ -278,8 +278,8 @@ msgstr ""
 "流量卸载已开启：一条转发连接建立后，它的数据包可以跳过 prerouting、forward "
 "和 postrouting，因此这些链和它们的计数器只会看到该连接最初的数据包。"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1632
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1896
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1661
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1925
 msgid "Follow system theme"
 msgstr "跟随系统主题"
 
@@ -300,22 +300,22 @@ msgstr ""
 "达 input、forward 或 output 链，这里也没有桥接链会过滤它们。（启用 "
 "br_netfilter 时内核可以把它们交给 IP 链；规则集不体现这一点。）"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:788
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:802
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:814
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:828
 msgctxt "vantage-theme"
 msgid "Free"
 msgstr "空闲"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1934
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1963
 msgid "Grid"
 msgstr "网格"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:135
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:139
 msgctxt "vantage-theme"
 msgid "Home"
 msgstr "首页"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2165
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2245
 msgid "Hostname"
 msgstr "主机名"
 
@@ -331,9 +331,9 @@ msgstr "IPv4/IPv6 流量表 \"%h\""
 msgid "IPv6 traffic table \"%h\""
 msgstr "IPv6 流量表 \"%h\""
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:787
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:796
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:800
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:813
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:822
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:826
 msgctxt "vantage-theme"
 msgid "In use"
 msgstr "已用"
@@ -347,56 +347,56 @@ msgctxt "vantage-theme"
 msgid "Input"
 msgstr "输入"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:449
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:455
 msgid "Interfaces"
 msgstr "接口"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:69
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:76
 msgid "Invalid username and/or password! Please try again."
 msgstr "用户名或密码错误，请重试。"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1662
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1691
 msgid "Jump to a page or action…"
 msgstr "跳转到页面或操作…"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:346
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:349
 msgctxt "vantage-theme"
 msgid "Leaves unmatched unchanged"
 msgstr "未匹配流量保持原样"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2162
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2241
 msgctxt "vantage-theme"
 msgid "Light"
 msgstr "浅色"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:45
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:101
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:46
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:108
 msgid "Log in"
 msgstr "登录"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2344
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2425
 msgid "Log in again to save Appearance for every browser."
 msgstr "重新登录后即可为所有浏览器保存外观设置。"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1641
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:176
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1670
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:180
 msgid "Log out"
 msgstr "退出登录"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1635
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2167
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1664
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2247
 msgid "Login background"
 msgstr "登录背景"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2165
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2245
 msgid "Logo only"
 msgstr "仅标志"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2144
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2223
 msgid "Low-power router"
 msgstr "低性能路由器"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:134
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:138
 msgctxt "vantage-theme"
 msgid "Main navigation"
 msgstr "主导航"
@@ -406,27 +406,27 @@ msgctxt "vantage-theme"
 msgid "Masquerade"
 msgstr "伪装（NAT）"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:760
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:786
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:812
 msgid "Memory"
 msgstr "内存"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2165
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2245
 msgid "Model"
 msgstr "型号"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2718
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2735
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2820
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2837
 msgctxt "vantage-theme"
 msgid "More actions"
 msgstr "更多操作"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2169
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2249
 msgid "Motion when not in focus"
 msgstr "窗口失焦时的动效"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:286
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:318
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:289
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:321
 msgid "NAT"
 msgstr "NAT"
 
@@ -438,8 +438,8 @@ msgstr "网络"
 msgid "Network device table \"%h\""
 msgstr "网络设备表 \"%h\""
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1639
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2135
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1668
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2214
 msgid "Network path background"
 msgstr "网络路径背景"
 
@@ -448,51 +448,51 @@ msgctxt "vantage-theme"
 msgid "Next rule"
 msgstr "下一条规则"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2164
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2244
 msgid "Next to the logo"
 msgstr "标志旁显示"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1744
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1773
 msgid "No matching pages"
 msgstr "没有匹配的页面"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:463
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:466
 msgctxt "vantage-theme"
 msgid "No rule matched"
 msgstr "没有规则匹配"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:308
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:311
 msgctxt "vantage-theme"
 msgid "No rules: %s"
 msgstr "无规则：%s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1934
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1963
 msgctxt "vantage-theme"
 msgid "None"
 msgstr "无"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1537
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1566
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut:17
 msgid "Not found"
 msgstr "未找到"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1744
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1773
 msgid "Nothing found"
 msgstr "没有匹配的结果"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2144
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2169
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2290
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2223
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2249
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2370
 msgid "Off"
 msgstr "关闭"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2144
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2169
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2290
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2223
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2249
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2370
 msgid "On"
 msgstr "开启"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2293
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2373
 msgid ""
 "Once a day this browser reads the project's package list on GitHub Pages, "
 "which shows GitHub this computer's IP address and the address this page was "
@@ -501,7 +501,7 @@ msgstr ""
 "此浏览器每天读取一次本项目在 GitHub Pages 上的软件包列表，GitHub 会因此得知这"
 "台电脑的 IP 地址以及打开此页面所用的地址。仅对此浏览器生效。"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1557
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1586
 msgid "Other pages in %s"
 msgstr "%s 中的其他页面"
 
@@ -515,25 +515,25 @@ msgctxt "vantage-theme"
 msgid "Packet path"
 msgstr "数据包路径"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:182
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:186
 msgid "Page tabs"
 msgstr "页面标签页"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1722
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1751
 msgid "Pages and actions"
 msgstr "页面和操作"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:358
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:361
 msgctxt "vantage-theme"
 msgid "Pass: %s policy"
 msgstr "放行：%s 策略"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:345
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:348
 msgctxt "vantage-theme"
 msgid "Passes unmatched"
 msgstr "放行未匹配流量"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:78
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:85
 msgid "Password"
 msgstr "密码"
 
@@ -552,7 +552,7 @@ msgctxt "vantage-theme"
 msgid "Queue to a program"
 msgstr "排队交给程序"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:447
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:453
 msgid "Radios"
 msgstr "射频"
 
@@ -566,7 +566,7 @@ msgctxt "vantage-theme"
 msgid "Reject"
 msgstr "拒绝"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1664
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1693
 msgctxt "vantage-theme"
 msgid "Results"
 msgstr "结果"
@@ -586,112 +586,120 @@ msgctxt "vantage-theme"
 msgid "Rules table"
 msgstr "规则表"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2345
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2426
 msgid "Saved in this browser only."
 msgstr "仅保存在此浏览器中。"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1662
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:161
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:163
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1691
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:165
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:167
 msgid "Search pages"
 msgstr "搜索页面"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2267
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2347
 msgid "See the latest release"
 msgstr "查看最新版本"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1641
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1670
 msgid "Session"
 msgstr "会话"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:409
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:412
 msgctxt "vantage-theme"
 msgid "Show %d more rule"
 msgid_plural "Show %d more rules"
 msgstr[0] "再显示 %d 条规则"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2887
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2989
 msgid "Show full description"
 msgstr "显示完整描述"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2868
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2970
 msgid "Show full help: %s"
 msgstr "显示完整帮助：%s"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:131
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:135
 msgid "Skip to content"
 msgstr "跳至正文"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2142
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2221
 msgid "Speed units"
 msgstr "速率单位"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1934
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1963
 msgid "Starfield"
 msgstr "星空"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:825
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:851
 msgid "Storage"
 msgstr "存储"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:811
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:813
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:837
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:839
 msgctxt "vantage-theme"
 msgid "Swap"
 msgstr "交换空间"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:766
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:792
 msgid "Swap free"
 msgstr "空闲交换空间"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:766
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:792
 msgid "Swap used"
 msgstr "已用交换空间"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2191
+msgid "Text size"
+msgstr "文字大小"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:225
 msgctxt "vantage-theme"
 msgid "This device"
 msgstr "本设备"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:788
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2206
+msgid "This window is too narrow for more than %s×."
+msgstr "此窗口太窄，最多只能放大到 %s×。"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:814
 msgctxt "vantage-theme"
 msgid "Total"
 msgstr "总计"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:764
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:772
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:790
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:798
 msgid "Total Available"
 msgstr "总可用"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:394
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:397
 msgctxt "nft counter"
 msgid "Traffic matched by rule: %.1000mPackets, %.1024mBytes"
 msgstr "规则已匹配流量：%.1000m个数据包、%.1024m字节"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:359
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:362
 msgctxt "vantage-theme"
 msgid "Unchanged"
 msgstr "不变"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2260
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2340
 msgid "Up to date"
 msgstr "已是最新版本"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1630
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1896
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1659
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1925
 msgid "Use dark theme"
 msgstr "使用深色主题"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1631
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1896
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1660
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1925
 msgid "Use light theme"
 msgstr "使用浅色主题"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:764
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:790
 msgid "Used"
 msgstr "已用"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:74
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:81
 msgid "Username"
 msgstr "用户名"
 
@@ -704,13 +712,13 @@ msgstr ""
 "Vantage 主题：为所有浏览器保存其外观设置（颜色模式、登录页与网络路径背景）以"
 "及仪表盘的图表样式和布局，仅写入 /etc/config/vantage_theme"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:442
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:445
 msgctxt "vantage-theme"
 msgid "Verdict map %s"
 msgstr "判定映射 %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2215
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2306
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2295
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2386
 msgid "Version %s is available."
 msgstr "版本 %s 可用。"
 
@@ -719,90 +727,90 @@ msgctxt "vantage-theme"
 msgid "View"
 msgstr "视图"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2216
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2296
 msgid "What's new"
 msgstr "更新内容"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:853
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:879
 msgid "Wireless"
 msgstr "无线"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:448
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:454
 msgctxt "vantage-theme"
 msgid "Wireless networks"
 msgstr "无线网络"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:792
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:818
 msgctxt "vantage-theme"
 msgid "available"
 msgstr "可用"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1672
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1701
 msgid "close"
 msgstr "关闭"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:269
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:272
 msgctxt "vantage-theme"
 msgid "drops unmatched"
 msgstr "丢弃未匹配流量"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:269
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:272
 msgctxt "vantage-theme"
 msgid "drops unmatched %s"
 msgstr "丢弃未匹配的 %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:840
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:844
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:866
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:870
 msgid "free"
 msgstr "空闲"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1670
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1699
 msgid "navigate"
 msgstr "移动"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:273
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:276
 msgctxt "vantage-theme"
 msgid "no bridge chains"
 msgstr "无桥接链"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:288
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:291
 msgctxt "vantage-theme"
 msgid "no rules"
 msgstr "无规则"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:319
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:322
 msgctxt "vantage-theme"
 msgid "on %s"
 msgstr "接口 %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1671
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1700
 msgctxt "vantage-theme"
 msgid "open"
 msgstr "打开"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:316
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:319
 msgctxt "vantage-theme"
 msgid "priority %d"
 msgstr "优先级 %d"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:787
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:797
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:801
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:813
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:823
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:827
 msgid "reclaimable"
 msgstr "可回收"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:271
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:274
 msgctxt "vantage-theme"
 msgid "rules drop some"
 msgstr "部分规则会丢弃"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:840
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:844
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:866
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:870
 msgid "total"
 msgstr "总计"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:840
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:844
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:866
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:870
 msgid "used"
 msgstr "已用"
 
