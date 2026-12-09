@@ -24,7 +24,11 @@
 // Stations come from rpcd's iwinfo, as the dashboard reads its own
 // (rates in kbit/s, rx from the station); those on an interface hostapd
 // made for one of a network's VLANs (a password or RADIUS gives a station
-// its VLAN) are that network's (#164). macs are this device's own
+// its VLAN) are that network's (#164). A station's bytes are iwinfo's
+// too; on an interface where iwinfo has none for any station (Qualcomm's
+// qcawificfg80211) they are the driver's own, as the dashboard's
+// luci.vantage stations reads them, or null, both: never 0 for what was
+// not counted. macs are this device's own
 // addresses, mac among them: the bridge of each other network has one of
 // its own, which the router would list as one more wired host (#167).
 // Wired hosts come from luci.vantage wired, minus the hosts on the ports
@@ -51,6 +55,7 @@ const ARP = '/proc/net/arp';
 const HOSTNAME = '/proc/sys/kernel/hostname';
 const MAX_SSIDS = 16;
 const MAX_STATIONS = 256;
+const MAX_ASKED = 128;            // an interface's stations luci.vantage stations answers for at a time
 const MAX_VLANS = 32;             // a network's VLAN interfaces asked for their stations
 const MAX_OWN = 64;               // of this device's own addresses
 const MAX_WIRED = 128;
@@ -279,29 +284,88 @@ for (let v in vlans) {
 		push(asked, { dev: v.dev, ifname: of[0].ifname });
 }
 
-// the stations iwinfo lists on each, a MAC once
+// the stations iwinfo lists on each, a MAC once. All of them, as this
+// device's own dashboard lists them: "authorized" is no reason to leave
+// one out, MediaTek's and Qualcomm's drivers say false for every
+// station (#214).
+//
+// A MAC two interfaces list is a station that moved between this
+// device's networks while the one it left still lists it, as not
+// authorized or as it was. It is on the one whose row says authorized
+// where only one does; else on the one it has been connected to for the
+// shorter time, which it joined last, where both say how long; else the
+// first row stays, as it does for a station listed once. Its place in
+// the list is the first row's: a full list (MAX_STATIONS) still moves a
+// station it holds, and takes no new one.
+//
+// A station's bytes are iwinfo's, except on an interface where iwinfo
+// has none above 0 for any station. So it is with Qualcomm's
+// qcawificfg80211, whatever its stations moved: that driver has no
+// station dump for iwinfo to read. There the dashboard's plugin is
+// asked, as this device's own dashboard asks it (luci.vantage stations:
+// one read-only request a station, for the first MAX_ASKED, and only
+// where the wireless config gives the interface such a radio and its
+// counters are whole), and a station it gives both byte counters has
+// those. Any other station of such an interface has no byte sample
+// (null, both): 0 in two reports would be a rate the router measured, a
+// client that moves nothing. A station that has really moved nothing yet
+// (alone on its network, just joined) is taken for one without counters
+// until a frame of any station there is counted, which costs it one
+// report's rate: the wireless config would tell the two apart, and this
+// report reads none of it.
 for (let q in asked) {
 	let dev = q.dev;
 	let a = ubus.call('iwinfo', 'assoclist', { device: dev })?.results;
+	let rows = [], macs = [], dry = true;
 
 	for (let s in ((type(a) == 'array') ? a : [])) {
-		if (length(stations) >= MAX_STATIONS)
-			break;
-
 		let m = (type(s) == 'object') ? norm_mac(s.mac) : null;
 
-		if (!m || listed[m] || s.authorized === false)
+		if (!m)
 			continue;
 
-		listed[m] = true;
-		push(stations, {
+		push(rows, s);
+
+		if (length(macs) < MAX_ASKED)
+			push(macs, m);
+
+		if (int_in(s.rx?.bytes, 1, MAX_BYTES) != null || int_in(s.tx?.bytes, 1, MAX_BYTES) != null)
+			dry = false;
+	}
+
+	let got = (dry && length(macs)) ? ubus.call('luci.vantage', 'stations', { device: dev, macs })?.stations : null;
+
+	for (let s in rows) {
+		let m = norm_mac(s.mac), had = listed[m], sure = (s.authorized === true);
+
+		if (!had && length(stations) >= MAX_STATIONS)
+			continue;
+
+		let c = (dry && type(got) == 'object' && type(got[m]) == 'object') ? got[m] : {};
+		let rb = int_in(dry ? c.rx_bytes : s.rx?.bytes, 0, MAX_BYTES), tb = int_in(dry ? c.tx_bytes : s.tx?.bytes, 0, MAX_BYTES);
+
+		// the driver's only as a pair, as the dashboard takes them
+		if (dry && (rb == null || tb == null))
+			rb = tb = null;
+
+		let row = {
 			mac: m, ifname: q.ifname,
 			signal: int_in(s.signal, -120, -1),
 			rx_rate: int_in(s.rx?.rate, 1, 100000000), tx_rate: int_in(s.tx?.rate, 1, 100000000),
-			rx_bytes: int_in(s.rx?.bytes, 0, MAX_BYTES), tx_bytes: int_in(s.tx?.bytes, 0, MAX_BYTES),
+			rx_bytes: rb, tx_bytes: tb,
 			connected: int_in(s.connected_time, 0, 0x7fffffff),
 			rx_phy: phy(s.rx), tx_phy: phy(s.tx)
-		});
+		};
+
+		if (!had) {
+			listed[m] = { at: length(stations), sure };
+			push(stations, row);
+		}
+		else if ((sure && !had.sure) || (sure == had.sure && row.connected != null && stations[had.at].connected != null &&
+		    row.connected < stations[had.at].connected)) {
+			stations[had.at] = row;
+			had.sure = sure;
+		}
 	}
 }
 

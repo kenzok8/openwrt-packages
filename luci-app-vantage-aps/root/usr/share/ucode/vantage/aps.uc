@@ -794,7 +794,10 @@ function normalize(r) {
 	return out;
 }
 
-// bit/s between two byte counts dt seconds apart; null across a reset
+// bit/s between two byte counts dt seconds apart; null across a reset,
+// and where either report has no count: a station whose driver has no
+// counters for it comes with null for both (the report), which is no
+// sample, so no rate in that report or the next, never 0
 function rate(now_b, prev_b, dt) {
 	if (!(dt > 0) || type(now_b) != 'int' || type(prev_b) != 'int' || now_b < prev_b)
 		return null;

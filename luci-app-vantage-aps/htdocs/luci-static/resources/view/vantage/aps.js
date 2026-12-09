@@ -44,9 +44,12 @@ function loadCss() {
 	cssPromise = Promise.all([
 		fetch(L.resource('vantage/app.css') + '?v=' + L.env.resource_version).then(function(r) { return r.ok ? r.text() : ''; }).then(function(text) {
 			base.replaceSync(text);
+			/* the Vantage theme's Text size scales the sheet's window widths (its text.js) */
+			if (window.vantageText) window.vantageText.adopt(base);
 		}).catch(function() {}),
 		fetch(L.resource('vantage/aps.css') + '?v=' + L.env.resource_version).then(function(r) { return r.ok ? r.text() : ''; }).then(function(text) {
 			own.replaceSync(text);
+			if (window.vantageText) window.vantageText.adopt(own);
 		}).catch(function() {})
 	]);
 	return cssPromise;
