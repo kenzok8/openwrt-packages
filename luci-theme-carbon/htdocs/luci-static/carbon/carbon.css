@@ -4484,7 +4484,6 @@ button.cb-topo-node:active { transform: scale(.985); }
    ========================================================================== */
 
 .cb-update [hidden] { display: none !important; }
-.cb-update { max-width: 920px; }
 
 /* Groups: a small heading over one card of rows (system preferences style) */
 .cb-update .cb-set-group { margin: 22px 0 0; }
