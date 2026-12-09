@@ -10,15 +10,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:278
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:287
 msgid "DERP region"
 msgstr "DERP 区域"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:302
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:311
 msgid "Devices online"
 msgstr "在线设备"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:295
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:304
 msgid "Exit node"
 msgstr "出口节点"
 
@@ -30,15 +30,15 @@ msgstr "处于此卡片无法识别的状态"
 msgid "Logged out"
 msgstr "已退出登录"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:313
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:322
 msgid "Offered as an exit node"
 msgstr "已作为出口节点提供"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:275
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:284
 msgid "Peers online"
 msgstr "在线节点"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:306
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:315
 msgid "Routes from other devices"
 msgstr "其他设备的路由"
 
@@ -51,15 +51,15 @@ msgstr "正在启动"
 msgid "Stopped"
 msgstr "已停止"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:279
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:288
 msgid "Subnet routes"
 msgstr "子网路由"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:214
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:219
 msgid "Tailscale"
 msgstr "Tailscale"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:311
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:320
 msgid "The exit node is offline"
 msgstr "出口节点已离线"
 
@@ -80,7 +80,7 @@ msgstr ""
 msgid "Waiting for approval in the admin console"
 msgstr "等待管理控制台批准"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:276
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:285
 msgid "Warnings"
 msgstr "警告"
 

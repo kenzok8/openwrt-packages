@@ -10,15 +10,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:278
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:287
 msgid "DERP region"
 msgstr "Регион DERP"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:302
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:311
 msgid "Devices online"
 msgstr "Устройства в сети"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:295
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:304
 msgid "Exit node"
 msgstr "Выходной узел"
 
@@ -30,15 +30,15 @@ msgstr "В состоянии, неизвестном этой плитке"
 msgid "Logged out"
 msgstr "Выполнен выход"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:313
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:322
 msgid "Offered as an exit node"
 msgstr "Предлагается как выходной узел"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:275
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:284
 msgid "Peers online"
 msgstr "Узлов в сети"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:306
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:315
 msgid "Routes from other devices"
 msgstr "Маршруты других устройств"
 
@@ -51,15 +51,15 @@ msgstr "Запускается"
 msgid "Stopped"
 msgstr "Остановлен"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:279
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:288
 msgid "Subnet routes"
 msgstr "Маршруты подсетей"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:214
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:219
 msgid "Tailscale"
 msgstr "Tailscale"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:311
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:320
 msgid "The exit node is offline"
 msgstr "Выходной узел не в сети"
 
@@ -81,7 +81,7 @@ msgstr ""
 msgid "Waiting for approval in the admin console"
 msgstr "Ожидает одобрения в консоли администратора"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:276
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:285
 msgid "Warnings"
 msgstr "Предупреждения"
 

@@ -59,7 +59,7 @@ const EACCES = 13;
 const EVERY = 10;          // s: the dashboard asks no more often
 const ROWS = 8;            // rows of a list (devices, this router first; routes): the most the dashboard shows
 const MAX_ADDRS = 8;       // addresses looked at a node
-const MAX_ROUTES = 16;     // prefixes looked at
+const MAX_ROUTES = 16;     // prefixes kept of a node's; all of them are counted
 
 // Patterns, compiled once (ucode compiles a literal each time it is reached)
 const RE_OK = /^HTTP\/1\.[01] 200 /;
@@ -188,18 +188,23 @@ function addrs(l) {
 }
 
 // the subnet routes a node serves: its primary routes, as ucode writes
-// a prefix, without the exit routes (0.0.0.0/0, ::/0)
+// a prefix, without the exit routes (0.0.0.0/0, ::/0). list: the first
+// MAX_ROUTES of them; total: how many there are, wherever they are in
+// the list (a seventeenth is a route too: the reply is MAX_REPLY at most)
 function routes(l) {
-	let out = [];
+	let list = [], total = 0;
 
-	for (let r in (type(l) == 'array') ? slice(l, 0, MAX_ROUTES) : []) {
+	for (let r in (type(l) == 'array') ? l : []) {
 		let m = (type(r) == 'string') ? match(r, RE_PREFIX) : null, b = m ? iptoarr(m[1]) : null, bits = m ? int(m[2]) : 0;
 
-		if (b && bits > 0 && bits <= length(b) * 8)
-			push(out, arrtoip(b) + '/' + bits);
+		if (!b || bits <= 0 || bits > length(b) * 8)
+			continue;
+
+		if (total++ < MAX_ROUTES)
+			push(list, arrtoip(b) + '/' + bits);
 	}
 
-	return out;
+	return { list, total };
 }
 
 // a device's row in the list: its name, then its addresses; by its
@@ -250,8 +255,8 @@ function tile(r) {
 		// the subnets it routes for the tailnet (#194)
 		let pr = routes(p.PrimaryRoutes);
 
-		if (length(pr))
-			push(routers, { name: x?.[0], routes: pr });
+		if (pr.total)
+			push(routers, { name: x?.[0], routes: pr.list, total: pr.total });
 	}
 
 	let by = (a, b) => (a < b) ? -1 : (a > b) ? 1 : 0;
@@ -260,12 +265,16 @@ function tile(r) {
 	sort(peers, (a, b) => by(lc(a[0]), lc(b[0])));
 	sort(routers, (a, b) => by(lc(a.name ?? ''), lc(b.name ?? '')));
 
-	// each of their routes over its device's name, as the device lists them
-	let others = [];
+	// each of their routes over its device's name, as the device lists
+	// them; routed: all of them, those past a device's MAX_ROUTES too
+	let others = [], routed = 0;
 
-	for (let r in routers)
+	for (let r in routers) {
+		routed += r.total;
+
 		for (let pfx in r.routes)
 			push(others, r.name ? [ pfx, r.name ] : [ pfx ]);
+	}
 
 	let me = row(self), rows = me ? [ me, ...slice(peers, 0, ROWS - 1) ] : slice(peers, 0, ROWS);
 	let warnings = (type(st.Health) == 'array') ? length(st.Health) : 0;
@@ -285,8 +294,8 @@ function tile(r) {
 	if (warnings)
 		items[1].level = 'warn';
 
-	if (length(served))
-		items[3].text = join(', ', served);
+	if (length(served.list))
+		items[3].text = join(', ', served.list);
 	else
 		items[3].value = 0;
 
@@ -303,7 +312,7 @@ function tile(r) {
 
 	// a second list, after the first: a dashboard before 1.3.1 shows one
 	if (length(others))
-		push(items, { label: _('Routes from other devices'), rows: slice(others, 0, ROWS), total: length(others) });
+		push(items, { label: _('Routes from other devices'), rows: slice(others, 0, ROWS), total: routed });
 
 	let out = { ...head, state: (warnings || (exit && exit.Online !== true)) ? 'warn' : 'ok', items };
 
