@@ -109,6 +109,27 @@ import { connect } from 'ubus';
 import { access, lsdir, readfile } from 'fs';
 
 const CONFIG = 'vantage';
+// The same config by its path, as the names load it: libuci keeps no
+// staged changes for a config loaded so. It reads none in (those of
+// its shared save directory, where a command line's changes wait for
+// their commit), so a commit here writes the names and nothing someone
+// else has staged; and it stages nothing itself, so a commit that
+// fails leaves nothing behind that a later commit would apply.
+// Nor does libuci read such a config again under its lock when it
+// commits, as it does one loaded by name: it writes what was read, with
+// the change. So the file's text is read before the names are and again
+// right before the commit, and where the two differ the change is made
+// again from a fresh read (write_names). That narrows the gap to the
+// moment between the second read and the write, and does not close it:
+// a commit that someone else completes in that moment is written over.
+// (And one of theirs that waits for libuci's lock meanwhile writes over
+// this one: that is libuci's, between any two commits.)
+const CONFIG_FILE = '/etc/config/vantage';
+// What libuci reads in that file's place for a config loaded by name,
+// while this one is there (its runtime overrides, where it has them):
+// the dashboard reads the names so, and would not see what is written
+const CONFIG_OVERRIDE = '/var/run/uci/vantage';
+const NAME_TRIES = 3;             // reads of the names for one change, while someone else keeps writing them
 const WIRELESS = 'wireless';      // read only, by wireless_from_config()
 const NAME_MAX = 48;              // code points, after collapsing spaces
 const NAME_MAX_UNITS = NAME_MAX * 8; // raw input cap, in UTF-16 code units (as names.js)
@@ -166,6 +187,7 @@ const RE_SWITCH = /^[A-Za-z0-9_.-]{1,32}$/;
 const RE_ROLE = /^[a-z0-9]{1,16}$/;
 const RE_VID = /^[0-9]{1,4}$/;
 const RE_VLAN_DEV = /^[A-Za-z0-9_-]{1,10}\.([0-9]{1,4})$/;  // 'eth1.1'
+const RE_NOT_ALNUM = /[^A-Za-z0-9]/g;
 
 /* ------------------------------------------------------------ helpers */
 
@@ -548,35 +570,53 @@ function with_vlans(radios) {
 
 /* ---------------------------------------------- set_alias, set_port */
 
-// A name for a new section of CONFIG, never one that libuci makes up:
-// it names an unnamed section by its place in the file, and a config
-// restored from an export that wrote those names out holds them for
-// good. A section added in the place of a deleted one then got the name
-// of one that is there, and its options went into that one. used:
-// { name: true } of every section
-function free_name(kind, used) {
-	let n = 1;
+// The name of a new section of CONFIG, made of its key: a MAC without
+// its colons, a device's name with what a section's name cannot hold as
+// _ and two hex digits ('quiet_00005e005321', 'port_eth0_2e1'). No other
+// station or port gets it, whatever was removed before. A number counted
+// up was given out again once its section was gone, and what someone had
+// staged for that section then went into the new one, another device's.
+// Never a name that libuci makes up either: it names an unnamed section
+// by its place in the file.
+function section_id(kind, key) {
+	return kind + '_' + replace(key, RE_NOT_ALNUM, (c) => (c == ':') ? '' : sprintf('_%02x', ord(c)));
+}
 
-	while (used[kind + n])
-		n++;
+// A change of the names: once() reads them and writes them changed, or
+// is null where someone else wrote the file between its read and its
+// commit. Then again, from a fresh read, NAME_TRIES times in all.
+function write_names(once) {
+	// not underneath an override: the dashboard would show the old names
+	if (access(CONFIG_OVERRIDE))
+		return { ok: false, error: 'failed' };
 
-	return kind + n;
+	for (let n = 0; n < NAME_TRIES; n++) {
+		let r = once();
+
+		if (r)
+			return r;
+	}
+
+	return { ok: false, error: 'failed' };
 }
 
 // One named section of CONFIG a key: a station's client section by its
 // MAC, a port's port section by its device. Adds it (max of its kind at
 // most), updates the first and drops its duplicates, or removes it for
 // name ''. opt: the option that holds the key; same(s): whether section
-// s is the key's. -> { ok, op } or { ok: false, error }
+// s is the key's. -> { ok, op } or { ok: false, error }; null as
+// write_names takes it
 function store_name(kind, opt, key, same, name, icon, max) {
+	let text = readfile(CONFIG_FILE);
 	let uci = cursor();
-	let mine = [], used = {}, total = 0;
+	let id = section_id(kind, key), mine = [], taken = false, total = 0;
 
-	if (!uci.load(CONFIG))
+	if (!uci.load(CONFIG_FILE))
 		return { ok: false, error: 'failed' };
 
 	uci.foreach(CONFIG, null, (s) => {
-		used[s['.name']] = true;
+		if (s['.name'] == id)
+			taken = true;
 
 		if (s['.type'] != kind)
 			return;
@@ -600,6 +640,11 @@ function store_name(kind, opt, key, same, name, icon, max) {
 	}
 	else {
 		if (sid) {
+			// stored as asked already: nothing is written. A commit puts
+			// a new file in the old one's place, without its comments
+			if (length(mine) == 1 && mine[0][opt] == key && mine[0].name == name && mine[0].icon == (icon || null))
+				return { ok: true, op: 'set' };
+
 			// one section a key: update the first, drop duplicates
 			for (let s in slice(mine, 1))
 				ok = uci.delete(CONFIG, s['.name']) && ok;
@@ -613,7 +658,12 @@ function store_name(kind, opt, key, same, name, icon, max) {
 			if (total >= max)
 				return { ok: false, error: 'too-many' };
 
-			sid = free_name(kind, used);
+			// its name is a section's that is not this key's, made by
+			// hand: that one is not given another type or key
+			if (taken)
+				return { ok: false, error: 'failed' };
+
+			sid = id;
 			ok = uci.set(CONFIG, sid, kind);
 			op = 'add';
 		}
@@ -622,16 +672,22 @@ function store_name(kind, opt, key, same, name, icon, max) {
 			(icon == '' || uci.set(CONFIG, sid, 'icon', icon));
 	}
 
-	// a step that failed: nothing of it is written or staged yet
+	// a step that failed: nothing of it is written, and nothing is staged
 	if (!ok)
 		return { ok: false, error: 'failed' };
 
-	if (!uci.commit(CONFIG)) {
-		// a failed commit leaves the change in libuci's delta, where the
-		// next commit of this config would apply it: drop it
-		uci.revert(CONFIG);
+	// written by someone else since it was read: their commit is not
+	// replaced with what was read before it
+	if (readfile(CONFIG_FILE) != text)
+		return null;
+
+	// the names as they were read, with this change, in a new file that
+	// libuci puts in the old one's place: nothing to take back where that
+	// fails, and no revert, which drops every change staged for this
+	// config, whoever staged it. libuci does not look at whether the new
+	// file was written in full, for this commit as for any other
+	if (!uci.commit(CONFIG))
 		return { ok: false, error: 'failed' };
-	}
 
 	return { ok: true, op };
 }
@@ -652,7 +708,7 @@ function set_alias(args) {
 	if (icon != '' && !(icon in ICONS))
 		return { ok: false, error: 'invalid-icon' };
 
-	let r = store_name('client', 'mac', mac, (s) => norm_mac(s.mac) == mac, v.value, icon, MAX_ALIASES);
+	let r = write_names(() => store_name('client', 'mac', mac, (s) => norm_mac(s.mac) == mac, v.value, icon, MAX_ALIASES));
 
 	return r.ok ? { ...r, mac } : r;
 }
@@ -676,30 +732,25 @@ function set_port(args) {
 	if (icon != '' && icon != 'ap' && !(icon in ICONS))
 		return { ok: false, error: 'invalid-icon' };
 
-	let r = store_name('port', 'device', device, (s) => s.device == device, v.value, icon, MAX_PORT_NAMES);
+	let r = write_names(() => store_name('port', 'device', device, (s) => s.device == device, v.value, icon, MAX_PORT_NAMES));
 
 	return r.ok ? { ...r, device } : r;
 }
 
 /* ---------------------------------------------------------- set_quiet */
 
-function set_quiet(args) {
-	let mac = norm_mac(args.mac);
-
-	if (!mac || is_multicast(mac))
-		return { ok: false, error: 'invalid-mac' };
-
-	if (type(args.quiet) != 'bool')
-		return { ok: false, error: 'invalid-value' };
-
+// The quiet section of a MAC, there or not; as store_name
+function store_quiet(mac, quiet) {
+	let text = readfile(CONFIG_FILE);
 	let uci = cursor();
-	let mine = [], used = {}, total = 0;
+	let id = section_id('quiet', mac), mine = [], taken = false, total = 0;
 
-	if (!uci.load(CONFIG))
+	if (!uci.load(CONFIG_FILE))
 		return { ok: false, error: 'failed' };
 
 	uci.foreach(CONFIG, null, (s) => {
-		used[s['.name']] = true;
+		if (s['.name'] == id)
+			taken = true;
 
 		if (s['.type'] != 'quiet')
 			return;
@@ -712,16 +763,17 @@ function set_quiet(args) {
 
 	let ok = true, op;
 
-	if (args.quiet) {
+	if (quiet) {
 		if (length(mine))
 			return { ok: true, op: 'none', mac };
 
 		if (total >= MAX_QUIET)
 			return { ok: false, error: 'too-many' };
 
-		let sid = free_name('quiet', used);
+		if (taken)
+			return { ok: false, error: 'failed' };
 
-		ok = uci.set(CONFIG, sid, 'quiet') && uci.set(CONFIG, sid, 'mac', mac);
+		ok = uci.set(CONFIG, id, 'quiet') && uci.set(CONFIG, id, 'mac', mac);
 		op = 'add';
 	}
 	else {
@@ -734,16 +786,28 @@ function set_quiet(args) {
 		op = 'delete';
 	}
 
-	// as in store_name
 	if (!ok)
 		return { ok: false, error: 'failed' };
 
-	if (!uci.commit(CONFIG)) {
-		uci.revert(CONFIG);
+	if (readfile(CONFIG_FILE) != text)
+		return null;
+
+	if (!uci.commit(CONFIG))
 		return { ok: false, error: 'failed' };
-	}
 
 	return { ok: true, op, mac };
+}
+
+function set_quiet(args) {
+	let mac = norm_mac(args.mac);
+
+	if (!mac || is_multicast(mac))
+		return { ok: false, error: 'invalid-mac' };
+
+	if (type(args.quiet) != 'bool')
+		return { ok: false, error: 'invalid-value' };
+
+	return write_names(() => store_quiet(mac, args.quiet));
 }
 
 /* ------------------------------------------------------------ thermal */

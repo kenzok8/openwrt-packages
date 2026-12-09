@@ -21,7 +21,12 @@
    parts are exported for tests. */
 
 var STYLES = [ 'grid', 'stars', 'none' ];
-var GRID = 18, DOT = 1;     /* app.css .vt-hero::before: 18 px tiles, a dot at 1 px */
+/* app.css .vt-hero::before: tiles of 18 units, a dot at 1. The scene
+   counts in the stylesheet's units (opts.unit says how many pixels one
+   takes: the dashboard's layout.unit): the measurements are divided by
+   it and the canvas draws that much larger, so the lattice stays on the
+   stylesheet's dots at any text size */
+var GRID = 18, DOT = 1;
 
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -235,14 +240,16 @@ function starfield(env) {
    each frame with frame(t) and takes the rate from period(), so the
    backdrop, the flow dots and the pulses share one frame (overview.js
    tickMotion). opts.unfocused: asked whether it goes on moving while
-   another window has the focus */
+   another window has the focus. opts.unit: the pixels a unit of the
+   stylesheet takes (one, without it) */
 function mount(host, band, style, opts) {
 	var external = !!(opts && opts.external), live = false;
 	var unfocused = opts && typeof opts.unfocused === 'function' ? opts.unfocused : function() { return false; };
+	var unitPx = opts && typeof opts.unit === 'function' ? opts.unit : function() { return 1; };
 	var cv = document.createElement('canvas'), ctx = cv.getContext && cv.getContext('2d');
 	var env = { w: 0, h: 0, box: { t: 0, b: 0 }, origin: { x: 0, y: 0 }, count: 2, speed: packetSpeed(0), share: 0.7, frame: frameMs(0), colour: '#7a9a3a', muted: '#8a9099' };
 	var down = null, up = null, originEl = null;
-	var scene = null, cur = 'none', raf = 0, timer = 0, last = 0, dpr = 1, inView = true, hidden = false, still = false, paused = false, mq = null;
+	var scene = null, cur = 'none', raf = 0, timer = 0, last = 0, dpr = 1, unit = 1, inView = true, hidden = false, still = false, paused = false, mq = null;
 	var focused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
 	var ro = null, io = null, onMq = null, stillRated = false, mo = null, scheme = null, onScheme = null, stale = false, coloured = false;
 
@@ -281,11 +288,12 @@ function mount(host, band, style, opts) {
 	function measure() {
 		var hr = host.getBoundingClientRect(), br = band.getBoundingClientRect();
 		var ox = hr.left + host.clientLeft, oy = hr.top + host.clientTop;
-		env.w = host.clientWidth; env.h = host.clientHeight;
-		env.box = { t: Math.max(0, br.top - oy), b: Math.min(env.h, br.bottom - oy) };
+		unit = unitPx() || 1;
+		env.w = host.clientWidth / unit; env.h = host.clientHeight / unit;
+		env.box = { t: Math.max(0, (br.top - oy) / unit), b: Math.min(env.h, (br.bottom - oy) / unit) };
 		if (originEl) {
 			var r = originEl.getBoundingClientRect();
-			env.origin = { x: r.left + r.width / 2 - ox, y: r.top + r.height / 2 - oy };
+			env.origin = { x: (r.left + r.width / 2 - ox) / unit, y: (r.top + r.height / 2 - oy) / unit };
 		}
 		else env.origin = { x: env.w / 2, y: (env.box.t + env.box.b) / 2 };
 	}
@@ -330,15 +338,15 @@ function mount(host, band, style, opts) {
 		stale = false;
 		measure();
 		dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-		cv.width = Math.round(env.w * dpr); cv.height = Math.round(env.h * dpr);
-		cv.style.width = env.w + 'px'; cv.style.height = env.h + 'px';
+		cv.width = Math.round(env.w * unit * dpr); cv.height = Math.round(env.h * unit * dpr);
+		cv.style.width = env.w * unit + 'px'; cv.style.height = env.h * unit + 'px';
 		load();
 		fit(initial);
 		paint();
 	}
 
 	function paint() {
-		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.setTransform(dpr * unit, 0, 0, dpr * unit, 0, 0);
 		ctx.clearRect(0, 0, env.w, env.h);
 		if (!scene || !usable()) return;
 		ctx.save();

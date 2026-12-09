@@ -774,8 +774,9 @@ return baseclass.extend({
 	   interface except loopback and the uplinks shown (a line or a list
 	   of them, with the interfaces each is made of; wan6 shares wan's
 	   device) and the full-tunnel VPN drawn on the main one. One entry
-	   per device, by interface name.
-	   -> [ { name, proto, dev, up, ipv4 } ] */
+	   per device, by interface name; `addrs` is every IPv4 address the
+	   device has there, those of another network on it too (#213).
+	   -> [ { name, proto, dev, up, ipv4, addrs } ] */
 	networks: function(ifaces, uplinks) {
 		var seen = Object.create(null);
 		uplinks = arr(Array.isArray(uplinks) ? uplinks : [ uplinks ]).filter(Boolean);
@@ -791,17 +792,51 @@ return baseclass.extend({
 				proto: typeof i.proto === 'string' ? fmt.safeText(i.proto, 24) : null,
 				dev: typeof dev === 'string' && dev ? dev : null,
 				up: !!i.up,
-				ipv4: a4 ? a4.address + '/' + a4.mask : null
+				ipv4: a4 ? a4.address + '/' + a4.mask : null,
+				addrs: cidrs(i['ipv4-address']).slice(0, 8)
 			};
 		}).filter(function(n) {
 			if (uplinks.some(function(u) {
 				return n.name === u.iface || arr(u.ifaces).indexOf(n.name) >= 0 || (n.dev && n.dev === u.l3dev) ||
 					!!(u.tunnel && (n.name === u.tunnel.iface || (n.dev && n.dev === u.tunnel.dev)));
 			})) return false;
-			if (n.dev && seen[n.dev]) return false;
-			if (n.dev) seen[n.dev] = true;
+			if (n.dev && seen[n.dev]) {
+				n.addrs.forEach(function(a) { if (seen[n.dev].addrs.length < 8 && seen[n.dev].addrs.indexOf(a) < 0) seen[n.dev].addrs.push(a); });
+				return false;
+			}
+			if (n.dev) seen[n.dev] = n;
 			return true;
 		});
+	},
+
+	/* The networks this device has an address on, for its own node on
+	   the path and for its details (#213): every interface but loopback,
+	   a line to the internet too (an access point's LAN is its line;
+	   networks() leaves the lines out). One entry per device, by
+	   interface name, as networks() has them: up where any network on
+	   the device is, with every IPv4 address the device has there, eight
+	   at most, each with the network it is of and that network's own
+	   state (an alias that is up under a first network that is down).
+	   -> [ { name, dev, up, addrs: [ { addr, name, up } ] } ] */
+	addrNets: function(ifaces) {
+		var seen = Object.create(null), out = [];
+		arr(ifaces).filter(function(i) {
+			return i && typeof i.interface === 'string' && i.interface !== 'loopback';
+		}).sort(function(a, b) {
+			return a.interface < b.interface ? -1 : a.interface > b.interface ? 1 : 0;
+		}).forEach(function(i) {
+			var dev = i.l3_device || i.device, name = fmt.safeText(i.interface, 32), up = !!i.up;
+			dev = typeof dev === 'string' && dev ? dev : null;
+			var n = dev ? seen[dev] : null;
+			if (!n) { out.push(n = { name: name, dev: dev, up: false, addrs: [] }); if (dev) seen[dev] = n; }
+			if (up) n.up = true;
+			cidrs(i['ipv4-address']).forEach(function(a) {
+				var had = n.addrs.filter(function(x) { return x.addr === a; })[0];
+				if (had) had.up = had.up || up;
+				else if (n.addrs.length < 8) n.addrs.push({ addr: a, name: name, up: up });
+			});
+		});
+		return out;
 	},
 
 	/* The device tree model is sometimes the SoC reference design
@@ -1261,11 +1296,13 @@ return baseclass.extend({
 	   member that was only guessed. A swconfig VLAN's hosts and line are
 	   one switch port's only where the VLAN has one port, or one with a
 	   link.
-	   -> [ { id, name, kind: 'dsa' | 'eth' | 'switch', dev, link, speed,
-	          counters, hosts, lines: [ interface ], sw } ] in name order,
-	   the swconfig ports last, MAX_PORTS at most. id: the device's name,
-	   or '<switch> <number>' (no device has a space in its name); dev:
-	   the device whose hosts are this port's, or null; link: true, false
+	   -> [ { id, name, kind: 'dsa' | 'eth' | 'switch', dev, devs, link,
+	          speed, counters, hosts, lines: [ interface ], sw } ] in name
+	   order, the swconfig ports last, MAX_PORTS at most. id: the device's
+	   name, or '<switch> <number>' (no device has a space in its name);
+	   devs: the devices whose hosts are this port's (a swconfig port's:
+	   the device of every VLAN it is the one port of), dev the first of
+	   them, or null; link: true, false
 	   or null (a switch that has not answered); counters: { rxErrors,
 	   txErrors, rxDropped, txDropped, collisions } since boot, null for
 	   a swconfig port (it has none here); hosts: null where they cannot
@@ -1300,7 +1337,7 @@ return baseclass.extend({
 			if (self.isWireless(n, d, wirelessNames)) return;
 			var s = obj(d.statistics), link = d.carrier === true ? true : d.carrier === false ? false : null;
 			out.push(byDev[n] = {
-				id: n, name: fmt.safeText(n, 32), kind: d.devtype === 'dsa' ? 'dsa' : 'eth', dev: n,
+				id: n, name: fmt.safeText(n, 32), kind: d.devtype === 'dsa' ? 'dsa' : 'eth', dev: n, devs: [ n ],
 				link: link, speed: link ? self.parseSpeed(d.speed) : null,
 				counters: { rxErrors: count(s.rx_errors), txErrors: count(s.tx_errors), rxDropped: count(s.rx_dropped), txDropped: count(s.tx_dropped), collisions: count(s.collisions) },
 				hosts: 0, lines: [], sw: null
@@ -1314,11 +1351,14 @@ return baseclass.extend({
 			var one = sw.ports.length === 1 ? sw.ports[0] : lit.length === 1 ? lit[0] : null;
 			sw.ports.forEach(function(p) {
 				var id = sw.name + ' ' + p.num, e = bySw[id];
-				if (!e) out.push(e = bySw[id] = { id: id, name: p.label, kind: 'switch', dev: null, link: p.link, speed: p.speed, counters: null, hosts: null, lines: [], sw: { name: sw.name, num: p.num } });
+				if (!e) out.push(e = bySw[id] = { id: id, name: p.label, kind: 'switch', dev: null, devs: [], link: p.link, speed: p.speed, counters: null, hosts: null, lines: [], sw: { name: sw.name, num: p.num } });
 				/* a port tagged in several VLANs is the one port of each:
-				   its hosts are the first's, a line on any leaves through it */
-				if (p === one) only[dev] = e;
-				if (p === one && !e.dev) { e.dev = dev; e.hosts = 0; byVlan[dev] = e; }
+				   its hosts are those of each one's device (devs; dev is
+				   the first), a line on any leaves through it */
+				if (p !== one) return;
+				only[dev] = byVlan[dev] = e;
+				if (!e.dev) { e.dev = dev; e.hosts = 0; }
+				e.devs.push(dev);
 			});
 		});
 
@@ -1843,11 +1883,13 @@ return baseclass.extend({
 					gen: wifi.genName(std, ss.band),
 					rx: wifi.phy(rx),
 					tx: wifi.phy(tx),
-					rxBytes: num(rx.bytes), txBytes: num(tx.bytes),
 					/* whose byte counters: 'driver' where the view put
 					   the driver's in for iwinfo's 0 (qcawificfg80211,
-					   luci.vantage stations), else null (iwinfo's) */
-					bytesFrom: s.counters === 'driver' ? 'driver' : null,
+					   luci.vantage stations), 'none' where that driver
+					   answered for the station without them (no bytes
+					   then, not iwinfo's 0), else null (iwinfo's) */
+					rxBytes: s.counters === 'none' ? null : num(rx.bytes), txBytes: s.counters === 'none' ? null : num(tx.bytes),
+					bytesFrom: s.counters === 'driver' || s.counters === 'none' ? s.counters : null,
 					rxPackets: num(rx.packets), txPackets: num(tx.packets),
 					txRetries: num(tx.retries), txFailed: num(tx.failed),
 					connected: finite(s.connected_time) ? s.connected_time : null,
@@ -2240,6 +2282,8 @@ return baseclass.extend({
 			   internet; networks leaves out only these */
 			uplinks: uplinks,
 			networks: this.networks(raw.ifaces, uplinks),
+			/* every network with the device's addresses on it, the lines' too (#213) */
+			addrNets: this.addrNets(raw.ifaces),
 			radios: radios,
 			ssids: ssids,
 			clients: clients,

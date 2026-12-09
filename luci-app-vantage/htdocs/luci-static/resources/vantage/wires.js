@@ -8,12 +8,17 @@
    transform (compositor only) instead of an animated stroke-dashoffset,
    which repainted the whole wire layer every frame. Pure functions.
 
-   A box is { l, r, t, b, cy } relative to the path element. */
+   A box is { l, r, t, b, cy } relative to the path element, in the
+   stylesheet's units: 1/16 rem, a pixel at the browser's default text
+   size. The view measures in pixels and divides by the root's font size
+   over 16, so every distance here (LANE, GAP, the corners) grows with the
+   text as the stylesheet's lengths do; the wires' SVG has its viewBox in
+   the same units, and the dots move in rem. */
 
 var STEPS = 32;            /* points per curve before resampling */
-var LANE = 10;             /* px between the main line's drop and the other lines', stacked */
-var GAP = 16;              /* px between dots, as the old dash pattern */
-var STRIDE = 32;           /* px a dot travels per period */
+var LANE = 10;             /* between the main line's drop and the other lines', stacked */
+var GAP = 16;              /* between dots, as the old dash pattern */
+var STRIDE = 32;           /* a dot travels this far per period */
 var PERIOD = { 1: 1600, 2: 1050, 3: 600 };   /* ms per STRIDE by speed */
 
 function f1(v) { return v.toFixed(1); }
@@ -133,11 +138,13 @@ return baseclass.extend({
 		return { pts: out, len: len };
 	},
 
-	/* the Web Animations keyframes for one trip along the samples */
+	/* the Web Animations keyframes for one trip along the samples, which
+	   are in the stylesheet's units (layout.unit): in rem, so the dots
+	   stay on the wire when the text's size changes */
 	keyframes: function(samples) {
 		var frames = [];
 		samples.forEach(function(p) {
-			frames.push({ transform: 'translate(' + p[0].toFixed(2) + 'px, ' + p[1].toFixed(2) + 'px) rotate(' + p[2].toFixed(1) + 'deg)' });
+			frames.push({ transform: 'translate(' + (p[0] / 16).toFixed(4) + 'rem, ' + (p[1] / 16).toFixed(4) + 'rem) rotate(' + p[2].toFixed(1) + 'deg)' });
 		});
 		return frames;
 	},

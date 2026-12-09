@@ -101,7 +101,19 @@ return baseclass.extend({
 
 	extras: extras,
 
-	/* screen class for a layout width; the breakpoints match app.css */
+	/* Pixels per unit of length. The dashboard's stylesheets are in rem,
+	   drawn for a root font size of 16 px, and a script's geometry (a
+	   wire's corner, a width that picks the layout) counts as they do,
+	   in sixteenths of a rem: one number, the root's font size, scales
+	   the whole page. That is the Vantage theme's Text size times the
+	   browser's own; under another theme, whatever root size it has. */
+	unit: function() {
+		var v = 0;
+		try { v = parseFloat(window.getComputedStyle(document.documentElement).fontSize); } catch (e) {}
+		return v > 0 ? v / 16 : 1;
+	},
+
+	/* screen class for a layout width in units; the breakpoints match app.css */
 	tier: function(width) {
 		return width >= 1100 ? 'wide' : width >= 700 ? 'mid' : 'narrow';
 	},

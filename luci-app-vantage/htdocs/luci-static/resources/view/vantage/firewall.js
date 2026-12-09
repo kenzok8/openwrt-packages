@@ -36,6 +36,8 @@ function loadCss() {
 		var sheet = new CSSStyleSheet();
 		sheet.replaceSync(text);
 		document.adoptedStyleSheets = document.adoptedStyleSheets.concat([ sheet ]);
+		/* the Vantage theme's Text size scales the sheet's window widths (its text.js) */
+		if (window.vantageText) window.vantageText.adopt(sheet);
 	}).catch(function() {});
 	return cssPromise;
 }
