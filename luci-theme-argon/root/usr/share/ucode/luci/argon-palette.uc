@@ -49,12 +49,6 @@ export function contrast(a, b) {
 	return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
 };
 
-// The higher-contrast of black and white meets 4.5:1 on every opaque sRGB fill.
-export function on_primary(color) {
-	let l = luminance(normalize_hex(color) ?? '#5e72e4');
-	return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
-};
-
 function oklab(hex) {
 	let v = map(rgb(hex), linear), r = v[0], g = v[1], b = v[2];
 	let l = pow(0.412221469470763 * r + 0.5363325372617348 * g + 0.0514459932675022 * b, 1.0 / 3);
@@ -85,6 +79,18 @@ function encode(v) {
 	let x = v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
 	return int((x < 0 ? 0 : x > 1 ? 1 : x) * 255 + 0.5);
 }
+
+export function accent_fill(color) {
+	color = normalize_hex(color) ?? '#5e72e4';
+	let l = luminance(color);
+	if (1.05 / (l + 0.05) >= 4.5)
+		return color;
+
+	// Scale linear RGB uniformly to preserve hue. Target 4.6:1 to allow rounding to 8-bit sRGB.
+	let scale = (1.05 / 4.6 - 0.05) / l;
+	let channels = map(rgb(color), channel => encode(linear(channel) * scale));
+	return sprintf('#%02x%02x%02x', channels[0], channels[1], channels[2]);
+};
 
 function tone(seed, lightness, scale) {
 	let lo = 0, hi = scale;
@@ -119,7 +125,7 @@ export function dark_palette(color, custom) {
 	let control_focus = tone(seed, 0.69, 0.95);
 	return {
 		primary: fill,
-		on_primary: on_primary(fill),
+		accent_fill: accent_fill(fill),
 		link: link,
 		focus: tone(seed, 0.90, 0.4),
 		control_focus: control_focus,

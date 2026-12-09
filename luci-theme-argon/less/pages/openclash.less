@@ -11,8 +11,8 @@
     // Semantic colours remain owned by OpenClash; primary interactions and
     // neutral surfaces follow Argon's runtime-configurable palette.
     --oc-accent: var(--primary);
-    --oc-accent-hover: var(--primary);
-    --oc-accent-strong: var(--primary);
+    --oc-accent-hover: var(--accent-fill);
+    --oc-accent-strong: var(--accent-fill);
     --oc-accent-a5: transparent;
     --oc-accent-a10: transparent;
     --oc-accent-a20: transparent;
@@ -30,8 +30,8 @@
     --oc-scrollbar: var(--oc-accent);
 
     @supports (color: color-mix(in srgb, red, blue)) {
-        --oc-accent-hover: color-mix(in srgb, var(--oc-accent) 88%, black);
-        --oc-accent-strong: color-mix(in srgb, var(--oc-accent) 78%, black);
+        --oc-accent-hover: color-mix(in srgb, var(--accent-fill) 88%, black);
+        --oc-accent-strong: color-mix(in srgb, var(--accent-fill) 78%, black);
         --oc-accent-a5: color-mix(in srgb, var(--oc-accent) 5%, transparent);
         --oc-accent-a10: color-mix(in srgb, var(--oc-accent) 10%, transparent);
         --oc-accent-a20: color-mix(in srgb, var(--oc-accent) 20%, transparent);
@@ -61,7 +61,7 @@
         --primary-bright: var(--oc-accent) !important;
         --btn-primary-hover: var(--oc-accent-hover) !important;
         --announcement-end: var(--oc-accent-strong) !important;
-        --card-btn-bg: var(--oc-accent) !important;
+        --card-btn-bg: var(--accent-fill) !important;
         --card-accent: var(--oc-accent) !important;
         --primary-a5: var(--oc-accent-a5) !important;
         --primary-a10: var(--oc-accent-a10) !important;
@@ -121,9 +121,9 @@
     input.cbi-input-reload,
     input.cbi-input-save,
     .btn.primary {
-        color: var(--accent-text) !important;
-        border-color: var(--oc-accent) !important;
-        background: var(--oc-accent) !important;
+        color: var(--primary-button-text) !important;
+        border-color: var(--primary-button-bg) !important;
+        background: var(--primary-button-bg) !important;
     }
 
     .cbi-button.cbi-button-remove,
@@ -232,9 +232,9 @@
     .oc .radio-button input[type="radio"]:checked+label,
     .oc #tab-header>ul.cbi-tabmenu>li.cbi-tab,
     .oc #tab-header>ul.oc-tabmenu>li.oc-tab {
-        color: var(--accent-text) !important;
-        border-color: var(--oc-accent) !important;
-        background: var(--oc-accent) !important;
+        color: var(--text-on-accent) !important;
+        border-color: var(--accent-fill) !important;
+        background: var(--accent-fill) !important;
     }
 
     .oc .radio-button input[type="radio"]:checked+label {
@@ -278,7 +278,7 @@
 
     .oc .announcement-banner,
     .oc .oix-announcement {
-        background: linear-gradient(275deg, var(--oc-accent), var(--oc-accent-strong)) !important;
+        background: linear-gradient(275deg, var(--accent-fill), var(--oc-accent-strong)) !important;
     }
 
     .oc .announcement-banner::before,
@@ -487,12 +487,12 @@
                 background: var(--oc-surface) !important;
 
                 &.cbi-tab {
-                    color: var(--accent-text) !important;
-                    border-color: var(--oc-accent) !important;
-                    background: var(--oc-accent) !important;
+                    color: var(--text-on-accent) !important;
+                    border-color: var(--accent-fill) !important;
+                    background: var(--accent-fill) !important;
 
                     >a {
-                        color: var(--accent-text) !important;
+                        color: var(--text-on-accent) !important;
                     }
                 }
 
