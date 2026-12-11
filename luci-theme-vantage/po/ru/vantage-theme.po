@@ -8,15 +8,14 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:73
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "Yet unknown nftables table family (\"family\" table \"name\")"
 msgid "\"%h\" table \"%h\""
 msgstr "Семейство «%h», таблица «%h»"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:331
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "%d more chain at this hook"
 msgid_plural "%d more chains at this hook"
@@ -24,7 +23,7 @@ msgstr[0] "на этом хуке ещё %d цепочка"
 msgstr[1] "на этом хуке ещё %d цепочки"
 msgstr[2] "на этом хуке ещё %d цепочек"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1777
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "%d result"
 msgid_plural "%d results"
@@ -32,7 +31,7 @@ msgstr[0] "%d результат"
 msgstr[1] "%d результата"
 msgstr[2] "%d результатов"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:324
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "%d rule"
 msgid_plural "%d rules"
@@ -40,584 +39,533 @@ msgstr[0] "%d правило"
 msgstr[1] "%d правила"
 msgstr[2] "%d правил"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:398
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "%s matched"
 msgstr "совпало %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:285
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "%s: table %s (%s), priority %d"
 msgstr "%s: таблица %s (%s), приоритет %d"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:426
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "(open above)"
 msgstr "(открыто выше)"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:427
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "(too deep to open here)"
 msgstr "(слишком глубоко, чтобы открыть здесь)"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:70
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "ARP traffic table \"%h\""
 msgstr "Таблица ARP-трафика «%h»"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:128
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Accept"
 msgstr "Принять"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1671
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Actions"
 msgstr "Действия"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:390
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "nft match any traffic"
 msgid "Any packet"
 msgstr "Любой пакет"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1659
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1660
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1661
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1664
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1668
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2239
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2385
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:177
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgctxt "vantage-theme"
 msgid "Appearance"
 msgstr "Оформление"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:72
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut
 msgid "Authorization Required"
 msgstr "Требуется авторизация"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2241
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Auto"
 msgstr "Авто"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:357
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Back to %s"
 msgstr "Назад к %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:359
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Back to the calling chain"
 msgstr "Назад к вызывающей цепочке"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2221
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Bits/s"
 msgstr "Бит/с"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:162
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgctxt "vantage-theme"
 msgid "Breadcrumb"
 msgstr "Хлебные крошки"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:54
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Bridge"
 msgstr "Мост"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:71
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Bridge traffic table \"%h\""
 msgstr "Таблица трафика моста «%h»"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:55
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Bridged between ports"
 msgstr "Мост между портами"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:791
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Buffered"
 msgstr "Буферизовано"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2221
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Bytes/s"
 msgstr "Байт/с"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:813
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:823
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:827
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Cache"
 msgstr "Кэш"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:791
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Cached"
 msgstr "Кэшировано"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:184
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Chains"
 msgstr "Цепочки"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:192
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Chains no rule jumps to"
 msgstr "Цепочки, на которые не переходит ни одно правило"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:192
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Chains no rule jumps to directly"
 msgstr "Цепочки, на которые ни одно правило не переходит напрямую"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:886
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Channel"
 msgstr "Канал"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2280
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Check for updates"
 msgstr "Проверить обновления"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2335
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Checking…"
 msgstr "Проверка…"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2228
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Client rates"
 msgstr "Скорость клиентов"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:452
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Clients"
 msgstr "Клиенты"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1296
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Collapse navigation"
 msgstr "Свернуть навигацию"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2240
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:174
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Colour theme"
 msgstr "Цветовая тема"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1695
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Command palette"
 msgstr "Палитра команд"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:390
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Conditions in the rules table"
 msgstr "Условия в таблице правил"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:429
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Continues in %s and does not come back here"
 msgstr "Продолжается в %s и сюда не возвращается"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:429
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Continues in %s, then comes back here"
 msgstr "Продолжается в %s, затем возвращается сюда"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2346
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not check for updates."
 msgstr "Не удалось проверить обновления."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2427
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not save this for every browser. Try again."
 msgstr "Не удалось сохранить это для всех браузеров. Попробуйте ещё раз."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2370
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Daily update check"
 msgstr "Ежедневная проверка обновлений"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2241
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Dark"
 msgstr "Тёмная"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:129
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Drop"
 msgstr "Отбросить"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:360
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Drop: %s policy"
 msgstr "Отброс: политика %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:347
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Drops unmatched"
 msgstr "Отбрасывает несовпавшие"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:47
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Egress"
 msgstr "Исходящий"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2228
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Every 2 s"
 msgstr "Каждые 2 с"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2231
-msgid ""
-"Every 2 s for this router's Wi-Fi clients and hosts alone on a port; per-"
-"device traffic reads every 2 s where it can. Other rates as often as their "
-"source reads them. Low-power router turns it off."
-msgstr ""
-"Каждые 2 с — для Wi-Fi-клиентов этого маршрутизатора и хостов, одних на "
-"своём порту; трафик по устройствам читается каждые 2 с, где это возможно. "
-"Остальные скорости — так часто, как их читает источник. «Маломощный "
-"маршрутизатор» это отключает."
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Every 2 s for this router's Wi-Fi clients and hosts alone on a port; per-device traffic reads every 2 s where it can. Other rates as often as their source reads them. Low-power router turns it off."
+msgstr "Каждые 2 с — для Wi-Fi-клиентов этого маршрутизатора и хостов, одних на своём порту; трафик по устройствам читается каждые 2 с, где это возможно. Остальные скорости — так часто, как их читает источник. «Маломощный маршрутизатор» это отключает."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2228
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Every 5 s"
 msgstr "Каждые 5 с"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1296
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:145
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Expand navigation"
 msgstr "Развернуть навигацию"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:207
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Flow"
 msgstr "Поток"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:243
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
-msgid ""
-"Flow offloading is on: once a forwarded connection is established, its "
-"packets can skip prerouting, forward and postrouting, so these chains and "
-"their counters see only its first packets."
-msgstr ""
-"Включён flow offloading: после установления перенаправленного соединения его "
-"пакеты могут пропускать prerouting, forward и postrouting, поэтому эти "
-"цепочки и их счётчики видят только первые пакеты."
+msgid "Flow offloading is on: once a forwarded connection is established, its packets can skip prerouting, forward and postrouting, so these chains and their counters see only its first packets."
+msgstr "Включён flow offloading: после установления перенаправленного соединения его пакеты могут пропускать prerouting, forward и postrouting, поэтому эти цепочки и их счётчики видят только первые пакеты."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1661
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1925
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Follow system theme"
 msgstr "Следовать системной теме"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:43
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Forward"
 msgstr "Перенаправление"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:241
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
-msgid ""
-"Frames bridged between ports of one bridge, such as Wi-Fi and LAN in br-lan "
-"on an access point, never reach the input, forward or output chains, and no "
-"bridge chain filters them here. (The kernel can hand them to the IP chains "
-"if br_netfilter is enabled; the ruleset doesn't show that.)"
-msgstr ""
-"Кадры, переброшенные мостом между портами одного моста, например Wi-Fi и LAN "
-"в br-lan на точке доступа, никогда не доходят до цепочек input, forward или "
-"output, и здесь их не фильтрует ни одна цепочка моста. (Ядро может передать "
-"их в IP-цепочки, если включён br_netfilter; набор правил этого не "
-"показывает.)"
+msgid "Frames bridged between ports of one bridge, such as Wi-Fi and LAN in br-lan on an access point, never reach the input, forward or output chains, and no bridge chain filters them here. (The kernel can hand them to the IP chains if br_netfilter is enabled; the ruleset doesn't show that.)"
+msgstr "Кадры, переброшенные мостом между портами одного моста, например Wi-Fi и LAN в br-lan на точке доступа, никогда не доходят до цепочек input, forward или output, и здесь их не фильтрует ни одна цепочка моста. (Ядро может передать их в IP-цепочки, если включён br_netfilter; набор правил этого не показывает.)"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:814
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:828
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Free"
 msgstr "Свободно"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1963
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Grid"
 msgstr "Сетка"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:139
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgctxt "vantage-theme"
 msgid "Home"
 msgstr "Главная"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2245
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Hostname"
 msgstr "Имя хоста"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:67
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "IPv4 traffic table \"%h\""
 msgstr "Таблица IPv4-трафика «%h»"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:69
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "IPv4/IPv6 traffic table \"%h\""
 msgstr "Таблица IPv4/IPv6-трафика «%h»"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:68
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "IPv6 traffic table \"%h\""
 msgstr "Таблица IPv6-трафика «%h»"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:813
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:822
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:826
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "In use"
 msgstr "Занято"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:46
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Ingress"
 msgstr "Входящий"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:42
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Input"
 msgstr "Вход"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:455
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Interfaces"
 msgstr "Интерфейсы"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:76
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut
 msgid "Invalid username and/or password! Please try again."
 msgstr "Неверное имя пользователя и/или пароль! Попробуйте ещё раз."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1691
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Jump to a page or action…"
 msgstr "Перейти к странице или действию…"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:349
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Leaves unmatched unchanged"
 msgstr "Оставляет несовпавшие без изменений"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2241
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Light"
 msgstr "Светлая"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:46
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:108
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut
 msgid "Log in"
 msgstr "Войти"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2425
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Log in again to save Appearance for every browser."
 msgstr "Войдите снова, чтобы сохранить оформление для всех браузеров."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1670
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:180
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Log out"
 msgstr "Выйти"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1664
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2247
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Login background"
 msgstr "Фон страницы входа"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2245
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Logo only"
 msgstr "Только логотип"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2223
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Low-power router"
 msgstr "Маломощный маршрутизатор"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:138
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgctxt "vantage-theme"
 msgid "Main navigation"
 msgstr "Основная навигация"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:133
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Masquerade"
 msgstr "Маскарадинг"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:786
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:812
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Memory"
 msgstr "Память"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2245
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Model"
 msgstr "Модель"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2820
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2837
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "More actions"
 msgstr "Ещё действия"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2249
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Motion when not in focus"
 msgstr "Анимация в неактивном окне"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:289
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:321
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "NAT"
 msgstr "NAT"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:225
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Network"
 msgstr "Сеть"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:72
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Network device table \"%h\""
 msgstr "Таблица сетевого устройства «%h»"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1668
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2214
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Network path background"
 msgstr "Фон сетевого пути"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:135
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Next rule"
 msgstr "Следующее правило"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2244
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Next to the logo"
 msgstr "Рядом с логотипом"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1773
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "No matching pages"
 msgstr "Нет подходящих страниц"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:466
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "No rule matched"
 msgstr "Ни одно правило не совпало"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:311
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "No rules: %s"
 msgstr "Нет правил: %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1963
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "None"
 msgstr "Нет"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1566
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:17
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Not found"
 msgstr "Не найдено"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1773
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Nothing found"
 msgstr "Ничего не найдено"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2223
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2249
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2370
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Off"
 msgstr "Выкл."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2223
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2249
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2370
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "On"
 msgstr "Вкл."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2373
-msgid ""
-"Once a day this browser reads the project's package list on GitHub Pages, "
-"which shows GitHub this computer's IP address and the address this page was "
-"opened at. For this browser only."
-msgstr ""
-"Раз в день этот браузер читает список пакетов проекта на GitHub Pages, из-за "
-"чего GitHub видит IP-адрес этого компьютера и адрес, по которому открыта эта "
-"страница. Только для этого браузера."
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address and the address this page was opened at. For this browser only."
+msgstr "Раз в день этот браузер читает список пакетов проекта на GitHub Pages, из-за чего GitHub видит IP-адрес этого компьютера и адрес, по которому открыта эта страница. Только для этого браузера."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1586
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Other pages in %s"
 msgstr "Другие страницы в %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:44
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Output"
 msgstr "Выход"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:182
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Packet path"
 msgstr "Путь пакета"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:186
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Page tabs"
 msgstr "Вкладки страницы"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1751
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Pages and actions"
 msgstr "Страницы и действия"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:361
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Pass: %s policy"
 msgstr "Пропуск: политика %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:348
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Passes unmatched"
 msgstr "Пропускает несовпавшие"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:85
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut
 msgid "Password"
 msgstr "Пароль"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:45
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Postrouting"
 msgstr "Постмаршрутизация"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:41
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Prerouting"
 msgstr "Премаршрутизация"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:131
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Queue to a program"
 msgstr "В очередь к программе"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:453
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Radios"
 msgstr "Радиомодули"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:134
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Redirect"
 msgstr "Перенаправить"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:130
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Reject"
 msgstr "Отклонить"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1693
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Results"
 msgstr "Результаты"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:134
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Rewrite destination"
 msgstr "Переписать назначение"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:133
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Rewrite source"
 msgstr "Переписать источник"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:207
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Rules table"
 msgstr "Таблица правил"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2426
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Saved in this browser only."
 msgstr "Сохранено только в этом браузере."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1691
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:165
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:167
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Search pages"
 msgstr "Поиск страниц"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2347
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "See the latest release"
 msgstr "Смотреть последний релиз"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1670
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Session"
 msgstr "Сессия"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:412
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Show %d more rule"
 msgid_plural "Show %d more rules"
@@ -625,214 +573,194 @@ msgstr[0] "Показать ещё %d правило"
 msgstr[1] "Показать ещё %d правила"
 msgstr[2] "Показать ещё %d правил"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2989
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Show full description"
 msgstr "Показать полное описание"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2970
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Show full help: %s"
 msgstr "Показать полную справку: %s"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/header.ut:135
+#: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Skip to content"
 msgstr "Перейти к содержимому"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2221
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Speed units"
 msgstr "Единицы скорости"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1963
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Starfield"
 msgstr "Звёздное небо"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:851
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Storage"
 msgstr "Хранилище"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:837
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:839
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Swap"
 msgstr "Подкачка"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:792
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Swap free"
 msgstr "Подкачка свободна"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:792
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Swap used"
 msgstr "Подкачка занята"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2191
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Text size"
 msgstr "Размер текста"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:225
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "This device"
 msgstr "Это устройство"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2206
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "This window is too narrow for more than %s×."
 msgstr "Это окно слишком узкое для размера больше %s×."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:814
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Total"
 msgstr "Всего"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:790
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:798
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Total Available"
 msgstr "Всего доступно"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:397
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "nft counter"
 msgid "Traffic matched by rule: %.1000mPackets, %.1024mBytes"
 msgstr "Трафик, совпавший с правилом: %.1000mПакетов, %.1024mБайт"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:362
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Unchanged"
 msgstr "Без изменений"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2340
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Up to date"
 msgstr "Актуально"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1659
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1925
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Use dark theme"
 msgstr "Использовать тёмную тему"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1660
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1925
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Use light theme"
 msgstr "Использовать светлую тему"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:790
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Used"
 msgstr "Занято"
 
-#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut:81
+#: luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut
 msgid "Username"
 msgstr "Имя пользователя"
 
-#: luci-theme-vantage/root/usr/share/rpcd/acl.d/luci-theme-vantage.json:3
-msgid ""
-"Vantage theme: save its Appearance (colour mode, login and network path "
-"backgrounds) and the dashboard's chart style and layouts for every browser, "
-"in /etc/config/vantage_theme only"
-msgstr ""
-"Тема Vantage: сохранение её оформления (цветовой режим, фон страницы входа и "
-"сетевого пути) и стиля графиков и макетов панели для всех браузеров, только "
-"в /etc/config/vantage_theme"
+#: luci-theme-vantage/root/usr/share/rpcd/acl.d/luci-theme-vantage.json
+msgid "Vantage theme: save its Appearance (colour mode, login and network path backgrounds) and the dashboard's chart style and layouts for every browser, in /etc/config/vantage_theme only"
+msgstr "Тема Vantage: сохранение её оформления (цветовой режим, фон страницы входа и сетевого пути) и стиля графиков и макетов панели для всех браузеров, только в /etc/config/vantage_theme"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:445
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Verdict map %s"
 msgstr "Карта вердиктов %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2295
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2386
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Version %s is available."
 msgstr "Доступна версия %s."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:180
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "View"
 msgstr "Просмотр"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2296
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "What's new"
 msgstr "Что нового"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:879
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Wireless"
 msgstr "Беспроводная сеть"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:454
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Wireless networks"
 msgstr "Беспроводные сети"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:818
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "available"
 msgstr "доступно"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1701
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "close"
 msgstr "закрыть"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:272
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "drops unmatched"
 msgstr "отбрасывает несовпавшие"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:272
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "drops unmatched %s"
 msgstr "отбрасывает несовпавшие %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:866
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:870
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "free"
 msgstr "свободно"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1699
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "navigate"
 msgstr "перейти"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:276
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "no bridge chains"
 msgstr "нет цепочек моста"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:291
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "no rules"
 msgstr "нет правил"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:322
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "on %s"
 msgstr "на %s"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:1700
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "open"
 msgstr "открыть"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:319
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "priority %d"
 msgstr "приоритет %d"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:813
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:823
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:827
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "reclaimable"
 msgstr "освобождаемое"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js:274
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "rules drop some"
 msgstr "правила отбрасывают часть"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:866
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:870
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "total"
 msgstr "всего"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:866
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:870
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "used"
 msgstr "занято"
 
-#~ msgid ""
-#~ "Once a day this browser reads the project's package list on GitHub Pages, "
-#~ "which shows GitHub this computer's IP address. For this browser only."
-#~ msgstr ""
-#~ "Раз в день этот браузер читает список пакетов проекта на GitHub Pages, из-"
-#~ "за чего GitHub видит IP-адрес этого компьютера. Только для этого браузера."
+#~ msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address. For this browser only."
+#~ msgstr "Раз в день этот браузер читает список пакетов проекта на GitHub Pages, из-за чего GitHub видит IP-адрес этого компьютера. Только для этого браузера."

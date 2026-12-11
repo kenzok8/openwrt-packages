@@ -8,7 +8,7 @@
 
 ![OpenWrt 25.12 and 24.10](https://img.shields.io/badge/OpenWrt-25.12%20%7C%2024.10-00B5E2?style=flat-square) ![LuCI theme + app](https://img.shields.io/badge/LuCI-theme%20%2B%20app-5a6472?style=flat-square) ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-3d8b40?style=flat-square)
 
-[Website](https://anothadev.github.io/luci-theme-vantage/) · [Install](#install) · [Screenshots](#screenshots) · [Changelog](CHANGELOG.md)
+[Website](https://anothadev.github.io/luci-theme-vantage/) · [Packages](#packages) · [Install](#install) · [Optional add-ons](#optional-add-ons) · [Screenshots](#screenshots) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -21,46 +21,63 @@
 <p align="center"><sub>The video and screenshots use recorded data with addresses and names
 replaced. The router and the larger access point are generated.</sub></p>
 
-## What you get
+## Packages
 
-Two packages that work together or alone: the theme doesn't need the
-dashboard, and the dashboard on its own works under any LuCI theme. A
-third, optional one adds your other access points to the dashboard, a
-fourth, optional and experimental, the traffic of devices that share a
-port, and a fifth, optional, a Tailscale tile.
+Five architecture-independent (`noarch`) OpenWrt packages that work on any
+target (MIPS, ARM, x86, …). The theme and dashboard work together or alone;
+the three add-ons are opt-in and depend on the dashboard.
+
+| Package | What it adds | Where to install | Status |
+|---|---|---|---|
+| `luci-theme-vantage` | Restyled LuCI theme, dark/light/auto mode, icon rail, command palette, login page | Router / AP | Stable |
+| `luci-app-vantage` | Live dashboard (`admin/dashboard`) and Firewall overview; works under any theme on its own | Router / AP | Stable |
+| `luci-app-vantage-aps` | Shows your other OpenWrt access points (SSIDs, clients, wired hosts) on the router's dashboard over SSH | **Router and each AP** | Stable |
+| `luci-app-vantage-traffic` | Per-device traffic behind shared ports/switches from kernel connection tracking | Router | Experimental |
+| `luci-app-vantage-tailscale` | Read-only Tailscale status tile (peers, addresses, routes, exit node, DERP, warnings) | Router (with `tailscaled`) | Stable |
+
+## What you get
 
 **The dashboard** (`luci-app-vantage`) is the page you land on after login.
 
 - **Health at a glance.** Six checks: uplink, CPU, memory, Wi-Fi, client
   signal and storage. Each gives a one-line reason, and clicking it opens
   the details.
-- **A live network path.** Your internet lines, this device, its radios
-  and SSIDs, and its wired ports, with packets that move at the real
-  uplink rate. Click anything for details. On a big network, **Compact**
-  under Customize makes every network, port and access point one line.
+- **A live network path.** Your internet lines, this device (including a
+  `+N more` summary of its IPv4 addresses on other networks such as guest,
+  VPN or VLANs), its radios and SSIDs, and its wired ports, with packets
+  that move at the real uplink rate. Click anything for details. On a big
+  network, **Compact** under Customize makes every network, port and access
+  point one line.
 - **Your other access points too** (optional add-on,
-  `luci-app-vantage-aps`). Pair each access point once and the router's
-  dashboard shows its SSIDs, clients and wired devices beside its own.
-  The router reads them over SSH with a key that can only fetch that
-  report; nothing is shared until you pair.
+  `luci-app-vantage-aps`). Pair each OpenWrt access point once under
+  **Network → Access points** and the router's dashboard draws them side by
+  side under the network path (with which port each is reached through, and
+  daisy-chained APs wired from their parent), listing their SSIDs, Wi-Fi
+  clients and wired devices beside its own. See
+  [Other access points](#other-access-points-luci-app-vantage-aps).
 - **Traffic per device, also behind a switch** (optional add-on
   `luci-app-vantage-traffic`, experimental). On a router, devices that
   share a port get the traffic that passes the router for each of them,
-  from the router's own connection tracking. No firewall rules.
+  from the router's own connection tracking. No firewall rules. See
+  [Per-device traffic](#per-device-traffic-luci-app-vantage-traffic).
 - **Your tailnet** (optional add-on `luci-app-vantage-tailscale`). A tile
-  with the router's Tailscale state as tailscaled reports it: its
+  with the router's Tailscale state as `tailscaled` reports it: its
   addresses, subnet routes, exit node, DERP region, peers online,
   warnings, the devices online with their addresses and the subnets
-  other devices route. Read-only.
+  other devices route. Read-only. See
+  [Tailscale tile](#tailscale-tile-luci-app-vantage-tailscale).
 - **Every client, by name.** Your alias, a name from DHCP, mDNS, WPS or
   reverse DNS, or else the vendor. You get signal, link rate, Wi-Fi
   generation, live traffic and an experience score that explains itself.
-  Wired devices are listed too, with their port and link speed, and a
-  device you named stays in the list while it's offline.
+  Wired devices are listed too, with their port, VLAN and link speed, and a
+  device you named stays in the list while it's offline. Sorting by Network
+  groups clients by network and VLAN; typing `vlan 3` in the filter finds
+  VLAN 3 wired devices; <kbd>F</kbd> focuses the filter.
 - **Live charts.** Five minutes of throughput for the uplink and every
-  radio, in the chart style you choose, plus radio cards, top talkers
-  (Wi-Fi clients, and wired devices that have a port to themselves, so a
-  router without Wi-Fi has them too) and a system tile.
+  radio, in the chart style you choose (with keyboard arrow-key scrubbing),
+  plus radio cards, top talkers (Wi-Fi clients, paired access points'
+  clients, and wired devices with a port to themselves, expanding up to ten
+  rows where the layout leaves room) and a system tile.
 - **WireGuard peers.** Where a tunnel is up, a tile lists its peers by
   name, with the time since their last handshake and their live traffic.
   For logins that may open LuCI's own WireGuard status.
@@ -70,15 +87,17 @@ port, and a fifth, optional, a Tailscale tile.
   for logins that may open LuCI's UPnP page.
 - **Every port.** On a device with two Ethernet ports or more, a tile
   shows each one: link and speed, live traffic, the wired devices behind
-  it and which port your internet line leaves through. Errors and drops
-  show up only where there are any. With `ethtool` installed, the ports
-  of a switch chip (DSA) also count what the chip forwards by itself.
+  it, optional port names and icons (e.g. "Upstairs access point") and
+  which port your internet line leaves through. Errors and drops show up
+  only where there are any. With `ethtool` installed, the ports of a DSA
+  switch chip also count what the chip forwards by itself; older `swconfig`
+  switches read their WAN port counters through `swconfig`.
 - **Firewall overview.** What's open from the internet, which zones reach
   which, and warnings for risky setups. Every item links to the LuCI page
   that changes it.
 - **Your own layout.** Drag, resize or hide tiles, with one layout per
-  screen size. With the Vantage theme, your layout and chart style are
-  saved on the router, so every browser matches.
+  screen size. With the Vantage theme, your layout, network path style and
+  chart style are saved on the router, so every browser matches.
 - **Tiles from other packages** (experimental). Another package can add a
   read-only tile of its own. The dashboard draws it in its own look and
   marks it with the package's id; see [`docs/TILES.md`](docs/TILES.md).
@@ -86,7 +105,8 @@ port, and a fifth, optional, a Tailscale tile.
   shows traffic in bits or bytes per second, can rate the router's own
   Wi-Fi clients and the hosts alone on a port every 2 seconds instead of
   5 (with per-device traffic, the hosts sharing a port too, where its
-  reads keep up), and its Low-power router mode asks for the slow parts
+  reads keep up), lets you keep motion running when the window is
+  unfocused, and its Low-power router mode asks for the slow parts
   only every 30 seconds and stops the motion.
 - **Text size.** Appearance has a Text size, 1× to 2×, that scales the
   whole page (text, controls, icons, the dashboard, the login page) for
@@ -116,9 +136,9 @@ or frameworks. The one exception is **Check for
 updates** under Appearance, and only when you click it, or once a day in
 a browser where you switch **Daily update check** on (off by default; it
 shows GitHub Pages your computer's IP address and the address you opened
-LuCI at). The dashboard's only writes are the names you give devices
-and their "Don't warn about its signal" marks, and it never reads Wi-Fi
-keys. See [Security](#security).
+LuCI at). The dashboard's only writes are the names you give devices and
+ports, plus a client's "Don't warn about its signal" mark, and it never
+reads Wi-Fi keys. See [Security](#security).
 
 ## Install
 
@@ -157,10 +177,85 @@ Log out of LuCI and back in, and the dashboard is your landing page. A
 fresh install switches to the theme for you. An upgrade keeps the theme
 you chose, and removing the theme switches LuCI back to Bootstrap.
 
-**[The install guide](docs/INSTALL.md)** covers the rest: requirements,
-verifying packages, installing just one of them, upgrades, uninstalling,
-building Vantage into your own firmware, troubleshooting, and a
-ready-made prompt for installing with a coding agent.
+**[The install guide](docs/INSTALL.md)** covers the rest: requirements
+(including browser versions and optional `ethtool` / `umdns`), verifying
+packages, installing just one package, optional add-ons, upgrades,
+uninstalling, building Vantage into your own firmware, troubleshooting, and
+a ready-made prompt for installing with a coding agent.
+
+## Optional add-ons
+
+All three add-ons are in the same signed repositories and GitHub releases as
+the theme and dashboard. Install them after `luci-app-vantage`, then log out
+of LuCI and back in (or reload the dashboard).
+
+### Other access points (`luci-app-vantage-aps`)
+
+Brings your other OpenWrt access points onto the router's dashboard: their
+radios, SSIDs, Wi-Fi clients and wired devices show alongside the router's
+own, in a side-by-side row under the network path, in the Clients table and
+in Top talkers.
+
+1. **Install on the router and on every access point** (each device needs
+   `luci-app-vantage` already):
+
+   ```sh
+   apk add luci-app-vantage-aps        # OpenWrt 25.12
+   opkg install luci-app-vantage-aps   # OpenWrt 24.10
+   ```
+
+2. **Pair each access point once** under **Network → Access points** in LuCI:
+   - On the **router**, open **Add an access point** and copy the router's code.
+   - On the **access point**, open **Let a router read this access point**,
+     paste the code, and copy the reply it generates.
+   - Back on the **router**, paste the reply and click **Add**.
+
+**Requirements and behaviour:**
+
+- The access point needs Dropbear SSH reachable from the router with root
+  key login allowed (OpenWrt's default) and an IPv4 address on `lan`; the
+  router needs `dbclient` (shipped with Dropbear).
+- Pairing adds a single restricted key to `/etc/dropbear/authorized_keys`
+  on the access point that can only run a read-only report command (no
+  shell, no port forwarding). Nothing is shared or polled until paired, and
+  the collector service (`vantage-collector`) only polls while a dashboard
+  or the pairing page is open.
+- If a paired AP's IPv4 address changes on the same network, the router
+  finds it again automatically via its MAC in DHCP leases / neighbours.
+- Unpair with **Remove** on the router and **Revoke** on the access point.
+  Full details (permissions, backups, sysupgrade, `ForceCommand` checks and
+  clean removal): [Other access points](docs/INSTALL.md#other-access-points-optional).
+
+### Per-device traffic (`luci-app-vantage-traffic`)
+
+Experimental add-on for routers. Devices sharing a port (behind a switch or
+an unpaired access point) get per-device traffic rates through the router,
+read from kernel connection tracking (`nf_conntrack`) with no firewall rules
+or background service.
+
+```sh
+apk add luci-app-vantage-traffic        # OpenWrt 25.12 (install on the router)
+opkg install luci-app-vantage-traffic   # OpenWrt 24.10
+```
+
+Counts routed traffic (not same-VLAN switch traffic); hardware flow
+offloading and `nlbwmon` counter resets can lower reported rates, which the
+device's details note. See
+[Per-device traffic](docs/INSTALL.md#per-device-traffic-optional-experimental).
+
+### Tailscale tile (`luci-app-vantage-tailscale`)
+
+Adds a read-only Tailscale tile to the dashboard showing the router's
+tailnet state from `tailscaled`'s local socket: online peers and addresses,
+advertised and peer subnet routes, exit node status, home DERP region and
+health warnings (never login URLs or keys). Does not install Tailscale.
+
+```sh
+apk add luci-app-vantage-tailscale        # OpenWrt 25.12 (install on the router)
+opkg install luci-app-vantage-tailscale   # OpenWrt 24.10
+```
+
+See [Tailscale tile](docs/INSTALL.md#tailscale-tile-optional).
 
 ## Screenshots
 
@@ -232,17 +327,19 @@ the [spec](docs/SPEC.md#6-security-requirements).
 
 - **The dashboard only reads.** Its permissions cover read methods. The
   one program they can start reads a switch's own port counters:
-  `ethtool -S` for the device's own DSA switch ports, where `ethtool` is
+  `ethtool -S` for the device's own linked DSA switch ports, where `ethtool` is
   installed, or `swconfig … get mib` for an older switch's WAN port, with
-  nothing from the browser on its command line. Its only writes are device names and a
-  device's "Don't warn about its signal" mark, both stored in
-  `/etc/config/vantage`, and an empty lock file in RAM while it reads
-  those counters.
+  nothing from the browser on its command line. Its only writes are device
+  and port names and a client's "Don't warn about its signal" mark, all
+  stored in `/etc/config/vantage`, and an empty lock file in RAM while it
+  reads those counters.
 - **Wi-Fi keys stay out.** Wireless settings come through Vantage's own
   plugin, which leaves out Wi-Fi keys, SAE passwords and RADIUS secrets.
-- **The theme writes one file.** Appearance, and the dashboard's layout
-  and chart style, go to `/etc/config/vantage_theme` and nowhere else. A
-  user without that permission keeps their picks in their own browser.
+- **The theme writes one file.** Appearance (colour mode, Text size,
+  backgrounds, speed units, client rates, Low-power router, unfocused
+  motion) and the dashboard's layout, path style and chart style go to
+  `/etc/config/vantage_theme` and nowhere else. A user without that
+  permission keeps their picks in their own browser.
 - **Other access points are opt-in.** The optional `luci-app-vantage-aps`
   is the one part that does more than read: pairing creates the router's
   own SSH key and, on an access point, adds that key to Dropbear limited
@@ -294,14 +391,19 @@ behaviour, tracked in [`docs/luci-contract.md`](docs/luci-contract.md).
 | 25.12 | Built with the 25.12 SDK and tested |
 | 24.10 | Signed `.ipk` packages, built with the 24.10 SDK and tested on a 24.10.8 router without Wi-Fi ([install](docs/INSTALL.md#openwrt-2410)) |
 
+Browsers: Chrome or Edge 117+, Firefox 121+, Safari 16.2+ (modern CSS:
+`:has()`, `color-mix()`, container range queries, subgrid).
+
 ## Languages
 
 Vantage is available in English, Simplified Chinese (dashboard
 translation by [@ntbowen](https://github.com/ntbowen)), Russian
 ([@akorshun](https://github.com/akorshun)) and German
 ([@bakaranadnan-a11y](https://github.com/bakaranadnan-a11y)). Each language
-installs as its own packages, for example
-`apk add luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn`; see
+installs as its own packages (one per Vantage package you have), for example
+`apk add luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn` (and
+`luci-i18n-vantage-aps-<lang>`, `luci-i18n-vantage-traffic-<lang>`,
+`luci-i18n-vantage-tailscale-<lang>` for the add-ons); see
 [Languages](docs/INSTALL.md#languages) in the install guide.
 
 Translations are very welcome. In a fork, run
@@ -334,6 +436,19 @@ values, which is how the screenshots were made.
 node dev/replay/server.js --mirror ../vantage-mirror --port 8106 --demo \
     --theme-dir luci-theme-vantage/htdocs/luci-static/vantage --theme vantage \
     --app-dir luci-app-vantage
+```
+
+Add `--app-dir luci-app-vantage-aps` and synthetic flags (`--aps`,
+`--traffic`, `--wg`, `--upnp`, `--tiles`) to exercise the add-ons and
+optional tiles; see [`dev/replay/README.md`](dev/replay/README.md).
+
+Run the local test, i18n and security suite in one command, or run the
+self-contained real-browser E2E & geometry checks (no router recording or
+rootfs required):
+
+```sh
+./dev/verify.sh
+node dev/e2e/run.js
 ```
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) has the setup and the checks to run,

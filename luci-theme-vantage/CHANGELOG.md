@@ -7,6 +7,65 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## 1.3.4 - 2026-12-11
+
+- **Network path: access points side by side.** Paired access points
+  are drawn in a row of their own under the path, side by side, each
+  with its networks and their clients under its card, instead of one
+  under another in the right-hand column; with more than one, the path
+  is shorter. One plugged into another comes right after it, wired from
+  it. On a phone and in the compact path they stay as they were. Where
+  the cards are narrow, as with three or more in a row, their clients'
+  addresses are left out; the clients' details have them.
+- **Network path: a shorter card for an access point** (#233, #228,
+  [@Avinava](https://github.com/Avinava)). It has its name, its address
+  and client counts in one line, and its rate; its uptime moved to the
+  tooltip. It also says which port of the router it is reached through
+  ("via lan1"). A port named as an access point's no longer looks like
+  a second one while a paired access point is on it.
+- **Network path: cards that say more** (#239, #240, #241, #242, #243,
+  [@Avinava](https://github.com/Avinava)). A network with a weak client
+  says so beside its count ("2 clients · 1 weak"), and a paired access
+  point's networks have their signal dots. Wi-Fi and wired cards carry a
+  small icon in their corner, and the Wired card is titled. A named port
+  that several devices share shows which port it is ("lan1 · 2
+  devices"). Radios and the Wired card show their rate both ways. The
+  gateway's "No default route" wraps instead of being cut.
+- **Dashboard: Top talkers fills its tile** (#230,
+  [@hrw](https://github.com/hrw)). Where the layout makes the tile
+  taller than its three rows, beside a tall one for instance, the rest
+  of it was empty. It now lists as many devices as fit there, up to
+  ten; the tile and the page keep their size. A row reached with the
+  keyboard keeps the focus when the tile refreshes.
+- **Clients list: filter by VLAN** (#232,
+  [@ok8688](https://github.com/ok8688)). Typing "vlan 3" in the filter
+  lists the wired devices tagged VLAN 3.
+- **UPnP tile: there from the start** (#205,
+  [@VIKINGYFY](https://github.com/VIKINGYFY)). The tile came with the
+  UPnP app's first answer, so where that answer took more than two
+  seconds the dashboard opened without it, and it turned up some
+  seconds or minutes later, again after every reload. It is now there
+  when the page opens and says "Reading the port maps…" until the
+  answer is in, and shows a late answer as it comes in, not up to five
+  seconds later.
+- **Access points add-on: no timers left behind** (#234,
+  [@Avinava](https://github.com/Avinava)). While the dashboard was open
+  the router's service kept a used timer every two seconds, until it
+  was restarted.
+- **Switch counters: skip ports without a link** (#237,
+  [@Avinava](https://github.com/Avinava)). With `ethtool` installed, the
+  router no longer runs it for a port without a link: less work at each
+  refresh.
+- **Wired clients: less work on a crowded network** (#244,
+  [@Avinava](https://github.com/Avinava)). With more than 512
+  addresses on its bridges, the router read the whole table at every
+  refresh. It now reads it every 30 seconds, so the wired list there
+  can be that old.
+- **Dashboard: less work on every poll and chart paint** (#235, #236,
+  [@Avinava](https://github.com/Avinava); #238). The Clients list
+  changes only what is new in a row, so text selected there stays
+  selected, and the throughput chart builds its time axis once.
+
 ## 1.3.3 - 2026-12-08
 
 - **Theme: Text size under Appearance** (#208,
