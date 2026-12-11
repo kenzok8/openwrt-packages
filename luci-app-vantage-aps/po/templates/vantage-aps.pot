@@ -1,437 +1,427 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:138
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "%d days ago"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:137
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "%d h ago"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:136
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "%d min ago"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:198
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "%d routers can already read this access point. Revoke one first."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:135
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "%d s ago"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:720
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "%s will no longer be able to read this access point, from its next fetch on."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:516
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "%s will no longer show on this dashboard. Its access point keeps this router's key until you revoke it there."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:129
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "%s, SSH port %d"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:174
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "A Dropbear listener on this device runs a command of its own for every login (ForceCommand in /etc/config/dropbear). The routers below are still let in, and through that listener their keys run that command as root instead of the report. Remove the command, or revoke the routers."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:672
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "A router you let in can fetch this device's report (its Wi-Fi networks, clients and wired hosts) over SSH, and nothing else."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:629
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Access point %s, SSH port %d."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:629
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Access point %s."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:371
-#: luci-app-vantage-aps/root/usr/share/luci/menu.d/luci-app-vantage-aps.json:3
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+#: luci-app-vantage-aps/root/usr/share/luci/menu.d/luci-app-vantage-aps.json
 msgid "Access points"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:444
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Access points on this dashboard"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:565
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Add access point"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:442
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:566
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Add an access point"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:563
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Address of the access point"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:450
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "An access point's SSH must be on and reachable from this device; this page cannot pair one that is not."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:548
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:581
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:740
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Cancel"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:573
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Check the address"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:184
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Check the reply and the address: the address must be an IPv4 or IPv6 address, without a port."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:291
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Copied"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:417
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Copy"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:736
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Copy this access point's reply"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:568
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Copy this router's code"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:347
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Could not read the pairing state. Reload the page; if that does not help, reinstall luci-app-vantage-aps."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:742
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Done"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:161
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Dropbear has no Ed25519 host key yet, so pairing is off. Restarting Dropbear creates one."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:160
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Dropbear's settings on this device (root login off, a forced command or its own host key files) keep a router from reading it, so pairing is off."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:158
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Dropbear, the SSH server routers read this device through, is not installed, so pairing is off."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:162
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Dropbear, the SSH server, is not running, so pairing is off. Start it under System → Startup."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:668
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "For a router you already let in: paste it there, under Add an access point."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:597
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Getting this router's code…"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:144
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "It answered with another SSH host key than the one paired. If it was reset or reinstalled, remove it and pair it again."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:151
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "It could not be read."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:147
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "It did not answer in time."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:145
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "It refused this router's key: it was probably revoked there. Pair it again to read it."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:148
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "It sent a report this router cannot read. Update Vantage on it."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:712
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Its SSH key"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:663
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:743
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Let a router read this access point"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:733
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Let the router read"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:471
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "No access points yet. Add one to see its clients on this dashboard."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:273
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:282
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "No live state"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:696
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "No router can read this access point."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:696
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Not known while this device's SSH keys cannot be read."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:470
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Not known while this router's list of access points (/etc/vantage/aps.json) cannot be read."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:280
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Not reporting"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:278
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Offline"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:278
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Offline, last report %s"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:570
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "On the access point, open Network → Access points and paste it under “Let a router read this access point”."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:372
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Pair access points with a router so its dashboard shows their Wi-Fi and wired clients. Both need Vantage; nothing is shared until a code is pasted on each."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:441
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Paired access points"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:737
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Paste it on the router, in the form that showed its code."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:572
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Paste the access point's reply"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:744
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Paste the router's code"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:501
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:517
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Remove"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:500
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Remove %s"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:515
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Remove access point"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:276
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Reporting"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:276
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Reporting, %s"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:708
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:721
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Revoke"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:707
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Revoke %s"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:719
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Revoke router"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:776
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Router %s."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:662
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:673
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Routers that can read this access point"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:166
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "SSH on this device is not ready for pairing."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:291
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Select and copy it"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:667
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Show this access point's reply again"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:197
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "That is not a router's code. Copy the whole line from the router, starting with vantage-router."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:185
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "That is not an access point's reply. Copy the whole line from the access point, starting with vantage-ap."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:186
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "That is this device's own reply. Paste the reply of the access point you want to add."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:191
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The access point could not be added."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:221
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The access point is removed, but this device could not shut down the service that read it. Try again."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:181
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The access point is saved, but this device could not set up the service that reads it. Try again."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:560
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The access point's reply"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:213
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:224
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The device did not do it. Reload the page and try again."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:498
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The network it was paired on: this router looks for it there when its address changes"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:229
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The request failed: %s"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:201
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The router could not be let in."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:731
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The router shows it under Network → Access points → Add an access point."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:729
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "The router's code"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:187
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This access point is already on this dashboard."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:665
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:734
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This access point's reply"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:188
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This dashboard already reads %d access points. Remove one first."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:212
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This device could not make its SSH key. Try again."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:190
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This device could not save the access point. Try again."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:223
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This device could not save the change. Try again."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:200
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This device could not update its SSH keys. Try again."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:164
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This device has no IPv4 address on its lan interface for a router to reach it at, so pairing is off."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:206
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This device has no SSH client (dbclient), so it cannot read access points."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:445
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This device reads each access point over SSH and shows it on its dashboard."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:159
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This device's Dropbear ignores key restrictions; letting a router in would give it full access, so pairing is off."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:163
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This device's SSH keys (/etc/dropbear/authorized_keys) cannot be read, or are larger than 256 KiB. Which routers can read this device is not known, so pairing is off."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:631
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This does not look like an access point's reply yet."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:630
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This is a router's code: paste it on the access point instead."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:775
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This is an access point's reply: paste it on the router instead."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:146
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This router cannot connect to it. Check that it is on and that its SSH port is reachable from here."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:189
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This router has no key yet. Close this form and open it again to make one."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:557
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This router's code"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:199
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "This router's key is already in this device's SSH keys, added by hand. Remove it under System → Administration → SSH-Keys first."
 msgstr ""
 
-#: luci-app-vantage-aps/root/usr/share/rpcd/acl.d/luci-app-vantage-aps.json:11
+#: luci-app-vantage-aps/root/usr/share/rpcd/acl.d/luci-app-vantage-aps.json
 msgid "Vantage access points: pair this device with others over SSH (luci.vantage.pair). As a router: creates this device's own SSH key for reading access points, keeps the paired ones in /etc/vantage and starts the collector service. As an access point: adds or removes a router's key in /etc/dropbear/authorized_keys, limited to the read-only report command. Whoever holds this group can let a router read this device: give it to administrators only"
 msgstr ""
 
-#: luci-app-vantage-aps/root/usr/share/rpcd/acl.d/luci-app-vantage-aps.json:3
+#: luci-app-vantage-aps/root/usr/share/rpcd/acl.d/luci-app-vantage-aps.json
 msgid "Vantage dashboard: the access points this router is paired with (vantage.collector report: their SSIDs, stations and wired hosts). Whoever holds this group sees the clients of those access points, and each call makes the router's collector log in to them over SSH for their read-only report. Not part of the dashboard's own group: grant it with luci-app-vantage to a login that may see the access points too"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:149
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Vantage's access point add-on is not installed on it. Install luci-app-vantage-aps there again."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:277
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Waiting for its first report"
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:575
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Where this router reaches it. Change it only if the access point's own address is not reachable from here."
 msgstr ""
 
-#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js:499
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "network %s"
 msgstr ""

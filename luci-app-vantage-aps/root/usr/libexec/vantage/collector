@@ -305,6 +305,8 @@ function fetch(a) {
 	}
 
 	s.timer = uloop.timer(TIMEOUT_S * 1000, () => {
+		// the event loop keeps a timer until it is cancelled, fired or not
+		s.timer.cancel();
 		s.timer = null;
 
 		if (s.busy) {
@@ -320,6 +322,7 @@ function tick() {
 	load();
 
 	if (viewed == null || t - viewed > VIEW_S) {
+		ticker.cancel();
 		ticker = null;
 		return;
 	}
@@ -331,7 +334,8 @@ function tick() {
 			fetch(a);
 	}
 
-	ticker = uloop.timer(TICK_MS, tick);
+	// one timer while someone looks, armed again, never made anew
+	ticker.set(TICK_MS);
 }
 
 function snapshot() {
@@ -386,6 +390,7 @@ if (!ubus || !ubus.publish('vantage.collector', {
 					s.wait = !!s.error;
 				}
 
+				ticker = uloop.timer(TICK_MS, tick);
 				tick();
 			}
 
