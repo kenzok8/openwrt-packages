@@ -954,7 +954,9 @@ return baseclass.extend({
 	   refuses it, counting what it gave in clients, wired and rate (0 and
 	   null here); build() adds parent ({ id, name, port } of the access
 	   point it is plugged into, or null) and depth, and lists each under
-	   its parent. No reply (a failed call, nothing paired): [] */
+	   its parent; and port, the device of this one it is heard on where
+	   it is reporting and has no parent, or null (not heard on a wired
+	   port, or through a line to the internet). No reply (a failed call, nothing paired): [] */
 	collectorAps: function(reply) {
 		var self = this, out = [], ids = Object.create(null), total = 0;
 		function unicast(v) {
@@ -2203,6 +2205,18 @@ return baseclass.extend({
 			for (var p = a.parent && apOf[a.parent.id], n = 0; p && n < aps.length; p = p.parent && apOf[p.parent.id], n++) if (p === a) return true;
 			return false;
 		}).forEach(function(a) { a.parent = null; });
+		/* where the path says it is reached. Under a parent that place is
+		   the parent's; through a line's port, or maybe the gateway's own
+		   wire, it is upstream of this device. Not linePorts: the network
+		   the uplink falls back to while every line is down is no line */
+		var outPorts = Object.create(null);
+		uplinks.forEach(function(u) {
+			if (u.defaultRoute !== false) [ u.port, u.dev, u.l3dev, u.statsDev ].forEach(function(n) { if (typeof n === 'string') outPorts[n] = true; });
+		});
+		aps.forEach(function(a) {
+			var p = portOf[a.id];
+			a.port = p && !a.parent && !outPorts[p] && !maybeGw[a.mac] ? p : null;
+		});
 		var tree = [];
 		(function under(id, depth) {
 			aps.forEach(function(a) {

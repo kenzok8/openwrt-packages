@@ -290,7 +290,8 @@ function mount(host, band, style, opts) {
 		var ox = hr.left + host.clientLeft, oy = hr.top + host.clientTop;
 		unit = unitPx() || 1;
 		env.w = host.clientWidth / unit; env.h = host.clientHeight / unit;
-		env.box = { t: Math.max(0, (br.top - oy) / unit), b: Math.min(env.h, (br.bottom - oy) / unit) };
+		var held = !!(host.classList && host.classList.contains('vt-held') && br.bottom > br.top);
+		env.box = { t: Math.max(0, (br.top - oy) / unit), b: held ? env.h : Math.min(env.h, (br.bottom - oy) / unit) };
 		if (originEl) {
 			var r = originEl.getBoundingClientRect();
 			env.origin = { x: (r.left + r.width / 2 - ox) / unit, y: (r.top + r.height / 2 - oy) / unit };

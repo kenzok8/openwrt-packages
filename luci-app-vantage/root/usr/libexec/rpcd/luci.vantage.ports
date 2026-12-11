@@ -41,6 +41,10 @@
 //              { error: 'failed' }  ETHTOOL failed, or printed something
 //                    else, or more than MAX_OUT bytes
 //              { error: 'time' }  not read: BUDGET_MS were over
+//              { error: 'no-link' }  not read: its carrier is 0, no cable
+//                    or no link, so the chip's counters for it have not
+//                    moved; one whose carrier cannot be read (a port that is
+//                    set down) is read as before
 //     switches  only on a device without a DSA port: the WAN ports of
 //            its swconfig switches (#166), those /etc/board.json gives
 //            the role wan, by switch name and port number, MAX_PORTS at
@@ -338,7 +342,12 @@ function counters() {
 	for (let name in d.found) {
 		let at = now_ms();
 
-		ports[name] = (at - t0 < BUDGET_MS) ? { ...read_port(name), at } : { error: 'time', at };
+		// no link: its counters cannot have moved, and ethtool would hold
+		// rtnl to read them
+		if (readfile(NET + '/' + name + '/carrier', 2) === '0\n')
+			ports[name] = { error: 'no-link', at };
+		else
+			ports[name] = (at - t0 < BUDGET_MS) ? { ...read_port(name), at } : { error: 'time', at };
 	}
 
 	return { v: 1, state: 'ok', took: now_ms() - t0, more: d.more, ports };

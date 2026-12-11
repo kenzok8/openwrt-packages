@@ -28,7 +28,9 @@
 //              so it is taken again only when sysfs brforward, read every
 //              call, shows a host arrive, leave or change port, or after
 //              FDB_DUMP_S; in between, the last dump's hosts with
-//              brforward's times since heard. Where a port is a VLAN on a swconfig switch
+//              brforward's times since heard (over FDB_PARSE records,
+//              which are then only counted, with the dump's own times
+//              until FDB_DUMP_S). Where a port is a VLAN on a swconfig switch
 //              (eth1.1), also which switch ports that VLAN has
 //              (switches): from /etc/board.json (the CPU port's network
 //              device, the ports' roles) and the switch_vlan sections of
@@ -148,7 +150,7 @@ const NET = '/sys/class/net';
 const FDB_LIMIT = 4096;           // forwarding entries, all bridges together, before wired() lists none
 const FDB_ENTRY = 16;             // sizeof(struct __fdb_entry), brforward's record
 const FDB_DUMP_S = 30;            // the netlink dump at least this often (VLANs, static entries)
-const FDB_PARSE = 512;            // brforward records read one by one, all bridges; above: the dump each call
+const FDB_PARSE = 512;            // brforward records read one by one, all bridges; above: a dump each FDB_DUMP_S
 const NEIGH_FRESH_S = 300;        // a neighbour confirmed longer ago is not listed (a bridge forgets a host after as long)
 const NETWORK = 'network';        // read only, by switches(): switch_vlan sections
 const BOARD = '/etc/board.json';
@@ -843,7 +845,8 @@ function netdev(v) {
 }
 
 // The last netlink dump: { at, sig, hosts } (at: monotonic seconds; sig:
-// the brforward identity it was taken with), and the byte order of
+// the brforward identity it was taken with, null where the bridges held
+// more than FDB_PARSE records), and the byte order of
 // brforward's ageing field (the host's: true little-endian), learned
 // from the first dump that pairs a record with a time since heard.
 // rpcd keeps this module, these with it, between calls.
@@ -861,8 +864,9 @@ let fdb_le = null;
 // youngest of a MAC there more than once (on several VLANs); multi: a
 // MAC on two ports of one bridge, whose ages one key cannot tell apart.
 // Over FDB_PARSE records between them, { sig: null }: the records are
-// only counted, as before, and the caller dumps (a host making up
-// addresses near FDB_LIMIT must not make every call parse them all)
+// only counted, as before (a host making up addresses near FDB_LIMIT
+// must not make every call parse them all), and the caller keeps its
+// last dump for FDB_DUMP_S
 function bridge_table() {
 	let left = FDB_LIMIT * FDB_ENTRY;
 	let sig = '', ages = {}, ports = {}, multi = false, tables = [];
@@ -924,8 +928,12 @@ function wired() {
 	let now = clock(true)?.[0] ?? 0;
 
 	// the same hosts on the same ports: the last dump's, heard as now
-	// (not when a MAC sits on two ports: each row's own time is the dump's)
-	if (fdb_last && tb.sig != null && !tb.multi && fdb_last.sig === tb.sig && now - fdb_last.at < FDB_DUMP_S)
+	// (not when a MAC sits on two ports: each row's own time is the dump's).
+	// Crowded both times (sig null: nothing tells whether they moved): the
+	// last dump's too, as it was, so that a host making up a few hundred
+	// addresses cannot make every call dump the table in rpcd, which on a
+	// DSA switch reads the chip's own table as well, under the kernel's lock
+	if (fdb_last && !tb.multi && fdb_last.sig === tb.sig && now - fdb_last.at < FDB_DUMP_S)
 		return map(fdb_last.hosts, h => {
 			let a = (h.seen != null && fdb_le != null) ? tb.ages[h.bridge + '|' + h.mac] : null;
 

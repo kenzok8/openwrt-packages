@@ -13,6 +13,12 @@
 'require vantage.layout as layout';
 'require vantage.wires as wires';
 'require vantage.backdrop as backdrop';
+'require vantage.kit as kit';
+'require vantage.grid as grid';
+'require vantage.hero as hero';
+'require vantage.chart as chart';
+'require vantage.clients as clients';
+'require vantage.drawer as drawer';
 
 /* Vantage dashboard (luci-app-vantage): a live, read-only overview of the
    device, its uplink, radios, SSIDs and stations. The only write is the
@@ -90,7 +96,8 @@ var GONE_KEEP_MS = 5 * 60 * 1000;     /* disconnected stations stay listed */
 var COPIED_MS = 2000;                 /* a Copy button reads "Copied" this long */
 var PORT_HOSTS = 12;                  /* wired hosts a port's drawer lists; the Clients list has them all */
 var NETS_SHOWN = 16;                  /* networks the device's details list, and addresses its node opens to */
-var TALKERS = 3;                      /* top talkers shown; the tile keeps room for all */
+var TALKERS = 3;                      /* top talkers the tile keeps room for */
+var TALKERS_MAX = 10;                 /* and shows at most, where the layout makes it taller (fitTalkers) */
 var SWITCH_MS = 30 * 1000;            /* LuCI runs swconfig for each switch's link state: at most this often */
 /* how long a poll waits for the paired access points' report (the add-on's
    collector) before it goes on without this call's answer: under POLL_S,
@@ -147,7 +154,7 @@ var UPNP_MS = 30 * 1000;
 var UPNP_SLOW_MS = 1000;
 var UPNP_ROWS = 6;                    /* maps the tile lists before "+n more" */
 /* how long a poll waits for it (askUpnp), as for a switch chip's
-   counters: a slow answer holds up no poll, and is the next one's */
+   counters: a slow answer holds up no poll, and is shown as it comes in */
 var UPNP_WAIT_MS = 2 * 1000;
 /* Provider tiles (#129): tiles another package fills with data, never
    with markup or script. A provider is the ubus object vantage.tile.<id>
@@ -169,7 +176,7 @@ var TILE_SLOW_MS = 500;
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
-var VERSION = '1.3.3';                /* this package's, as its Makefile has it (tests/version.test.js) */
+var VERSION = '1.3.4';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
 var HOSTAPD_OBJ = /^[A-Za-z0-9_.-]{1,64}$/;
 
@@ -348,9 +355,6 @@ function slowWait(took, slow) {
 /* versioned as LuCI versions its scripts (LuCI's version and the time
    packages last changed, from its script tag): kept by the browser until
    a package changes, so the new view never meets a cached app.css */
-/* Pixels per unit of length: the numbers here (a wire's corner, a width
-   that picks the layout) are in the stylesheet's units (layout.unit) */
-function unitPx() { return layout.unit(); }
 
 var cssPromise = null;
 function loadCss() {
@@ -364,10 +368,6 @@ function loadCss() {
 		if (window.vantageText) window.vantageText.adopt(sheet);
 	}).catch(function() {});
 	return cssPromise;
-}
-
-function reducedMotion() {
-	return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 /* an animation's iteration length in ms, 0 when unknown */
@@ -394,387 +394,41 @@ function stepAnim(x, dt) {
 	x.a.currentTime = t;
 }
 
-/* is the page rendered by the Vantage theme (L.env.media '/luci-static/vantage')? */
-/* the media path of the Vantage theme ('/luci-static/vantage'). Not a
-   literal after `return`, and no slash-star in it: LuCI's jsmin takes
-   both for a division and a comment, and the minified view stops parsing */
-var VANTAGE_MEDIA = /(^|[/])vantage[/]*$/;
-function vantageTheme() {
-	var media = L.env.media || '';
-	return VANTAGE_MEDIA.test(media);
-}
-
-/* ------------------------------------------------------------- SVG kit */
-
-var ICONS = {
-	filter: [ 'M4 5.5h16l-6.2 7.3v5.2l-3.6 1.8v-7Z' ],
-	globe: [ 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z', 'M3.4 9.2h17.2M3.4 14.8h17.2', 'M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9Z' ],
-	ap: [ 'M4.5 15h15a1.5 1.5 0 0 1 1.5 1.5v1.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18v-1.5A1.5 1.5 0 0 1 4.5 15Z', 'M7 17.25h.01', 'M8.6 10.6a4.8 4.8 0 0 1 6.8 0', 'M6.1 8.1a8.4 8.4 0 0 1 11.8 0', 'M11.3 12.9a1 1 0 0 1 1.4 0' ],
-	radio: [ 'M12 12.5v8', 'M8.5 20.5h7', 'M9.2 8.7a4 4 0 0 0 0 5.6', 'M14.8 8.7a4 4 0 0 1 0 5.6', 'M6.4 5.9a8 8 0 0 0 0 11.2', 'M17.6 5.9a8 8 0 0 1 0 11.2', 'M12 10.3a1.2 1.2 0 1 1 0 2.4a1.2 1.2 0 1 1 0-2.4Z' ],
-	wifi: [ 'M3.3 9.4a12.3 12.3 0 0 1 17.4 0', 'M6.3 12.4a8 8 0 0 1 11.4 0', 'M9.3 15.4a3.8 3.8 0 0 1 5.4 0', 'M12 18.6h.01' ],
-	cpu: [ 'M7.5 6h9A1.5 1.5 0 0 1 18 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 16.5v-9A1.5 1.5 0 0 1 7.5 6Z', 'M10 10h4v4h-4z', 'M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3' ],
-	memory: [ 'M4 7.5h16a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z', 'M7 16.5v2.5M11 16.5v2.5M15 16.5v2.5M19 16.5v2.5', 'M6.5 10.5h3v3h-3zM10.5 10.5h3v3h-3zM14.5 10.5h3v3h-3z' ],
-	disk: [ 'M4.5 6.5c0-1.4 3.4-2.5 7.5-2.5s7.5 1.1 7.5 2.5v11c0 1.4-3.4 2.5-7.5 2.5s-7.5-1.1-7.5-2.5z', 'M4.5 6.5c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5', 'M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5' ],
-	/* an Ethernet jack, front on */
-	port: [ 'M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-3v2.5h-8V16.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5Z', 'M8 9v2.5M10.67 9v2.5M13.33 9v2.5M16 9v2.5' ],
-	signal: [ 'M5 19.5v-3', 'M9.5 19.5v-6.5', 'M14 19.5v-10', 'M18.5 19.5v-14' ],
-	down: [ 'M12 5v14', 'M6.5 13.5 12 19l5.5-5.5' ],
-	up: [ 'M12 19V5', 'M6.5 10.5 12 5l5.5 5.5' ],
-	close: [ 'M6.5 6.5l11 11M17.5 6.5l-11 11' ],
-	search: [ 'M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12Z', 'M15 15l4.5 4.5' ],
-	chevron: [ 'M9.5 6l6 6-6 6' ],
-	check: [ 'M5 12.5l4.5 4.5L19 7.5' ],
-	warn: [ 'M10.3 4.6 3 17.5A2 2 0 0 0 4.7 20.5h14.6A2 2 0 0 0 21 17.5L13.7 4.6a2 2 0 0 0-3.4 0Z', 'M12 9.5v4.5', 'M12 17h.01' ],
-	err: [ 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z', 'M9 9l6 6M15 9l-6 6' ],
-	info: [ 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z', 'M12 11v5.5', 'M12 7.8h.01' ],
-	pencil: [ 'M4.5 19.5h4l10-10-4-4-10 10z', 'M13 7l4 4' ],
-	lock: [ 'M6.5 11h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3' ],
-	unlock: [ 'M6.5 11h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z', 'M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2' ],
-	users: [ 'M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7Z', 'M2.5 20c.8-3.4 3.3-5.5 6.5-5.5s5.7 2.1 6.5 5.5', 'M16 4.3a3.5 3.5 0 0 1 0 6.4', 'M18 14.8c1.8.8 3 2.6 3.5 5.2' ],
-	pulse: [ 'M3 12h4l2.5-6 5 12 2.5-6H21' ],
-	phone: [ 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3Z', 'M11 18h2' ],
-	laptop: [ 'M5.5 5.5h13a1 1 0 0 1 1 1v8.5h-15V6.5a1 1 0 0 1 1-1Z', 'M2.5 18.5h19l-1.5-3.5h-16z' ],
-	tablet: [ 'M6.5 3h11A1.5 1.5 0 0 1 19 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3Z', 'M11 18h2' ],
-	desktop: [ 'M4.5 4.5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z', 'M9 20h6', 'M12 15.5V20' ],
-	tv: [ 'M4 6h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z', 'M8 20.5h8' ],
-	speaker: [ 'M7.5 3h9A1.5 1.5 0 0 1 18 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3Z', 'M12 7h.01', 'M12 11a3 3 0 1 0 0 6a3 3 0 1 0 0-6Z' ],
-	printer: [ 'M7 8V3.5h10V8', 'M7 16.5H4.5A1.5 1.5 0 0 1 3 15V9.5A1.5 1.5 0 0 1 4.5 8h15A1.5 1.5 0 0 1 21 9.5V15a1.5 1.5 0 0 1-1.5 1.5H17', 'M7 13h10v7.5H7z' ],
-	camera: [ 'M4.5 7.5h3l1.5-2h6l1.5 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z', 'M12 10a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4Z' ],
-	console: [ 'M7.5 8h9a4.5 4.5 0 0 1 4.5 4.5v.5a3.5 3.5 0 0 1-6.3 2.1L14 14h-4l-.7 1.1A3.5 3.5 0 0 1 3 13v-.5A4.5 4.5 0 0 1 7.5 8Z', 'M7.5 10.5v3M6 12h3', 'M15.5 11.5h.01M17.5 13h.01' ],
-	watch: [ 'M8.5 6h7A1.5 1.5 0 0 1 17 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 16.5v-9A1.5 1.5 0 0 1 8.5 6Z', 'M9 6l.5-3h5l.5 3M9 18l.5 3h5l.5-3' ],
-	iot: [ 'M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z' ],
-	router: [ 'M4.5 13h15a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Z', 'M7 16h.01M10 16h.01', 'M8 13 6 6.5M16 13l2-6.5' ],
-	device: [ 'M7 3.5h10A1.5 1.5 0 0 1 18.5 5v14a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z', 'M10 17.5h4', 'M9 7.5h6' ],
-	layout: [ 'M4.5 4.5h6v7h-6zM13.5 4.5h6v4h-6zM13.5 11.5h6v8h-6zM4.5 14.5h6v5h-6z' ],
-	grip: [ 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01' ],
-	left: [ 'M14.5 6l-6 6 6 6' ],
-	plus: [ 'M12 5.5v13M5.5 12h13' ],
-	minus: [ 'M5.5 12h13' ],
-	hide: [ 'M3.5 12s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6Z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z', 'M4.5 19.5l15-15' ],
-	/* a way in from outside: an arrow into a box (UPnP's port maps) */
-	enter: [ 'M3.5 12h10', 'M10 8.5l3.5 3.5-3.5 3.5', 'M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h7.5A1.5 1.5 0 0 1 20 5v14a1.5 1.5 0 0 1-1.5 1.5H11A1.5 1.5 0 0 1 9.5 19v-2' ]
-};
-
-function svgRoot(cls, viewBox) {
-	var s = document.createElementNS(SVGNS, 'svg');
-	s.setAttribute('class', cls);
-	s.setAttribute('viewBox', viewBox);
-	s.setAttribute('aria-hidden', 'true');
-	s.setAttribute('focusable', 'false');
-	return s;
-}
-
-function svgPath(d, cls) {
-	var p = document.createElementNS(SVGNS, 'path');
-	p.setAttribute('d', d);
-	if (cls) p.setAttribute('class', cls);
-	return p;
-}
-
-function svgRect(x, y, w, h, rx, cls) {
-	var r = document.createElementNS(SVGNS, 'rect');
-	r.setAttribute('x', String(x));
-	r.setAttribute('y', String(y));
-	r.setAttribute('width', String(w));
-	r.setAttribute('height', String(h));
-	r.setAttribute('rx', String(rx));
-	if (cls) r.setAttribute('class', cls);
-	return r;
-}
-
-function icon(name, cls) {
-	var s = svgRoot('vt-ico' + (cls ? ' ' + cls : ''), '0 0 24 24');
-	var list = Object.prototype.hasOwnProperty.call(ICONS, name) ? ICONS[name] : ICONS.device;
-	list.forEach(function(d) { s.appendChild(svgPath(d)); });
-	return s;
-}
-
-/* four rising bars, `bars` of them lit, coloured by level */
-function signalGlyph(sig) {
-	var s = svgRoot('vt-sig vt-lvl-' + sig.level, '0 0 20 16');
-	for (var i = 0; i < 4; i++)
-		s.appendChild(svgRect(1 + i * 5, 12 - i * 3.5, 3.4, 3 + i * 3.5, 1, i < sig.bars ? 'vt-sig-on' : 'vt-sig-off'));
-	return s;
-}
-
-/* vertical fade for area fills: the series colour (--vt-sc) at the
-   chart fill opacity at the top, transparent at the baseline (flip: an
-   area hanging down from its baseline). cls goes on the gradient, which
-   takes --vt-sc from where it sits, not from the area using it. Returns
-   the paint reference for the fill attribute. */
-var gradSeq = 0;
-function fadeFill(svg, flip, cls) {
-	var id = 'vt-fade-' + (++gradSeq);
-	var defs = document.createElementNS(SVGNS, 'defs');
-	var lg = document.createElementNS(SVGNS, 'linearGradient');
-	lg.setAttribute('id', id);
-	if (cls) lg.setAttribute('class', cls);
-	lg.setAttribute('x1', '0'); lg.setAttribute('y1', flip ? '1' : '0');
-	lg.setAttribute('x2', '0'); lg.setAttribute('y2', flip ? '0' : '1');
-	[ [ '0', 'vt-fade-top' ], [ '1', 'vt-fade-end' ] ].forEach(function(st) {
-		var stop = document.createElementNS(SVGNS, 'stop');
-		stop.setAttribute('offset', st[0]);
-		stop.setAttribute('class', st[1]);
-		lg.appendChild(stop);
-	});
-	defs.appendChild(lg);
-	svg.appendChild(defs);
-	return 'url(#' + id + ')';
-}
-
-/* throughput direction: the same colour in every row, the legend, the
-   readouts and the tooltip ('dn' download, 'up' upload) */
-function dirKey(dir) { return E('span', { 'class': 'vt-lg-key vt-k-' + dir }); }
-function dirArrow(dir) { return E('span', { 'class': 'vt-arr vt-arr-' + dir }, [ dir === 'up' ? '↑' : '↓' ]); }
-
-function pos(el, xPct, yPct) {
-	el.style.left = Math.max(0, Math.min(100, xPct)).toFixed(2) + '%';
-	el.style.top = Math.max(0, Math.min(100, yPct)).toFixed(2) + '%';
-	return el;
-}
-
-/* Compact chart in the dashboard's chart language: the first column as a
-   line over a fading area, a second column as a faint dashed line, a
-   marker on the newest value, a faint top grid line and (opts.scale) the
-   axis maximum with its unit. Before a minute of history the data is
-   drawn from the right edge. opts: { min: axis floor, scale: fn(max),
-   ceil: fn(v) rounding the maximum up (series.niceCeil unless given),
-   thresh: value for a dashed reference line, threshLabel, quiet: no
-   'collecting…' note before there is a line, bare: the line and its
-   area only (no grid, baseline or end marker) } */
-function sparkline(data, cols, vmax, cls, opts) {
-	opts = opts || {};
-	var W = 100, H = 26;
-	var wrap = E('div', { 'class': 'vt-sk' + (cls ? ' ' + cls : '') });
-	var s = svgRoot('vt-spark', '0 0 ' + W + ' ' + H);
-	s.setAttribute('preserveAspectRatio', 'none');
-	wrap.appendChild(s);
-	if (!opts.bare) {
-		s.appendChild(svgPath('M0 0H' + W, 'vt-spark-grid'));
-		s.appendChild(svgPath('M0 ' + H + 'H' + W, 'vt-spark-base'));
-	}
-	if (!data || data.length < 2) {
-		wrap.classList.add('vt-sk-empty');
-		if (!opts.quiet) wrap.appendChild(E('span', { 'class': 'vt-sk-note' }, [ _('collecting…') ]));
-		return wrap;
-	}
-	/* bare (a card's edge): whatever history there is, across the width,
-	   with headroom so a steady rate doesn't run along the top */
-	var t1 = data[data.length - 1][0], t0 = opts.bare ? data[0][0] : Math.min(data[0][0], t1 - 60000);
-	var max = vmax > 0 ? vmax : opts.bare ? Math.max(series.max(data, cols) * 1.35, opts.min || 0)
-		: (opts.ceil || series.niceCeil)(Math.max(series.max(data, cols) * 1.05, opts.min || 0));
-	if (opts.thresh != null) {
-		var ty = H - Math.max(0, Math.min(1, opts.thresh / max)) * H;
-		s.appendChild(svgPath('M0 ' + ty.toFixed(1) + 'H' + W, 'vt-spark-thresh'));
-		if (opts.threshLabel) wrap.appendChild(pos(E('span', { 'class': 'vt-sk-thresh' }, [ opts.threshLabel ]), 100, ty / H * 100));
-	}
-	cols.slice().reverse().forEach(function(ci) {
-		var k = cols.indexOf(ci);
-		var segs = series.segments(data, ci, t0, t1, max, W, H, gapMs());
-		var g = document.createElementNS(SVGNS, 'g');
-		g.setAttribute('class', 'vt-spark-s' + k);
-		if (k === 0) {
-			var area = svgPath(series.areaPath(segs, H), 'vt-spark-area');
-			area.setAttribute('fill', fadeFill(s));
-			g.appendChild(area);
-		}
-		g.appendChild(svgPath(series.linePath(segs), 'vt-spark-line'));
-		s.appendChild(g);
-		if (k === 0) {
-			var last = segs.length ? segs[segs.length - 1] : null, pt = last && last[last.length - 1];
-			if (pt && !opts.bare) wrap.appendChild(pos(E('span', { 'class': 'vt-sk-dot' }), pt[0] / W * 100, pt[1] / H * 100));
-		}
-	});
-	if (opts.scale) wrap.appendChild(E('span', { 'class': 'vt-sk-max vt-tn' }, [ opts.scale(max) ]));
-	return wrap;
-}
-
-/* a thin bar filled to pct, in the warning colours at warn and err */
-function fillBar(pct, level) {
-	var f = E('span', { 'class': 'vt-bar-fill' + (level === 'err' ? ' vt-bg-err' : level === 'warn' ? ' vt-bg-warn' : '') });
-	setW(f, Math.max(+pct || 0, 0.8));
-	return E('span', { 'class': 'vt-bar vt-chip-bar' }, [ f ]);
-}
-
-/* each health check's own icon (insight.health ids) */
-var CHECK_ICONS = { uplink: 'port', cpu: 'cpu', memory: 'memory', radios: 'wifi', signal: 'signal', storage: 'disk' };
-
-/* -------------------------------------------------------------- helpers */
-
-/* text writes only when the text changes: an unchanged poll leaves the
-   node, and its layout, alone */
-function txt(el, s) { s = (s == null ? '' : String(s)); if (el.textContent !== s) el.textContent = s; return el; }
-function setClass(el, c) { if (el.getAttribute('class') !== c) el.setAttribute('class', c); }
-/* a line of the compact path (paintLine) puts its full name, which its
-   cell may cut, above what the node's tooltip says, unless that names it */
-function setTitle(el, v) {
-	if (el.vtTip != null) { el.vtTitle = v; if (el.vtTip && String(v || '').indexOf(el.vtTip) < 0) v = el.vtTip + (v ? '\n' + v : ''); }
-	if (el.getAttribute('title') !== v) el.setAttribute('title', v);
-}
-/* a line's own IPv4 address, without its prefix length */
-function lineAddr(x) { return x && x.ipv4 && x.ipv4[0] ? String(x.ipv4[0]).split('/')[0] : null; }
-/* the address this device has on its own network: lan's; without a
-   network of that name, that of the one its SSIDs and wired hosts are on
-   (a LAN by another name, beside a container bridge); else that of the
-   first network that is up */
-function lanAddr(nets, m) {
-	var with4 = (nets || []).filter(function(n) { return n && n.ipv4; }), on = Object.create(null);
-	function add(name, k) { if (typeof name === 'string') on[name] = (on[name] || 0) + k; }
-	((m && m.wiredHosts) || []).forEach(function(h) { if (h) add(h.network, 1); });
-	((m && m.ssids) || []).forEach(function(s) { ((s && s.networks) || []).forEach(function(n) { add(n, 1 + (s.clients > 0 ? s.clients : 0)); }); });
-	var up = with4.filter(function(n) { return n.up; }), most = null;
-	up.forEach(function(n) { if (on[n.name] > 0 && (!most || on[n.name] > on[most.name])) most = n; });
-	var n = with4.filter(function(n) { return n.name === 'lan'; })[0] || most || up[0];
-	return n ? String(n.ipv4).split('/')[0] : null;
-}
-/* the addresses this device has on its networks beside those the path
-   shows already (shown: its own node's, and each line's on that line's
-   node): a router with a guest network, a VPN and a lab has one on
-   each (#213), an access point may have a second on its LAN. nets:
-   model.addrNets, the lines among them. -> [ { name, addr } ], each of
-   a network that is up, by that network's own name and state */
-function otherAddrs(nets, shown) {
-	var out = [];
-	(nets || []).forEach(function(n) {
-		((n && n.addrs) || []).forEach(function(a) {
-			var ip = String(a.addr).split('/')[0];
-			if (a.up && shown.indexOf(ip) < 0) out.push({ name: a.name, addr: ip });
-		});
-	});
-	return out;
-}
-/* the throughput history of a line to the internet, the main one too,
-   by its interface: a failover starts the new main line's own history
-   instead of continuing the old one's. ':' keeps it apart from a radio's
-   (a uci section name). */
-function lineKey(x) { return 'up:' + x.iface; }
-function histMax(key) { return key.indexOf('up:') === 0 ? HIST_FAST : HIST_MAX; }
-
-/* an element's own tag and attributes, or a text node's text */
-function nodeSig(n) {
-	if (n.nodeType !== 1) return n.nodeType + '"' + n.data;
-	return '<' + n.tagName + n.getAttributeNames().map(function(a) { return ' ' + a + '=' + n.getAttribute(a); }).join('');
-}
-
-/* what a freshly built subtree would show (tags, attributes, text), so a
-   poll can keep the nodes it would only rebuild identically */
-function treeSig(nodes) {
-	var out = [];
-	(function walk(list) {
-		Array.prototype.forEach.call(list, function(n) {
-			if (n == null || typeof n !== 'object') return;
-			out.push(nodeSig(n));
-			if (n.nodeType === 1) { walk(n.childNodes); out.push('>'); }
-		});
-	})(nodes);
-	return out.join('\n');
-}
-
-/* put freshly built nodes (Nodes only) into parent, keeping every old
-   subtree that would come out the same and descending into elements whose
-   own tag and attributes did not change: a poll that moves one sparkline
-   replaces that sparkline, not the card around it. Old elements keep their
-   listeners, so whatever a handler acts on must show in an attribute. */
-function patch(parent, nodes) {
-	nodes = nodes.filter(function(n) { return n != null && n !== ''; }).map(function(n) { return typeof n === 'object' ? n : document.createTextNode(String(n)); });
-	var old = parent.childNodes;
-	if (old.length !== nodes.length) {
-		while (parent.firstChild) parent.removeChild(parent.firstChild);
-		nodes.forEach(function(n) { parent.appendChild(n); });
-		return;
-	}
-	nodes.slice().forEach(function(n, i) {
-		var o = old[i];
-		if (nodeSig(o) !== nodeSig(n)) parent.replaceChild(n, o);
-		else if (o.nodeType === 1) patch(o, Array.prototype.slice.call(n.childNodes));
-	});
-}
-function setW(el, pct) { var w = Math.max(0, Math.min(100, +pct || 0)).toFixed(2) + '%'; if (el.style.width !== w) el.style.width = w; }
-function hueOf(mac) {
-	var h = 0, s = String(mac || '');
-	for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
-	return h;
-}
-
-function avatar(c, small) {
-	var el = E('span', { 'class': 'vt-av' + (small ? ' vt-av-sm' : '') + (c.gone || c.offline ? ' vt-av-gone' : '') }, [ icon(c.icon || 'device') ]);
-	el.style.setProperty('--vt-h', hueOf(c.mac).toFixed(0));
-	return el;
-}
-
-/* a client named after its address (vendor, private or MAC fallback,
-   names.resolve): plainName is the name without the MAC's octets */
-function madeName(c) { return !!c.plainName && c.plainName !== c.name; }
-
-function bandBadge(band, label) {
-	return E('span', { 'class': 'vt-band vt-band-' + (band || 'x') }, [ label || wifi.bandLabel(band) ]);
-}
-
-function pill(text, tone, title) {
-	var el = E('span', { 'class': 'vt-pill vt-pill-' + (tone || 'muted') }, [ text ]);
-	if (title) el.setAttribute('title', title);
-	return el;
-}
-
-/* a pill naming a paired access point: a name up to 63 characters is cut (app.css) */
-function apPill(text, title) {
-	var el = pill(text, 'muted', title);
-	el.classList.add('vt-pill-ap');
-	return el;
-}
-
-function rateLine(down, up, cls) {
-	return E('span', { 'class': 'vt-rates' + (cls ? ' ' + cls : '') }, [
-		E('span', { 'class': 'vt-rate vt-rate-down', 'title': _('Download (to clients)') }, [ icon('down'), fmt.bits(down) ]),
-		E('span', { 'class': 'vt-rate vt-rate-up', 'title': _('Upload (from clients)') }, [ icon('up'), fmt.bits(up) ])
-	]);
-}
-
-/* a rate in few characters, so columns fit every card alike: 176, 62.2k,
-   3.42M (bit/s, or B/s where the traffic reads in bytes) */
-function shortBits(bps) {
-	var u = [ '', 'k', 'M', 'G' ], i = 0;
-	bps /= rateUnit();
-	while (bps >= 1000 && i < u.length - 1) { bps /= 1000; i++; }
-	return (i ? (bps >= 100 ? bps.toFixed(0) : bps >= 10 ? bps.toFixed(1) : bps.toFixed(2)) : bps.toFixed(0)) + u[i];
-}
-
-/* several rates ({ rx, tx } or null) added up; null when none is known */
-function sumRates(list) {
-	return list.reduce(function(out, r) { return r ? { rx: (out ? out.rx : 0) + r.rx, tx: (out ? out.tx : 0) + r.tx } : out; }, null);
-}
-
-/* a switch VLAN's ports, a line each: "LAN 2 · 2.5 Gbit/s" (model.switchOf) */
-function switchLines(sw) {
-	return sw.ports.map(function(p) {
-		return p.label + ' · ' + (p.link === null ? fmt.DASH : !p.link ? _('down') : p.speed ? fmt.phyRate(p.speed.mbps * 1000) : _('link up'));
-	});
-}
-
-function switchNote(sw) {
-	return _('Switch ports of VLAN %d on %s: %s').format(sw.vlan, sw.name, switchLines(sw).join(', '));
-}
-
-function kv(label, value, mono) {
-	return E('div', { 'class': 'vt-kv' }, [
-		E('dt', {}, [].concat(label)),
-		E('dd', { 'class': mono ? 'vt-mono' : '' }, [].concat(value == null || value === '' ? fmt.DASH : value))
-	]);
-}
-
-/* the other paired access points that list an entry too (the model's
-   ap.also and behind.also), for its details only: their names, as text */
-function alsoLine(x) {
-	var l = x && Array.isArray(x.also) ? x.also : [];
-	return l.length ? E('small', {}, [ _('Also reported by %s').format(l.map(function(a) { return a.name; }).join(', ')) ]) : '';
-}
-
-function tileHead(ic, title, extra) {
-	return E('header', { 'class': 'vt-tile-head' }, [
-		E('h3', { 'class': 'vt-tile-title' }, [ icon(ic), E('span', {}, [ title ]) ]),
-		E('div', { 'class': 'vt-tile-extra' }, extra || [])
-	]);
-}
+/* Shared helpers from vantage.kit */
+var CHECK_ICONS = kit.CHECK_ICONS;
+var unitPx = kit.unitPx;
+var reducedMotion = kit.reducedMotion;
+var vantageTheme = kit.vantageTheme;
+var icon = kit.icon;
+var sparkline = kit.sparkline;
+var fillBar = kit.fillBar;
+var txt = kit.txt;
+var setClass = kit.setClass;
+var setTitle = kit.setTitle;
+var lineAddr = kit.lineAddr;
+var lineKey = kit.lineKey;
+var histMax = kit.histMax;
+var patch = kit.patch;
+var setW = kit.setW;
+var avatar = kit.avatar;
+var bandBadge = kit.bandBadge;
+var pill = kit.pill;
+var rateLine = kit.rateLine;
+var kv = kit.kv;
+var tileHead = kit.tileHead;
+var rateCeil = kit.rateCeil;
+var bitsLabel = kit.bitsLabel;
+var readFolds = kit.readFolds;
+var readSorts = kit.readSorts;
+var readLayouts = kit.readLayouts;
+var readChartStyle = kit.readChartStyle;
+var readPathForm = kit.readPathForm;
+var BACKDROP_KEY = kit.BACKDROP_KEY;
+var readBackdrop = kit.readBackdrop;
+var lowPower = kit.lowPower;
+var movesUnfocused = kit.movesUnfocused;
+var speedUnits = kit.speedUnits;
+var fastRates = kit.fastRates;
 
 /* LuCI's menu tree (loaded with the view): a link to a page this device
    lacks (Mount Points without block-mount) would only reach a 404. LuCI
@@ -894,29 +548,6 @@ function themeInstalled() {
 	}).catch(function() { return false; });
 }
 
-/* a rate axis is round in the unit its labels show: 8 bits to a step
-   where the traffic reads in bytes */
-function rateUnit() { return fmt.speedUnits() === 'bytes' ? 8 : 1; }
-function rateCeil(v) { var k = rateUnit(); return series.niceCeil(v / k) * k; }
-
-/* axis labels: round numbers without a trailing '.0' ('15 Mbit/s') */
-function bitsLabel(v) {
-	var p = fmt.bitsParts(v);
-	return p.u ? String(+p.v || p.v) + ' ' + p.u : p.v;
-}
-
-/* '5 min ago' / '45 s ago' for the left end of a time axis */
-function spanAgo(ms) {
-	var s = Math.round(ms / 1000);
-	return s >= 90 ? _('%d min ago', 'vantage').format(Math.round(s / 60)) : _('%d s ago', 'vantage').format(s);
-}
-
-/* '1 min' / '40 s' of collected history */
-function spanShort(ms) {
-	var s = Math.max(0, Math.round(ms / 1000));
-	return s >= 60 ? _('%d min', 'vantage').format(Math.floor(s / 60)) : _('%d s', 'vantage').format(s);
-}
-
 /* the history belongs to one login: the next one in this tab starts empty,
    under any theme. Vantage's login page also deletes it (login.js). */
 function storeOwner() {
@@ -973,7 +604,7 @@ function writeStore(v) {
    dotted numbers, this one and the kept one alike: anything else kept
    counts as nothing kept, and with a VERSION of another form there is
    no line. */
-var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.3/CHANGELOG.md';
+var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.4/CHANGELOG.md';
 var SEEN_KEY = 'vantage.seen.v1';
 var VERSION_FORM = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 
@@ -996,224 +627,12 @@ function newsDue() {
 	return seen !== null && seen !== VERSION;
 }
 
-/* Sections that fold on narrow screens; the choice is remembered per
-   browser. The radios start condensed; the network path starts open
-   (since 1.0.15: v1 kept it folded, so its other
-   choices carry over without that one). */
-var FOLD_KEY = 'vantage.fold.v2';
-var FOLD_KEY_V1 = 'vantage.fold.v1';
-var FOLD_DEFAULT = { radios: true, hero: false, ssids: false, chart: false, sys: false };
-
-function readFolds() {
-	var out = Object.assign({}, FOLD_DEFAULT), v = null, old = false;
-	try { v = JSON.parse(window.localStorage.getItem(FOLD_KEY) || 'null'); } catch (e) { v = null; }
-	if (!v || typeof v !== 'object') {
-		try { v = JSON.parse(window.localStorage.getItem(FOLD_KEY_V1) || 'null'); } catch (e) { v = null; }
-		old = true;
-	}
-	if (v && typeof v === 'object')
-		Object.keys(FOLD_DEFAULT).forEach(function(k) { if (typeof v[k] === 'boolean' && !(old && k === 'hero')) out[k] = v[k]; });
-	return out;
-}
-
-function writeFolds(v) {
-	try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(v)); } catch (e) {}
-}
-
-/* The client table's order, Wi-Fi and wired: by name until a header is
-   clicked, and that pick is remembered per browser (#132: by live
-   traffic the rows changed places at every poll). */
-var SORT_KEY = 'vantage.sort.v1';
-var SORT_COLS = { wifi: [ 'name', 'signal', 'ssid', 'rate', 'live', 'exp', 'time' ], wired: [ 'name', 'link', 'net', 'live', 'seen' ] };
-
-function readSorts() {
-	var out = { wifi: { key: 'name', dir: 1 }, wired: { key: 'name', dir: 1 } }, v = null;
-	try { v = JSON.parse(window.localStorage.getItem(SORT_KEY) || 'null'); } catch (e) { v = null; }
-	Object.keys(out).forEach(function(k) {
-		var s = v && typeof v === 'object' ? v[k] : null;
-		if (s && SORT_COLS[k].indexOf(s.key) >= 0 && (s.dir === 1 || s.dir === -1)) out[k] = { key: s.key, dir: s.dir };
-	});
-	return out;
-}
-
-function writeSorts(v) {
-	try { window.localStorage.setItem(SORT_KEY, JSON.stringify(v)); } catch (e) {}
-}
-
-/* What the Vantage theme's template hands over (data-vt-look-*): under it
-   the router keeps the layouts and the chart style with the Appearance */
-function lookAttr(name) {
-	var root = typeof document !== 'undefined' ? document.documentElement : null;
-	return (root && root.getAttribute ? root.getAttribute(name) : null) || '';
-}
-
-function lookSaves() { return lookAttr('data-vt-look-save') === 'yes'; }
-
-/* What Customize changed and the router doesn't have yet, as the options
-   it's saved in. Kept across a failed save or a reload, so Done sends
-   this and nothing else: a browser's earlier picks stay its own until
-   someone changes them. */
-var UNSAVED_KEY = 'vantage.view.unsaved';
-
-function readUnsaved() {
-	var v = null;
-	try { v = JSON.parse(window.localStorage.getItem(UNSAVED_KEY) || 'null'); } catch (e) { v = null; }
-	return Array.isArray(v) ? v.filter(function(k) { return /^(chart|path|layout_(wide|mid|narrow)(_wired)?)$/.test(k); }) : [];
-}
-
-function writeUnsaved(list) {
-	try {
-		if (list.length) window.localStorage.setItem(UNSAVED_KEY, JSON.stringify(list));
-		else window.localStorage.removeItem(UNSAVED_KEY);
-	} catch (e) {}
-}
-
-/* Done hands the theme what changed; true if it took it (a login that may
-   save). Without it, or for any other login, it stays in this browser. */
-function offerView(values, done) {
-	var ev = null;
-	try { ev = new CustomEvent('vantage:view-save', { detail: { values: values, done: done }, cancelable: true }); } catch (e) { ev = null; }
-	return !!ev && typeof window.dispatchEvent === 'function' && !window.dispatchEvent(ev);
-}
-
-/* Tile layouts the viewer arranged, per screen class, this browser's copy
-   of them and the router's; vantage.layout validates whatever comes back */
-var LAYOUT_KEY = 'vantage.layout.v1';
-
-function readLayouts() {
-	var v = null;
-	try { v = JSON.parse(window.localStorage.getItem(LAYOUT_KEY) || 'null'); } catch (e) { v = null; }
-	var out = Object.create(null);
-	if (v && typeof v === 'object' && !Array.isArray(v))
-		Object.keys(v).forEach(function(k) { if (/^(wide|mid|narrow)(-wired)?$/.test(k) && Array.isArray(v[k])) out[k] = v[k]; });
-	/* changed here and not saved yet: this browser's stands, until Done sends it */
-	var saved = layout.decode(lookAttr('data-vt-look-layout')), unsaved = readUnsaved();
-	Object.keys(saved).forEach(function(k) { if (unsaved.indexOf(layout.option(k)) >= 0) delete saved[k]; });
-	return layout.merge(out, saved, lookSaves());
-}
-
-/* a login that can't save follows the router: what is the router's isn't
-   this browser's to keep */
-function writeLayouts(v) {
-	var saved = lookSaves() ? null : layout.decode(lookAttr('data-vt-look-layout')), out = {};
-	Object.keys(v).forEach(function(k) {
-		if (!saved || !saved[k] || layout.encode(saved[k]) !== layout.encode(v[k])) out[k] = v[k];
-	});
-	try {
-		if (Object.keys(out).length) window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(out));
-		else window.localStorage.removeItem(LAYOUT_KEY);
-	} catch (e) {}
-}
-
-/* The throughput chart style the viewer picked (series.CHART_STYLES),
-   this browser's copy of it and the router's */
-var CHART_KEY = 'vantage.chart.v1';
-
-function readChartStyle() {
-	var v = null;
-	try { v = window.localStorage.getItem(CHART_KEY); } catch (e) { v = null; }
-	return series.chartPick(lookAttr('data-vt-look-chart'), v, lookSaves() && readUnsaved().indexOf('chart') < 0);
-}
-
-function writeChartStyle(v) {
-	try {
-		/* the default needs no entry, unless the router has another */
-		if (v === series.CHART_STYLES[0] && !lookAttr('data-vt-look-chart')) window.localStorage.removeItem(CHART_KEY);
-		else window.localStorage.setItem(CHART_KEY, v);
-	} catch (e) {}
-}
-
-/* The network path's form, picked under Customize beside the chart
-   style (#157): full, its cards as always (the default), or compact,
-   every node of its branches one line. Kept as the chart style is:
-   this browser's copy of it and the router's */
-var PATH_KEY = 'vantage.path.v1';
-var PATH_FORMS = [ 'full', 'compact' ];
-
-/* the pick in force, as series.chartPick decides the chart style's: the
-   router's first for a login that may save there, for any other only
-   where this browser has none */
-function lookPick(ok, saved, mine, first) {
-	if (ok.indexOf(saved) >= 0 && (first || ok.indexOf(mine) < 0)) return saved;
-	return ok.indexOf(mine) >= 0 ? mine : ok[0];
-}
-
-function readPathForm() {
-	var v = null;
-	try { v = window.localStorage.getItem(PATH_KEY); } catch (e) { v = null; }
-	return lookPick(PATH_FORMS, lookAttr('data-vt-look-path'), v, lookSaves() && readUnsaved().indexOf('path') < 0);
-}
-
-function writePathForm(v) {
-	try {
-		/* the default needs no entry, unless the router has another */
-		if (v === PATH_FORMS[0] && !lookAttr('data-vt-look-path')) window.localStorage.removeItem(PATH_KEY);
-		else window.localStorage.setItem(PATH_KEY, v);
-	} catch (e) {}
-}
-
-/* The network path's backdrop the viewer picked (backdrop.STYLES). Under
-   the Vantage theme its Appearance decides (saved for every browser on
-   the router where the viewer may) and keeps the one in force in
-   data-vt-backdrop; elsewhere this browser keeps it. */
-var BACKDROP_KEY = 'vantage.backdrop.v1';
-
-function readBackdrop() {
-	var root = typeof document !== 'undefined' ? document.documentElement : null;
-	var v = root && root.getAttribute ? root.getAttribute('data-vt-backdrop') : null;
-	if (backdrop.STYLES.indexOf(v) >= 0) return v;
-	try { v = window.localStorage.getItem(BACKDROP_KEY); } catch (e) { v = null; }
-	return backdrop.STYLES.indexOf(v) >= 0 ? v : backdrop.STYLES[0];
-}
-
-/* a gap in a series: no sample for longer than this. A Low-power router
-   left idle asks every LOW_IDLE_POLL_MS: its samples are no gaps */
-function gapMs() { return lowPower() ? LOW_IDLE_POLL_MS * 1.75 : POLL_S * 3500; }
-
-function lowPower() {
-	var root = typeof document !== 'undefined' ? document.documentElement : null;
-	return !!(root && root.getAttribute && root.getAttribute('data-vt-power') === 'low');
-}
-
-/* Motion when not in focus (#131; the Vantage theme's Appearance,
-   data-vt-unfocused): things go on moving while another window has the
-   focus */
-function movesUnfocused() {
-	var root = typeof document !== 'undefined' ? document.documentElement : null;
-	return !!(root && root.getAttribute && root.getAttribute('data-vt-unfocused') === 'moving');
-}
-
-/* Speed units (the Vantage theme's Appearance, data-vt-units): what the
-   dashboard reads its traffic in (fmt); bits unless picked otherwise */
-function speedUnits() {
-	var root = typeof document !== 'undefined' ? document.documentElement : null;
-	return root && root.getAttribute && root.getAttribute('data-vt-units') === 'bytes' ? 'bytes' : 'bits';
-}
-
-/* Client rates (the Vantage theme's Appearance, data-vt-rates): every
-   2 s where picked; else, and under another theme, every POLL_S */
-function fastRates() {
-	var root = typeof document !== 'undefined' ? document.documentElement : null;
-	return !!(root && root.getAttribute && root.getAttribute('data-vt-rates') === '2');
-}
-
 /* whose a station's byte counters are, and where they were read: the
    client lane's samples and rates go by it (refreshRates, overRates), so
    a rate is never of two associations (a station that went to another
    interface) nor of iwinfo's bytes against the driver's (stationCounters) */
 function counterId(from, ifname) {
 	return (from || 'iwinfo') + ' ' + ifname;
-}
-
-function writeBackdrop(v) {
-	/* the theme takes it (and cancels the event) */
-	var ev = null;
-	try { ev = new CustomEvent('vantage:backdrop-set', { detail: v, cancelable: true }); } catch (e) { ev = null; }
-	if (ev && typeof window.dispatchEvent === 'function' && !window.dispatchEvent(ev)) return;
-	try {
-		if (v === backdrop.STYLES[0]) window.localStorage.removeItem(BACKDROP_KEY);
-		else window.localStorage.setItem(BACKDROP_KEY, v);
-	} catch (e) {}
 }
 
 /* Search: under the Vantage theme its command palette (Ctrl+K or "/")
@@ -1253,10 +672,11 @@ function searchHit(q, title, rest) {
 
 /* ================================================================= view */
 
-return view.extend({
+return view.extend(Object.assign({
 	handleSave: null,
 	handleSaveApply: null,
 	handleReset: null,
+	pageLink: function(page, label) { return pageLink(page, label); },
 
 	/* ---------------------------------------------------------- loading */
 
@@ -1526,7 +946,8 @@ return view.extend({
 
 	/* LuCI's UPnP status for a slow poll, as askWireguard asks for its
 	   WireGuard status: { reply, at } (reply null: the call failed, and
-	   the tile cannot tell) or null, kept in this.upnpLast. Asked only
+	   the tile cannot tell; at 0 too: asked and not yet answered, upnpHas)
+	   or null, kept in this.upnpLast. Asked only
 	   where LuCI's menu, as it was loaded for this page, has the UPnP
 	   page for this login (upnpPage, looked up once: upnpMay): without
 	   the package, or for a login without its group, the dashboard
@@ -1541,12 +962,12 @@ return view.extend({
 	   and after that the reply is none, which the tile says it cannot
 	   read, never "no maps". The poll waits for the call UPNP_WAIT_MS at
 	   most, with the last answer meanwhile; a call that stays out is not
-	   made again beside itself, and its answer, late, is the next
-	   poll's */
+	   made again beside itself, and its answer, late, is shown as it
+	   comes in (#205) */
 	askUpnp: function() {
 		var self = this, now = Date.now(), w = this.upnpWait;
 		if (this.upnpOff) return Promise.resolve(null);
-		if (this.upnpCall || (w && now >= w.from && now < w.until)) return Promise.resolve(this.upnpLast || null);
+		if (this.upnpCall || (w && now >= w.from && now < w.until)) return Promise.resolve(this.upnpHas());
 		if (!this.upnpMay) this.upnpMay = L.resolveDefault(ui.menu.load(), null).then(upnpPage);
 		return this.upnpMay.then(function(may) {
 			if (may !== true) { self.upnpOff = true; return null; }
@@ -1565,11 +986,27 @@ return view.extend({
 				self.upnpWait = wait ? { from: at, until: at + wait } : null;
 				return self.upnpLast;
 			});
+			/* this page asks: until the first answer a poll has that none is in yet (upnpHas) */
+			self.upnpAsks = true;
 			return new Promise(function(resolve) {
-				var timer = setTimeout(function() { resolve(self.upnpLast || null); }, UPNP_WAIT_MS);
-				call.then(function(v) { clearTimeout(timer); resolve(v); });
+				var late = false, timer = setTimeout(function() { late = true; resolve(self.upnpHas()); }, UPNP_WAIT_MS);
+				call.then(function(v) {
+					clearTimeout(timer);
+					resolve(v);
+					/* before the first poll is in there is no page to show it on: render() takes upnpHas() along */
+					if (late && v && self.m && self.el && self.el.root) { self.noteUpnp(self.m, v); self.paintUpnp(); }
+				});
 			});
 		});
+	},
+
+	/* what a poll has of it without asking: the last answer; before the
+	   first one, on a page that asks, that none has come in yet (at 0:
+	   the tile is there and says it is reading, #205); null where the
+	   page does not ask, or no longer does */
+	upnpHas: function() {
+		if (this.upnpOff) return null;
+		return this.upnpLast || (this.upnpAsks === true ? { reply: null, at: 0 } : null);
 	},
 
 	/* The provider tiles' answers for a slow poll: { id: { data, at,
@@ -1708,7 +1145,7 @@ return view.extend({
 		   (askWireguard): its last answer between slow polls */
 		var tunnels = slow ? this.askWireguard() : Promise.resolve(this.wgLast || null);
 		/* and LuCI's UPnP status (askUpnp), likewise */
-		var mapped = slow ? this.askUpnp() : Promise.resolve(this.upnpLast || null);
+		var mapped = slow ? this.askUpnp() : Promise.resolve(this.upnpHas());
 		/* and so do the provider tiles (askTiles): their last answers between slow polls */
 		var provided = slow ? this.askTiles() : Promise.resolve(this.tileAnswers());
 		var traffic = this.takeTraffic(slow);
@@ -1887,7 +1324,7 @@ return view.extend({
 					routes: r[8] && Array.isArray(r[8].routes) ? (self.kernelRoutes = r[8].routes) : (self.kernelRoutes || null),
 					collector: null, wg: null, upnp: null, provided: null, traffic: traffic,
 					assoc: assoc, hapd: hapd, hapdStatus: hapdStatus, iwinfo: iwinfo, survey: survey, at: Date.now(), started: started };
-				return Promise.all([ collected, tunnels, provided, counted, mapped ]).then(function(x) { raw.collector = self.collectorAnswer(); raw.wg = x[1]; raw.provided = x[2]; raw.hw = x[3]; raw.upnp = x[4]; return raw; });
+				return Promise.all([ collected, tunnels, provided, counted, mapped ]).then(function(x) { raw.collector = self.collectorAnswer(); raw.wg = x[1]; raw.provided = x[2]; raw.hw = x[3]; raw.upnp = self.upnpHas(); return raw; });
 			});
 		});
 	},
@@ -2211,14 +1648,18 @@ return view.extend({
 	   whether the reply had more than were looked at, and when it came
 	   in; or null where there is none to read (a failed call, a reply
 	   not in the plugin's form, rules of which none can be read, the
-	   plugin's own error in their place): not "no maps". The first
-	   answer of the plugin's, its maps or its error, makes the tile,
-	   which then stays for the session (m.upnp), as a tunnel keeps the
-	   WireGuard tile */
+	   plugin's own error in their place): not "no maps". The tile is
+	   there from the page's first question (#205: a slow first answer
+	   left the page without it, on every reload), reading until an
+	   answer has come in (upnpReading), and then stays for the session
+	   (m.upnp), as a tunnel keeps the WireGuard tile; it goes again only
+	   where the first answer says the call is not there (upnpOff) */
 	noteUpnp: function(m, u) {
 		var st = this.st, r = u && u.reply ? model.upnp(u.reply) : null;
 		st.upnp = r && !r.failed ? { maps: r.maps, more: r.more, at: u.at } : null;
-		if (r) st.upnpSeen = true;
+		st.upnpReading = !!u && !u.reply && !u.at;
+		if (u) st.upnpSeen = true;
+		else if (this.upnpOff === true) st.upnpSeen = false;
 		m.upnp = st.upnpSeen === true;
 	},
 
@@ -2698,6 +2139,8 @@ return view.extend({
 	render: function(data) {
 		var self = this;
 		this.initState(data);
+		/* a late UPnP answer that came in while load() waited on its other calls */
+		if (data.raw && data.raw.upnp && !data.raw.upnp.reply && !data.raw.upnp.at && this.upnpAsks === true) data.raw.upnp = this.upnpHas();
 		/* before the first texts are made and the first build: the rates
 		   read in the picked unit */
 		this.applyUnits();
@@ -2715,7 +2158,7 @@ return view.extend({
 				this.buildHead(),
 				this.el.health = E('div', { 'class': 'vt-health', 'role': 'list', 'aria-label': _('Health checks', 'vantage') }),
 				this.buildEditBar(),
-				this.el.grid = E('div', { 'class': 'vt-grid vt-grid-wait' }, this.buildTiles())
+				this.el.grid = E('div', { 'class': 'vt-grid vt-grid-wait' }, [].concat(this.buildTiles()))
 			]),
 			this.buildDrawer()
 		]);
@@ -2795,6 +2238,10 @@ return view.extend({
 			if (motion.addEventListener) motion.addEventListener('change', function() { self.paintWireState(); });
 		}
 		window.addEventListener('resize', function() { self.scheduleLayout(); });
+		/* a font that arrives after the first layout can widen axis labels
+		   without changing tile heights */
+		if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function')
+			document.fonts.ready.then(function() { self.fitAxis(); });
 		window.addEventListener('hashchange', function() { self.openFromHash(); });
 		window.requestAnimationFrame(function() { if (!self.wireRo) self.drawWires(); self.openFromHash(); });
 		return root;
@@ -2829,550 +2276,6 @@ return view.extend({
 			this.laidWired = !!this.m.wired; this.laidWg = !!this.m.wg; this.laidPorts = !!this.m.portsTile; this.laidExtra = extra; this.laidUpnp = !!this.m.upnp;
 			this.scheduleLayout();
 		}
-	},
-
-	/* ------------------------------------------------------------ folds */
-
-	foldButton: function(key, label) {
-		var self = this;
-		var btn = E('button', { 'type': 'button', 'class': 'vt-fold-btn', 'aria-expanded': 'true', 'aria-label': label, 'title': label,
-			'click': function() { self.toggleFold(key); } }, [ icon('chevron') ]);
-		this.foldBtns[key] = btn;
-		return btn;
-	},
-
-	foldable: function(key, el) {
-		this.foldEls[key] = el;
-		el.classList.add('vt-fold');
-		this.applyFold(key);
-		return el;
-	},
-
-	applyFold: function(key) {
-		var folded = !!this.folds[key], el = this.foldEls[key], btn = this.foldBtns[key];
-		if (el) el.classList.toggle('vt-folded', folded);
-		if (btn) btn.setAttribute('aria-expanded', String(!folded));
-	},
-
-	toggleFold: function(key) {
-		this.folds[key] = !this.folds[key];
-		writeFolds(this.folds);
-		this.applyFold(key);
-		if (this.held) delete this.held[key];
-		if (key === 'hero' && !this.wireRo) this.scheduleWires();
-		if (key === 'chart') this.paintChart();
-	},
-
-	/* ----------------------------------------------------------- layout */
-
-	/* the tiles in a fixed set; vantage.layout decides order and size */
-	buildTiles: function() {
-		var self = this;
-		this.tiles = {
-			hero: this.buildHero(), chart: this.buildChart(), radios: this.buildRadios(), clients: this.buildClients(),
-			ports: this.buildPorts(),
-			upnp: this.buildUpnp(),
-			sys: this.buildSystem(), talk: this.buildTalkers(), ssids: this.buildSsids(), wg: this.buildWireguard()
-		};
-		this.tileNames = {
-			hero: _('Network path'), chart: _('Throughput', 'vantage'), radios: _('Radios'), clients: _('Clients'),
-			ports: _('Ports'),
-			upnp: _('UPnP'),
-			sys: _('System'), talk: _('Top talkers', 'vantage'), ssids: _('Wireless networks', 'vantage'), wg: _('WireGuard')
-		};
-		/* and one for each provider this login may ask (buildProvided) */
-		this.tileList = layout.TILES.concat(this.buildProvided());
-		this.ov = {};
-		this.el.ghost = E('div', { 'class': 'vt-drop-ghost', 'aria-hidden': 'true' });
-		return [ this.el.ghost ].concat(this.tileList.map(function(id) {
-			var t = self.tiles[id];
-			t.classList.add('vt-cell');
-			t.appendChild(self.buildOverlay(id));
-			return t;
-		}));
-	},
-
-	/* the stored layout for this screen class, or the default; wg: with
-	   the WireGuard tile (a tunnel was seen); ports: with the Ports tile
-	   (two ports were); extra: with these provider tiles; upnp: with the
-	   UPnP tile (LuCI's UPnP status answered) */
-	layoutFor: function(tier, wired, wg, ports, extra, upnp) {
-		var k = layout.key(tier, wired);
-		return layout.normalize(this.layouts[k] || null, tier, wired, wg, ports, extra, upnp);
-	},
-
-	scheduleLayout: function() {
-		if (this.layoutRaf || !this.el || !this.el.grid) return;
-		var self = this;
-		this.layoutRaf = window.requestAnimationFrame(function() { self.layoutRaf = null; self.doLayout(); });
-	},
-
-	/* measure the shown tiles at their widths, pack them, place them;
-	   widths and columns come from CSS (--c, --w, --cols), only the
-	   vertical positions from here */
-	doLayout: function() {
-		var self = this, grid = this.el.grid, tiles = this.tiles;
-		var width = grid.clientWidth;
-		if (!width || !this.m) return;
-		var tier = layout.tier(width / unitPx()), cols = layout.cols(tier), wired = !!this.m.wired, wg = !!this.m.wg, ports = !!this.m.portsTile, extra = this.m.extra, upnp = !!this.m.upnp;
-		var list = this.drag ? this.drag.list : this.layoutFor(tier, wired, wg, ports, extra, upnp);
-		/* --vt-gap in pixels: the grid's own row-gap is it, computed (app.css) */
-		var gap = parseFloat(window.getComputedStyle(grid).rowGap);
-		if (!(gap >= 0)) gap = 16 * unitPx();
-		var shown = list.filter(function(e) { return !e.hide; });
-		var on = Object.create(null);
-		shown.forEach(function(e) { on[e.id] = true; });
-
-		/* keep what the viewer is reading in place when tiles above change */
-		var sc = document.scrollingElement || document.documentElement, anchor = null, before = 0;
-		if (sc.scrollTop > 0 && !this.drag) {
-			for (var i = 0; i < shown.length && !anchor; i++) {
-				var r0 = tiles[shown[i].id].getBoundingClientRect();
-				if (r0.height && r0.bottom > 0) { anchor = tiles[shown[i].id]; before = r0.top; }
-			}
-		}
-
-		grid.style.setProperty('--cols', cols.toFixed(0));
-		Object.keys(tiles).forEach(function(id) { tiles[id].classList.toggle('vt-cell-off', !on[id]); });
-		shown.forEach(function(e) {
-			var t = tiles[e.id];
-			t.style.setProperty('--c', Math.min(e.c, cols - 1).toFixed(0));
-			t.style.setProperty('--w', Math.min(e.w, cols).toFixed(0));
-			t.style.minHeight = '';
-		});
-		/* arranging: each tile's content starts below its handle bar */
-		if (this.editing) {
-			var bars = shown.map(function(e) { return self.ov[e.id].bar.offsetHeight; });
-			shown.forEach(function(e, k) { tiles[e.id].style.setProperty('--vt-ovh', bars[k].toFixed(0) + 'px'); });
-		}
-		/* live content changes hold a tile's height for a while; a new
-		   width or an edit shows true sizes at once */
-		if (this.heldWidth !== width || this.drag) { this.held = Object.create(null); this.heldWidth = width; }
-		var held = this.held, now = Date.now();
-		var items = shown.map(function(e) {
-			var nat = tiles[e.id].getBoundingClientRect().height;
-			held[e.id] = layout.settle(held[e.id], nat, now);
-			return { id: e.id, c: e.c, w: e.w, h: held[e.id].h, nat: nat };
-		});
-		var p = layout.pack(items, cols, gap);
-		items.forEach(function(it) {
-			var r = p.rects[it.id], t = tiles[it.id];
-			if (r.h > it.nat + 0.5) t.style.minHeight = r.h.toFixed(1) + 'px';
-			t.style.setProperty('--y', r.top.toFixed(1) + 'px');
-		});
-		grid.style.height = p.height.toFixed(1) + 'px';
-		/* polls no longer lay out, so the end of a hold needs its own wake-up */
-		var wait = layout.nextRelease(held, now);
-		if (this.holdTimer) { window.clearTimeout(this.holdTimer); this.holdTimer = null; }
-		if (wait != null) this.holdTimer = window.setTimeout(function() { self.holdTimer = null; self.scheduleLayout(); }, wait + 50);
-		var g = this.drag && p.rects[this.drag.id], ghost = this.el.ghost;
-		ghost.classList.toggle('vt-on', !!g);
-		if (g) {
-			ghost.style.setProperty('--c', g.c.toFixed(0));
-			ghost.style.setProperty('--w', g.w.toFixed(0));
-			ghost.style.setProperty('--y', g.top.toFixed(1) + 'px');
-			ghost.style.height = g.h.toFixed(1) + 'px';
-		}
-		this.lay = { tier: tier, cols: cols, wired: wired, wg: wg, ports: ports, extra: extra, upnp: upnp, list: list, rects: p.rects, gap: gap, width: width };
-
-		/* reading and tab order follow the layout; not while dragging,
-		   moving the dragged tile would end the drag */
-		if (!this.drag) {
-			var want = shown.map(function(e) { return tiles[e.id]; });
-			var have = Array.prototype.filter.call(grid.children, function(c) { return c.classList.contains('vt-cell') && !c.classList.contains('vt-cell-off'); });
-			if (want.some(function(t, k) { return have[k] !== t; })) {
-				var focus = document.activeElement;
-				want.forEach(function(t) { grid.appendChild(t); });
-				if (focus && focus !== document.activeElement && grid.contains(focus)) focus.focus();
-			}
-		}
-		if (anchor) {
-			var d = anchor.getBoundingClientRect().top - before;
-			if (Math.abs(d) > 0.5) sc.scrollTop += d;
-		}
-		grid.classList.remove('vt-grid-wait');
-		if (this.editing) this.paintEdit();
-	},
-
-	setLayout: function(list) {
-		var l = this.lay;
-		if (!l) return;
-		var k = layout.key(l.tier, l.wired);
-		if (layout.same(list, layout.defaults(l.tier, l.wired, l.wg, l.ports, l.extra, l.upnp))) this.clearLayout(k);
-		else this.layouts[k] = layout.compact(this.keepAbsent(list, this.layouts[k]));
-		writeLayouts(this.layouts);
-		this.viewChanged(layout.option(k));
-		this.held = Object.create(null);
-		this.doLayout();
-	},
-
-	/* A tile that does not exist right now (no tunnel is reported, a
-	   provider not answering or not installed) is in no list being
-	   arranged. Where the stored layout has it, it keeps its entry,
-	   hidden or not, after the tile it followed there, so that it is
-	   where it was put once it is back. Provider tiles only while the
-	   list has room: layout.EXTRA_MAX in all, those shown now first, so
-	   a stored layout stays within the twelve tiles the theme keeps */
-	keepAbsent: function(list, stored) {
-		var out = list.slice(), prev = null;
-		var room = layout.EXTRA_MAX - list.filter(function(e) { return layout.isExtra(e.id); }).length;
-		(Array.isArray(stored) ? stored : []).forEach(function(e) {
-			var at = -1, i;
-			if (!e || !(layout.TILES.indexOf(e.id) >= 0 || layout.isExtra(e.id))) return;
-			if (layout.isExtra(e.id) && layout.indexOf(out, e.id) < 0 && room-- <= 0) return;
-			for (i = 0; i < out.length; i++) {
-				if (out[i].id === e.id) { prev = e.id; return; }
-				if (out[i].id === prev) at = i;
-			}
-			out.splice(at + 1, 0, e);
-			prev = e.id;
-		});
-		return out;
-	},
-
-	/* back to the default. The router's layout would come back on reload
-	   (for a login that can't save, or before Done), so this browser keeps
-	   an empty one of its own, which normalize reads as the default. */
-	clearLayout: function(k) {
-		if (k in layout.decode(lookAttr('data-vt-look-layout'))) this.layouts[k] = [];
-		else delete this.layouts[k];
-	},
-
-	editTile: function(id, fn, say) {
-		var l = this.lay;
-		if (!l) return;
-		var next = fn(l.list);
-		if (layout.same(next, l.list)) return;
-		this.setLayout(next);
-		if (say) this.announce(say);
-	},
-
-	announce: function(text) {
-		var s = this.el.editSay;
-		dom.content(s, []);
-		window.setTimeout(function() { txt(s, text); }, 30);
-	},
-
-	/* leave: close without saving (Esc or the Customize button after a
-	   failed save; Done tries again) */
-	setEditing: function(on, leave) {
-		if (!on && this.editing && !leave && this.saveView()) return;
-		this.editing = !!on;
-		this.el.root.classList.toggle('vt-editing', this.editing);
-		this.el.layoutBtn.setAttribute('aria-pressed', String(this.editing));
-		this.el.editBar.hidden = !this.editing;
-		/* the handle bars change the tiles' heights both ways: true sizes
-		   at once, nothing held from the other mode */
-		this.held = Object.create(null);
-		this.doLayout();
-		if (this.editing) {
-			this.viewFailed = false;
-			this.editNote(lookAttr('data-vt-look-save') === 'relogin' ? _('Log in again to save this for every browser.') : '');
-			this.el.editDone.focus();
-		}
-		else this.el.layoutBtn.focus();
-	},
-
-	editNote: function(text) {
-		this.el.editNote.hidden = !text;
-		txt(this.el.editNote, text);
-	},
-
-	/* the options of /etc/config/vantage_theme this dashboard stands for */
-	viewValues: function() {
-		var self = this, out = { chart: this.chartStyle, path: this.pathForm };
-		[ 'wide', 'mid', 'narrow' ].forEach(function(tier) {
-			[ false, true ].forEach(function(wired) {
-				var k = layout.key(tier, wired);
-				out[layout.option(k)] = self.layouts[k] && self.layouts[k].length ? layout.encode(self.layouts[k]) : 'default';
-			});
-		});
-		return out;
-	},
-
-	/* this option changed under Customize, for a login that may save it */
-	viewChanged: function(opt) {
-		if (!lookSaves()) return;
-		var list = readUnsaved();
-		if (list.indexOf(opt) < 0) writeUnsaved(list.concat(opt));
-	},
-
-	/* Done: what changed goes to the theme in one write. True while that
-	   runs: Customize closes when it is saved, and stays open with a note
-	   if it was not, so the pick can be saved again. */
-	saveView: function() {
-		var self = this, now = this.viewValues(), out = {};
-		if (this.viewSaving) return true;
-		readUnsaved().forEach(function(k) { out[k] = now[k]; });
-		if (!Object.keys(out).length) return false;
-		this.viewSaving = offerView(out, function(ok) {
-			self.viewSaving = false;
-			self.viewFailed = !ok;
-			if (!ok) { self.editNote(_('Could not save this for every browser. Try again.')); return; }
-			/* anything changed since it was sent goes out on this close */
-			var then = self.viewValues();
-			writeUnsaved(readUnsaved().filter(function(k) { return then[k] !== out[k]; }));
-			self.setEditing(false);
-		});
-		return this.viewSaving;
-	},
-
-	/* the throughput chart style, picked under Customize */
-	buildChartPick: function() {
-		var self = this, names = {
-			'overlay': _('Overlaid'),
-			'log': _('Overlaid, log scale'),
-			'mirror': _('Mirrored'),
-			'mirror-split': _('Mirrored, scale per direction'),
-			'lanes': _('Separate lanes')
-		};
-		var pick = E('select', { 'class': 'vt-select', 'id': 'vt-chart-style', 'change': function(ev) { self.setChartStyle(ev.target.value); } },
-			series.CHART_STYLES.map(function(k) { return E('option', { 'value': k }, [ names[k] ]); }));
-		pick.value = this.chartStyle;
-		return E('div', { 'class': 'vt-edit-field' }, [ E('label', { 'for': 'vt-chart-style' }, [ _('Throughput chart') ]), pick ]);
-	},
-
-	/* the network path's form, picked beside the chart style */
-	buildPathPick: function() {
-		var self = this, names = {
-			'full': _('Full', 'vantage'),
-			'compact': _('Compact, one line each')
-		};
-		var pick = E('select', { 'class': 'vt-select', 'id': 'vt-path-form', 'change': function(ev) { self.setPathForm(ev.target.value); } },
-			PATH_FORMS.map(function(k) { return E('option', { 'value': k }, [ names[k] ]); }));
-		pick.value = this.pathForm;
-		return E('div', { 'class': 'vt-edit-field' }, [ E('label', { 'for': 'vt-path-form' }, [ _('Network path') ]), pick ]);
-	},
-
-	/* the network path's backdrop, picked under Customize; under the
-	   Vantage theme it is in Appearance instead (menu-vantage.js) */
-	buildBackdropPick: function() {
-		if (vantageTheme()) return '';
-		var self = this, names = { 'grid': _('Grid'), 'stars': _('Starfield'), 'none': _('None') };
-		var pick = E('select', { 'class': 'vt-select', 'id': 'vt-backdrop-style', 'change': function(ev) { self.setBackdrop(ev.target.value); } },
-			backdrop.STYLES.map(function(k) { return E('option', { 'value': k }, [ names[k] ]); }));
-		pick.value = this.backdropStyle;
-		this.backdropPick = pick;
-		return E('div', { 'class': 'vt-edit-field' }, [ E('label', { 'for': 'vt-backdrop-style' }, [ _('Network path background') ]), pick ]);
-	},
-
-	/* picked here (Customize): saved, and shown */
-	setBackdrop: function(v) {
-		if (backdrop.STYLES.indexOf(v) < 0 || v === this.backdropStyle) return;
-		writeBackdrop(v);
-		this.showBackdrop(v);
-	},
-
-	/* picked elsewhere (the theme's Appearance, another tab): shown only,
-	   never saved back */
-	showBackdrop: function(v) {
-		if (backdrop.STYLES.indexOf(v) < 0 || v === this.backdropStyle) return;
-		this.backdropStyle = v;
-		if (this.backdrop) { this.backdrop.style(lowPower() ? 'none' : v); this.kickMotion(); }
-		if (this.backdropPick && this.backdropPick.value !== v) this.backdropPick.value = v;
-	},
-
-	setChartStyle: function(v) {
-		if (series.CHART_STYLES.indexOf(v) < 0 || v === this.chartStyle) return;
-		this.chartStyle = v;
-		writeChartStyle(v);
-		this.viewChanged('chart');
-		this.chartHide();
-		this.paintChart();
-	},
-
-	/* the path built again in the other form; its tile takes its new
-	   height at once, not after the 30 s a shrinking tile is held */
-	setPathForm: function(v) {
-		if (PATH_FORMS.indexOf(v) < 0 || v === this.pathForm) return;
-		this.pathForm = v;
-		writePathForm(v);
-		this.viewChanged('path');
-		if (this.held) delete this.held.hero;
-		if (this.m && this.hero) this.paintHero();
-		if (!this.wireRo) this.scheduleWires();
-	},
-
-	buildEditBar: function() {
-		var self = this, el = this.el;
-		el.editHint = E('span', { 'class': 'vt-hint' });
-		el.editNote = E('span', { 'class': 'vt-edit-note', 'role': 'status', 'hidden': 'hidden' });
-		el.editHidden = E('div', { 'class': 'vt-edit-hidden' });
-		el.editSay = E('span', { 'class': 'vt-sr', 'role': 'status', 'aria-live': 'polite' });
-		el.editBar = E('div', { 'class': 'vt-editbar', 'role': 'region', 'aria-label': _('Customize the dashboard'), 'hidden': 'hidden' }, [
-			E('div', { 'class': 'vt-editbar-text' }, [ E('strong', {}, [ _('Customize the dashboard') ]), el.editHint, el.editNote ]),
-			el.editHidden,
-			E('div', { 'class': 'vt-edit-picks' }, [ this.buildChartPick(), this.buildPathPick(), this.buildBackdropPick() ]),
-			E('div', { 'class': 'vt-editbar-actions' }, [
-				E('button', { 'type': 'button', 'class': 'vt-btn', 'click': function() {
-					var l = self.lay;
-					if (!l) return;
-					self.clearLayout(layout.key(l.tier, l.wired));
-					writeLayouts(self.layouts);
-					self.viewChanged(layout.option(layout.key(l.tier, l.wired)));
-					self.held = Object.create(null);
-					self.doLayout();
-					self.announce(_('Layout reset'));
-				} }, [ _('Reset') ]),
-				el.editDone = E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-primary', 'click': function() { self.setEditing(false); } }, [ _('Done', 'vantage') ])
-			]),
-			el.editSay
-		]);
-		return el.editBar;
-	},
-
-	/* the controls laid over a tile while arranging */
-	buildOverlay: function(id) {
-		var self = this, name = this.tileNames[id], o = {};
-		function btn(cls, ic, label, fn) {
-			return E('button', { 'type': 'button', 'class': 'vt-ov-btn ' + cls, 'aria-label': label, 'title': label, 'click': fn }, [ icon(ic) ]);
-		}
-		o.grip = E('button', { 'type': 'button', 'class': 'vt-ov-grip', 'aria-label': _('Move %s: drag, or use the arrow keys').format(name), 'title': _('Drag to move') }, [ icon('grip') ]);
-		o.grip.addEventListener('pointerdown', function(ev) { self.dragStart(id, ev); });
-		o.grip.addEventListener('keydown', function(ev) {
-			var k = ev.key, act = k === 'ArrowLeft' ? o.left : k === 'ArrowRight' ? o.right : k === 'ArrowUp' ? o.up : k === 'ArrowDown' ? o.down : null;
-			if (!act) return;
-			ev.preventDefault();
-			if (!act.disabled) act.click();
-		});
-		o.left = btn('vt-ov-col vt-ov-lr', 'left', _('Move %s left').format(name), function() {
-			self.editTile(id, function(l) { return layout.shift(l, id, -1, self.lay.tier); }, _('%s moved left').format(name));
-		});
-		o.right = btn('vt-ov-col vt-ov-lr vt-ov-flip', 'left', _('Move %s right').format(name), function() {
-			self.editTile(id, function(l) { return layout.shift(l, id, 1, self.lay.tier); }, _('%s moved right').format(name));
-		});
-		o.up = btn('', 'up', _('Move %s up').format(name), function() {
-			self.editTile(id, function(l) { return layout.move(l, id, -1); }, _('%s moved up').format(name));
-		});
-		o.down = btn('', 'down', _('Move %s down').format(name), function() {
-			self.editTile(id, function(l) { return layout.move(l, id, 1); }, _('%s moved down').format(name));
-		});
-		o.narrow = btn('vt-ov-col', 'minus', _('Make %s narrower').format(name), function() {
-			self.editTile(id, function(l) { return layout.resize(l, id, -1, self.lay.tier); }, _('%s is narrower').format(name));
-		});
-		o.wide = btn('vt-ov-col', 'plus', _('Make %s wider').format(name), function() {
-			self.editTile(id, function(l) { return layout.resize(l, id, 1, self.lay.tier); }, _('%s is wider').format(name));
-		});
-		o.size = E('span', { 'class': 'vt-ov-size vt-ov-col vt-tn' });
-		o.hide = btn('vt-ov-hide', 'hide', _('Hide %s').format(name), function() {
-			self.editTile(id, function(l) { return layout.setHidden(l, id, true); }, _('%s hidden').format(name));
-			self.el.editDone.focus();
-		});
-		o.root = E('div', { 'class': 'vt-ov vt-fold-keep', 'role': 'group', 'aria-label': name }, [
-			o.bar = E('div', { 'class': 'vt-ov-bar' }, [
-				o.grip,
-				E('span', { 'class': 'vt-ov-name' }, [ name ]),
-				E('span', { 'class': 'vt-ov-btns' }, [ o.up, o.down, o.left, o.right, o.narrow, o.size, o.wide, o.hide ])
-			])
-		]);
-		this.ov[id] = o;
-		return o.root;
-	},
-
-	/* button states, sizes and the hidden-tile list for the current layout */
-	paintEdit: function() {
-		var self = this, l = this.lay;
-		if (!l) return;
-		var shown = l.list.filter(function(e) { return !e.hide; });
-		var every = lookSaves();
-		txt(this.el.editHint, l.tier === 'wide' ? (every ? _('Drag a tile by its handle or use its buttons. Done saves it for wide screens in every browser.') : _('Drag a tile by its handle or use its buttons. Saved in this browser for wide screens.'))
-			: l.tier === 'mid' ? (every ? _('Drag a tile by its handle or use its buttons. Done saves it for medium screens in every browser.') : _('Drag a tile by its handle or use its buttons. Saved in this browser for medium screens.'))
-			: every ? _('Drag a tile by its handle or use its buttons. Done saves it for narrow screens in every browser.') : _('Drag a tile by its handle or use its buttons. Saved in this browser for narrow screens.'));
-		this.el.root.classList.toggle('vt-edit-1col', l.cols === 1);
-		shown.forEach(function(e, i) {
-			var o = self.ov[e.id];
-			o.up.disabled = i === 0;
-			o.down.disabled = i === shown.length - 1;
-			o.left.disabled = e.c <= 0;
-			o.right.disabled = e.c + e.w >= l.cols;
-			o.narrow.disabled = e.w <= layout.minW(e.id, l.tier);
-			o.wide.disabled = e.w >= l.cols;
-			o.hide.disabled = shown.length <= 1;
-			txt(o.size, e.w + '/' + l.cols);
-			o.size.setAttribute('title', _('%d of %d columns').format(e.w, l.cols));
-		});
-		var hidden = l.list.filter(function(e) { return e.hide; });
-		dom.content(this.el.editHidden, hidden.length ? [ E('span', { 'class': 'vt-label' }, [ _('Hidden', 'vantage') ]) ].concat(hidden.map(function(e) {
-			var name = self.tileNames[e.id];
-			return E('button', { 'type': 'button', 'class': 'vt-fchip', 'title': _('Show %s').format(name), 'click': function() {
-				self.editTile(e.id, function(list) { return layout.setHidden(list, e.id, false); }, _('%s shown').format(name));
-			} }, [ icon('plus'), E('span', {}, [ name ]) ]);
-		})) : []);
-	},
-
-	/* dragging by the handle: the tile follows the pointer, the others
-	   make room where it would land */
-	dragStart: function(id, ev) {
-		if (ev.button !== 0 || !this.lay || this.drag) return;
-		ev.preventDefault();
-		var self = this, t = this.tiles[id], grip = this.ov[id].grip, tr = t.getBoundingClientRect();
-		try { grip.setPointerCapture(ev.pointerId); } catch (e) {}
-		this.drag = { id: id, list: layout.copy(this.lay.list), start: layout.copy(this.lay.list), gx: ev.clientX - tr.left, gy: ev.clientY - tr.top, x: ev.clientX, y: ev.clientY, raf: null };
-		t.classList.add('vt-dragging');
-		this.el.root.classList.add('vt-drag-on');
-		function move(e) { self.drag.x = e.clientX; self.drag.y = e.clientY; self.dragMove(); }
-		function end(e) {
-			grip.removeEventListener('pointermove', move);
-			grip.removeEventListener('pointerup', end);
-			grip.removeEventListener('pointercancel', end);
-			self.dragEnd(e.type === 'pointercancel');
-		}
-		grip.addEventListener('pointermove', move);
-		grip.addEventListener('pointerup', end);
-		grip.addEventListener('pointercancel', end);
-		this.dragMove();
-		this.dragScroll();
-	},
-
-	dragMove: function() {
-		var d = this.drag, l = this.lay;
-		if (!d || !l) return;
-		var t = this.tiles[d.id], gr = this.el.grid.getBoundingClientRect();
-		var x = d.x - gr.left - d.gx, y = d.y - gr.top - d.gy;
-		t.style.left = x.toFixed(1) + 'px';
-		t.style.top = y.toFixed(1) + 'px';
-
-		var step = (l.width + l.gap) / l.cols, me = d.list[layout.indexOf(d.list, d.id)];
-		var c = Math.max(0, Math.min(l.cols - me.w, Math.round(x / step)));
-		var px = d.x - gr.left, py = d.y - gr.top, target = null, after = false;
-		d.list.forEach(function(e) {
-			var r = l.rects[e.id];
-			if (e.hide || e.id === d.id || !r) return;
-			var rx = r.c * step, rw = r.w * step - l.gap;
-			if (px >= rx && px <= rx + rw && py >= r.top && py <= r.top + r.h) {
-				target = e.id;
-				after = py > r.top + r.h / 2;
-			}
-		});
-		var next = layout.drop(d.list, d.id, c, target, after, l.tier);
-		if (!layout.same(next, d.list)) { d.list = next; this.doLayout(); }
-	},
-
-	/* scroll while the pointer rests near the top or bottom edge */
-	dragScroll: function() {
-		var self = this, d = this.drag;
-		if (!d) return;
-		var edge = 64, v = d.y < edge ? -(edge - d.y) / 4 : d.y > window.innerHeight - edge ? (d.y - window.innerHeight + edge) / 4 : 0;
-		if (v) { window.scrollBy(0, Math.round(v)); this.dragMove(); }
-		d.raf = window.requestAnimationFrame(function() { self.dragScroll(); });
-	},
-
-	dragEnd: function(cancel) {
-		var d = this.drag;
-		if (!d) return;
-		if (d.raf) window.cancelAnimationFrame(d.raf);
-		var t = this.tiles[d.id];
-		t.classList.remove('vt-dragging');
-		this.el.root.classList.remove('vt-drag-on');
-		t.style.left = '';
-		t.style.top = '';
-		var list = cancel ? d.start : d.list;
-		this.drag = null;
-		if (!layout.same(list, d.start)) {
-			this.setLayout(list);
-			this.announce(_('%s moved').format(this.tileNames[d.id]));
-		}
-		else this.doLayout();
 	},
 
 	/* ------------------------------------------------------------- head */
@@ -3692,170 +2595,6 @@ return view.extend({
 		})) ];
 	},
 
-	/* ------------------------------------------------------------- hero */
-
-	buildHero: function() {
-		var el = this.el;
-		el.path = E('div', { 'class': 'vt-path' });
-		el.wires = svgRoot('vt-wires', '0 0 10 10');
-		/* the flowing dots: small elements moved with transform */
-		el.flows = E('div', { 'class': 'vt-flows', 'aria-hidden': 'true' });
-		el.path.appendChild(el.wires);
-		el.path.appendChild(el.flows);
-		this.wireMap = Object.create(null);
-		this.hero = null;
-		var tile = this.foldable('hero', E('section', { 'class': 'vt-tile vt-hero', 'aria-label': _('Network path') }, [
-			tileHead('pulse', _('Network path'), [ this.foldButton('hero', _('Show or hide the network path')) ]),
-			el.path
-		]));
-		/* packets or stars behind the path, moved by the uplink's rate */
-		this.backdrop = backdrop.mount(tile, el.path, lowPower() ? 'none' : this.backdropStyle, { external: true, unfocused: movesUnfocused, unit: unitPx });
-		return tile;
-	},
-
-	/* the nodes the path shows: rebuilt only when this changes (a radio,
-	   SSID, network or wired port comes or goes); a poll updates text in
-	   place */
-	heroKey: function() {
-		/* an SSID node by its interface, 's:' before it: never the wired node's 'w' */
-		var m = this.m, aps = this.aps().map(function(a) { return a.id + (a.parent ? '<' + a.parent.id : '') + '=' + a.nodes.map(function(n) { return 's:' + n.id; }).concat(a.wired ? [ 'w' ] : []).join(','); }).join(';');
-		var tail = (this.pathForm === 'compact' ? '\ncompact' : '') + '\nwired=' + this.wiredPorts().join(',') + '\nlines=' + this.extraLines().map(function(x) { return x.iface; }).join(',') + (aps ? '\naps=' + aps : '') + this.portIconKey();
-		/* a network that leads to its own port (ownPorts) is another tree */
-		var own = m.wired ? this.ownPorts() : null;
-		if (m.wired) return 'w\n' + this.pathNets().map(function(n) { return n.name + (own[n.name] ? '>' + own[n.name] : ''); }).join('\n') + tail;
-		return 'r\n' + m.radios.map(function(r) {
-			return r.id + '=' + m.ssids.filter(function(s) { return s.radio === r.id; }).map(function(s) { return s.id; }).join(',');
-		}).join('\n') + tail;
-	},
-
-	/* the paired access points, a branch each (also one at the gateway's
-	   address: what it reports never makes it the gateway) */
-	aps: function() {
-		return (this.m && this.m.accessPoints) || [];
-	},
-
-	/* an access point's stations and wired hosts, in a few words */
-	apCounts: function(a) {
-		var out = [ a.clients === 1 ? _('1 client') : _('%d clients').format(a.clients) ];
-		if (a.wired) out.push(a.wired === 1 ? _('1 wired') : _('%d wired').format(a.wired));
-		return out.join(' · ');
-	},
-
-	/* an access point that is not reporting, in a few words for its
-	   branch: why, where the collector says so */
-	apState: function(a) {
-		if (a.state === 'waiting') return _('Waiting for its first report');
-		switch (a.error) {
-		case 'unreachable': return _('Not reachable over SSH');
-		case 'timeout': return _('Did not answer in time');
-		case 'hostkey': return _('Host key changed: pair again');
-		case 'denied': return _('Refused this device\'s key');
-		case 'missing': return _('Vantage add-on not installed on it');
-		}
-		return a.state === 'offline' ? this.apOffline(a) : _('Sent a report that could not be read');
-	},
-
-	apOffline: function(a) {
-		return a.age != null ? _('Offline · last report %s').format(fmt.ago(a.age * 1000)) : _('Offline');
-	},
-
-	/* the rest of it, for the branch's tooltip */
-	apStateMore: function(a) {
-		if (a.error === 'missing') return _('Vantage\'s access point add-on is not installed on it');
-		return a.state === 'offline' && a.error ? this.apOffline(a) : null;
-	},
-
-	/* what the model gave the paired access points (never their raw
-	   reports), sorted once a model: the stations by access point and
-	   SSID node ('<id> <node>'), the wired hosts behind each by its id */
-	apEntries: function() {
-		var m = this.m;
-		if (!this.apGiven || this.apGiven.m !== m) {
-			var sta = Object.create(null), wired = Object.create(null);
-			m.clients.forEach(function(c) {
-				var k = c.ap ? c.ap.id + ' ' + c.ap.node : null;
-				if (k) (sta[k] = sta[k] || []).push(c);
-			});
-			(m.wiredHosts || []).forEach(function(h) {
-				var x = h.ap || h.behind;
-				if (x) (wired[x.id] = wired[x.id] || []).push(h);
-			});
-			this.apGiven = { m: m, sta: sta, wired: wired };
-		}
-		return this.apGiven;
-	},
-
-	/* the lines to the internet beside the main one (failover, mwan3;
-	   at most model.MAX_LINES) */
-	extraLines: function(m) {
-		m = m || this.m;
-		return ((m && m.uplinks) || []).slice(1);
-	},
-
-	/* the ports with wired hosts downstream of this device, at most 8:
-	   hosts on a line's port are the way to its gateway, not clients
-	   (on a bridge with several ports whose gateway port is unknown, only
-	   the gateway is left out) */
-	wiredPorts: function() {
-		var m = this.m, out = [], self = this;
-		(m.wiredHosts || []).forEach(function(c) {
-			/* a host behind a paired access point is on no port here */
-			if (c.gateway || c.ap || self.linePort(c.port)) return;
-			if (out.indexOf(c.port) < 0) out.push(c.port);
-		});
-		return out.sort().slice(0, 8);
-	},
-
-	/* the networks a device without Wi-Fi shows on the path, eight at most */
-	pathNets: function() {
-		return this.m.networks.filter(function(n) { return n.up; }).slice(0, 8);
-	},
-
-	/* a network on an adapter of its own (#178: lan on eth0, no bridge)
-	   has its hosts on that adapter: on a device without Wi-Fi the path
-	   leads from the network's node to that port, not from the Wired
-	   node. { network: port }, for a network on the path whose port has
-	   hosts; a bridge's ports stay under Wired (with VLANs, one port can
-	   carry several networks) */
-	ownPorts: function() {
-		var m = this.m, ports = this.wiredPorts(), routed = m.routedDevs || [], out = Object.create(null);
-		if (m.wired) this.pathNets().forEach(function(n) {
-			if (n.dev && routed.indexOf(n.dev) >= 0 && ports.indexOf(n.dev) >= 0) out[n.name] = n.dev;
-		});
-		return out;
-	},
-
-	/* the port is one a line to the internet leaves through */
-	linePort: function(port, m) {
-		m = m || this.m;
-		return ((m && m.uplinks) || []).some(function(x) { return x.port && x.port === port; });
-	},
-
-	/* the client is a paired access point itself: by its MAC, which it
-	   has while it reports, or another address it calls its own (the
-	   radio it is a station here with, on a wireless link) */
-	/* The time axis as laid out: a minute's label that runs into an end
-	   label, or into the minute kept before it, is hidden; the ends stay.
-	   The fractions it was picked by are for a chart of ordinary width in
-	   English: a narrow chart, a longer word or larger text need the
-	   measure. Labels the layout hides already have no width */
-	fitTicks: function(first, ticks, last) {
-		var box = function(n) { return n.getBoundingClientRect ? n.getBoundingClientRect() : null; };
-		var a = box(first), z = box(last);
-		if (!a || !z) return;
-		var free = a.right + 4;
-		ticks.map(function(n) { return { n: n, b: box(n) }; })
-			.filter(function(t) { return t.b.width > 0; })
-			.sort(function(p, q) { return p.b.left - q.b.left; })
-			.forEach(function(t) {
-				if (t.b.left < free || t.b.right > z.left - 4) t.n.style.visibility = 'hidden';
-				else free = t.b.right + 4;
-			});
-	},
-	pairedAp: function(c, m) {
-		return ((m || this.m || {}).accessPoints || []).some(function(a) { return (!!a.mac && a.mac === c.mac) || (a.macs || []).indexOf(c.mac) >= 0; });
-	},
-
 	/* a wired host Top talkers may rank: downstream of this device, as
 	   on the path (wiredPorts; the gateway and whoever else is on a
 	   line's port carry the line's traffic, not their own), or a paired
@@ -3880,16 +2619,7 @@ return view.extend({
 			return !!r;
 		});
 		var stations = (m.clients || []).filter(function(c) { return !self.pairedAp(c, m); });
-		return insight.topTalkers(stations, this.st.staRates, TALKERS, hosts, rates);
-	},
-
-	/* the Clients tile on its wired list, on one port's hosts, a paired
-	   access point's (its id) or all */
-	showWired: function(port, ap) {
-		this.ui.kind = 'wired';
-		this.ui.chip = ap ? 'ap:' + ap : port ? 'port:' + port : 'all';
-		this.setFilter('');
-		this.el.clients.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+		return insight.topTalkers(stations, this.st.staRates, TALKERS_MAX, hosts, rates);
 	},
 
 	/* a health check about clients: several open their list, unless the
@@ -3898,781 +2628,6 @@ return view.extend({
 		var tile = this.el.clients;
 		if (c.list && tile && tile.getClientRects().length) this.showClients(c.list);
 		else if (c.client) this.openDrawer('client', c.client);
-	},
-
-	/* a paired access point's branch: the Clients list on its stations,
-	   else on the wired hosts behind it */
-	showAp: function(id) {
-		var wifiHere = ((this.m && this.m.clients) || []).some(function(c) { return c.ap && c.ap.id === id; });
-		if (wifiHere) this.showClients('ap:' + id);
-		else this.showWired(null, id);
-	},
-
-	/* the Clients tile on its Wi-Fi list, on one quick filter (weak signal) */
-	showClients: function(chip) {
-		this.ui.kind = 'wifi';
-		this.ui.chip = chip;
-		this.setFilter('');
-		this.el.clients.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-	},
-
-	paintHero: function() {
-		var key = this.heroKey();
-		if (!this.hero || this.hero.key !== key) this.buildHeroNodes(key);
-		this.updateHero();
-		this.paintWireState();
-	},
-
-	buildHeroNodes: function(key) {
-		var self = this, m = this.m, path = this.el.path;
-		function span(cls) { return E('span', { 'class': cls }); }
-		var h = { key: key, radios: [] };
-
-		/* everything but the wires and the dots goes */
-		Array.prototype.slice.call(path.childNodes).forEach(function(c) {
-			if (c !== self.el.wires && c !== self.el.flows) path.removeChild(c);
-		});
-
-		/* more than one line to the internet: each by its interface, the
-		   main one (the default route the kernel takes) marked */
-		var extra = this.extraLines();
-		h.gwKicker = span(extra.length ? 'vt-node-name' : 'vt-node-kicker'); h.gwTitle = span('vt-node-title'); h.gwSub = span('vt-node-sub');
-		h.gwTag = extra.length ? E('span', { 'class': 'vt-node-tag' }, [ _('default route') ]) : null;
-		h.gw = E('button', { 'type': 'button', 'class': 'vt-node vt-node-gw', 'click': function() { self.openDrawer('uplink', ''); } }, [
-			E('span', { 'class': 'vt-node-ico' }, [ icon('globe') ]),
-			E('span', { 'class': 'vt-node-body' }, [
-				h.gwTag ? E('span', { 'class': 'vt-node-kicker vt-node-kicker-tag' }, [ h.gwKicker, h.gwTag ]) : h.gwKicker,
-				h.gwTitle, h.gwSub
-			])
-		]);
-		h.lines = extra.map(function(x) {
-			/* its rates as two items, so a narrow node wraps them rather than cut them */
-			var ln = { id: x.iface, kicker: span('vt-node-name'), title: span('vt-node-title'), dn: E('span'), up: E('span') };
-			ln.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-gw vt-node-line', 'click': function() { self.openDrawer('uplink', ln.id); } }, [
-				E('span', { 'class': 'vt-node-ico' }, [ icon('globe') ]),
-				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-kicker' }, [ ln.kicker ]), ln.title, E('span', { 'class': 'vt-node-sub vt-node-rates vt-tn' }, [ ln.dn, ln.up ]) ])
-			]);
-			return ln;
-		});
-		h.linesEl = extra.length ? E('div', { 'class': 'vt-lines' }, h.lines.map(function(ln) { return ln.el; })) : null;
-		/* paired access points: their branches and the rows at the ends
-		   need the room (app.css, all under vt-path-mesh: without one the
-		   path is as it was). On an access point the others are its
-		   siblings, wired from the gateway, this device's node at the top */
-		var mesh = this.aps().length > 0, sib = mesh && !(m.uplink && m.uplink.isWan);
-		h.compact = this.pathForm === 'compact';
-		setClass(path, 'vt-path' + (extra.length ? ' vt-path-lines' : '') + (mesh ? ' vt-path-mesh' : '') + (sib ? ' vt-path-sib' : '') + (h.compact ? ' vt-path-compact' : ''));
-
-		h.dnVal = E('b'); h.dnUnit = E('small'); h.upVal = E('b'); h.upUnit = E('small'); h.linkMeta = span('vt-link-meta');
-		/* a full-tunnel VPN over the line: named on the link it runs through */
-		h.tunName = span('vt-link-tunnel-name'); h.tunProto = span('vt-link-tunnel-proto');
-		h.tunnel = E('span', { 'class': 'vt-link-tunnel', 'hidden': '' }, [ icon('lock'), h.tunName, h.tunProto ]);
-		h.link = E('div', { 'class': 'vt-link-label' }, [
-			E('span', { 'class': 'vt-link-rate vt-link-down' }, [ icon('down'), h.dnVal, h.dnUnit ]),
-			E('span', { 'class': 'vt-link-below' }, [
-				E('span', { 'class': 'vt-link-rate vt-link-up' }, [ icon('up'), h.upVal, h.upUnit ]),
-				h.linkMeta,
-				h.tunnel
-			])
-		]);
-
-		h.apKicker = span('vt-node-kicker'); h.apTitle = span('vt-node-title'); h.apAddr = span('vt-node-addr vt-mono'); h.apUp = span('vt-node-sub');
-		/* its other addresses: a label that counts them and opens to list
-		   them (#213). The click is the label's own, not the node's; no
-		   second control inside the node's button for the keyboard: the
-		   node's details list the same under Networks */
-		h.apMore = E('span', { 'class': 'vt-node-more', 'click': function(ev) {
-			ev.preventDefault(); ev.stopPropagation();
-			h.apNets.vtAll = !h.apNets.vtAll;
-			self.paintOwnAddrs(h, h.apNets.vtAlso || []);
-		} });
-		h.apNets = span('vt-node-nets');
-		h.ap = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ap', 'click': function() { self.openDrawer('device', 'device'); } }, [
-			E('span', { 'class': 'vt-node-ico' }, [ icon('ap') ]),
-			E('span', { 'class': 'vt-node-body' }, [ h.apKicker, h.apTitle, E('span', { 'class': 'vt-node-sub vt-node-own' }, [ h.apAddr, h.apMore ]), h.apNets, h.apUp ])
-		]);
-
-		h.branches = E('div', { 'class': 'vt-branches' });
-		h.watch = [ path, h.gw, h.link, h.ap, h.branches ];
-		h.lines.forEach(function(ln) { h.watch.push(ln.el); });
-		/* a port with wired hosts: the Wired node's, or a network's own,
-		   whose traffic is the network's, on the node it hangs from */
-		function portNode(p, own) {
-			var named = self.portName(p);
-			var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: own ? null : span('vt-node-sub vt-tn'),
-				/* one named as an access point's looks like a paired one */
-				cls: named && named.icon === 'ap' ? ' vt-node-port-ap' : '' };
-			sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid' + sn.cls, 'click': function() { self.showWired(p); } },
-				(named && named.icon ? [ E('span', { 'class': 'vt-node-ico' }, [ icon(named.icon) ]) ] : []).concat([
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]) ].concat(sn.rate ? [ sn.rate ] : []))
-				]));
-			return sn;
-		}
-		var own = this.ownPorts(), owned = Object.keys(own).map(function(k) { return own[k]; });
-		if (m.wired) {
-			this.pathNets().forEach(function(n) {
-				var b = { id: n.name, ssids: [], kicker: span('vt-node-kicker'), title: span('vt-node-title'), addr: span('vt-node-sub vt-mono'), sub: span('vt-node-sub vt-tn') };
-				b.el = E('a', { 'class': 'vt-node vt-node-radio vt-node-net', 'href': L.url.apply(L, insight.PAGES.network) }, [
-					E('span', { 'class': 'vt-node-body' }, [ b.kicker, b.title, b.addr, b.sub ])
-				]);
-				/* on an adapter of its own: that port and its hosts under it (#178) */
-				if (own[n.name]) b.ssids.push(portNode(own[n.name], true));
-				b.wrap = E('div', { 'class': 'vt-branch' }, [ b.el ].concat(b.ssids.length ? [ E('div', { 'class': 'vt-branch-ssids' }, [ b.ssids[0].el ]) ] : []));
-				h.radios.push(b);
-			});
-			if (!h.radios.length) h.branches.appendChild(E('div', { 'class': 'vt-empty-inline' }, [ _('No other interfaces are up') ]));
-		}
-		else {
-			m.radios.forEach(function(r) {
-				var b = { id: r.id, ssids: [], badge: span('vt-band'), gen: span('vt-node-gen'), title: span('vt-node-title vt-tn'), sub: span('vt-node-sub vt-tn') };
-				b.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-radio', 'click': function() { self.openDrawer('radio', b.id); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-kicker' }, [ b.badge, b.gen ]), b.title, b.sub ])
-				]);
-				var col = E('div', { 'class': 'vt-branch-ssids' });
-				m.ssids.filter(function(s) { return s.radio === r.id; }).forEach(function(s) {
-					var sn = { id: s.id, data: s, tone: null, ico: null, name: E('span'), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: mesh ? span('vt-leaf-rows') : null };
-					sn.title = E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]);
-					sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid',
-						'click': function() { self.filterSsid(sn.data.ssid, sn.data.band); } }, [
-						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]) ].concat(sn.rows ? [ sn.rows ] : []))
-					]);
-					b.ssids.push(sn);
-					col.appendChild(sn.el);
-				});
-				if (!b.ssids.length) col.appendChild(E('span', { 'class': 'vt-empty-inline' }, [ _('No SSIDs') ]));
-				b.wrap = E('div', { 'class': 'vt-branch' }, [ b.el, col ]);
-				h.radios.push(b);
-			});
-			if (!h.radios.length) h.branches.appendChild(E('div', { 'class': 'vt-empty-inline' }, [ _('No radios reported') ]));
-		}
-		/* wired hosts downstream: one branch beside the radios or the
-		   networks, a node per port but those a network leads to; its id
-		   is no interface's name */
-		var ports = this.wiredPorts().filter(function(p) { return owned.indexOf(p) < 0; });
-		if (ports.length) {
-			var wb = { id: ':wired', wired: true, ssids: [], title: span('vt-node-title vt-tn'), sub: span('vt-node-sub vt-tn') };
-			wb.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-radio', 'click': function() { self.showWired(null); } }, [
-				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-kicker' }, [ _('Wired') ]), wb.title, wb.sub ])
-			]);
-			var wcol = E('div', { 'class': 'vt-branch-ssids' });
-			ports.forEach(function(p) {
-				var sn = portNode(p);
-				wb.ssids.push(sn);
-				wcol.appendChild(sn.el);
-			});
-			wb.wrap = E('div', { 'class': 'vt-branch' }, [ wb.el, wcol ]);
-			h.radios.push(wb);
-		}
-		/* the paired access points: a branch each, a node per SSID and one
-		   for the wired hosts behind it, each opening the Clients list on
-		   that access point; one not reporting has none of them */
-		this.aps().forEach(function(a) {
-			var ab = { id: ':ap:' + a.id, ap: true, apId: a.id, under: a.parent ? a.parent.id : null, ssids: [], kicker: span('vt-node-kicker'), title: span('vt-node-title'), addr: span('vt-node-sub vt-mono'),
-				up: span('vt-node-sub'), sub: span('vt-node-sub vt-tn'), rateEl: span('vt-node-sub vt-tn') };
-			ab.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-peer', 'click': function() { self.showAp(a.id); } }, [
-				E('span', { 'class': 'vt-node-ico' }, [ icon('ap') ]),
-				E('span', { 'class': 'vt-node-body' }, [ ab.kicker, ab.title, ab.addr, ab.up, ab.sub, ab.rateEl ])
-			]);
-			var acol = E('div', { 'class': 'vt-branch-ssids' });
-			a.nodes.forEach(function(n) {
-				var sn = { id: 's:' + n.id, node: n.id, badge: span('vt-band'), name: E('span'), count: span('vt-tn'), rows: span('vt-leaf-rows') };
-				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showAp(a.id); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.badge, ' ', sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]), sn.rows ])
-				]);
-				ab.ssids.push(sn);
-				acol.appendChild(sn.el);
-			});
-			/* the wired hosts behind it */
-			if (a.wired) {
-				var wn = { id: 'w', wiredNode: true, name: E('span'), count: span('vt-tn'), rows: span('vt-leaf-rows') };
-				wn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(null, a.id); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ wn.name ]), E('span', { 'class': 'vt-node-sub' }, [ wn.count ]), wn.rows ])
-				]);
-				ab.ssids.push(wn);
-				acol.appendChild(wn.el);
-			}
-			if (!ab.ssids.length && a.state === 'ok') acol.appendChild(E('span', { 'class': 'vt-empty-inline' }, [ _('No SSIDs') ]));
-			/* plugged into another: under it and further in, three steps at most */
-			ab.wrap = E('div', { 'class': 'vt-branch vt-branch-peer' + (a.parent ? ' vt-branch-d' + Math.min(a.depth, 3) : '') }, [ ab.el, acol ]);
-			h.radios.push(ab);
-		});
-		if (h.compact) this.lineNodes(h);
-		/* the paired access points after this device's own branches,
-		   under a label of their own */
-		var firstPeer = true;
-		h.radios.forEach(function(b) {
-			if (b.ap && firstPeer) {
-				firstPeer = false;
-				h.branches.appendChild(E('div', { 'class': 'vt-branches-label' }, [ m.uplink && m.uplink.isWan ? _('Access points') : _('Other access points') ]));
-			}
-			h.branches.appendChild(b.wrap);
-			h.watch.push(b.wrap, b.el);
-			b.ssids.forEach(function(sn) { h.watch.push(sn.el); });
-		});
-
-		path.insertBefore(h.gw, this.el.wires);
-		path.insertBefore(h.link, this.el.wires);
-		/* after the main line's rates: on a phone they stay with it */
-		if (h.linesEl) path.insertBefore(h.linesEl, this.el.wires);
-		path.insertBefore(h.ap, this.el.wires);
-		path.insertBefore(h.branches, this.el.wires);
-		this.hero = h;
-		if (this.wireRo) {
-			var ro = this.wireRo;
-			ro.disconnect();
-			h.watch.forEach(function(el) { ro.observe(el); });
-		}
-	},
-
-	/* this poll's text, classes and flow state on the nodes in place */
-	updateHero: function() {
-		var self = this, m = this.m, st = this.st, h = this.hero, up = m.uplink, upR = st.uplinkRate, d = m.device;
-		/* a gateway the bridge hears (an access point's router) shows its
-		   name once one is known beyond its vendor */
-		var gwHost = (m.wiredHosts || []).filter(function(c) { return c.gateway; })[0];
-		var gwName = gwHost && /^(alias|dhcp|mdns|dns)$/.test(gwHost.nameSource) ? gwHost.name : null;
-		/* A line to the internet shows its own address, the one its
-		   provider gave it: two lines of one provider end at the same
-		   gateway and would read alike (#88). The gateway is in the
-		   tooltip and the details. A device on its gateway's own network
-		   (an access point: one line, not a WAN) shows the gateway as
-		   before, and its own address stays on its node. */
-		var own = up && (h.lines.length || up.isWan) ? lineAddr(up) : null;
-		var probe = up && up.dns.length ? _('DNS %s').format(up.dns[0]) : _('Reachability not probed');
-		txt(h.gwKicker, h.lines.length && up ? up.iface : up && up.isWan ? _('Internet') : _('Gateway'));
-		txt(h.gwTitle, own || gwName || (up && up.gateway ? up.gateway : up && up.defaultRoute ? up.l3dev : _('No default route', 'vantage')));
-		txt(h.gwSub, own ? gwName || probe : gwName ? up.gateway : probe);
-		if (own && up.gateway) setTitle(h.gw, _('Gateway %s').format(up.gateway));
-		else if (h.gw.getAttribute('title') != null) h.gw.removeAttribute('title');
-
-		txt(h.dnVal, upR ? fmt.bitsParts(upR.rx).v : fmt.DASH);
-		txt(h.dnUnit, upR ? fmt.bitsParts(upR.rx).u : '');
-		txt(h.upVal, upR ? fmt.bitsParts(upR.tx).v : fmt.DASH);
-		txt(h.upUnit, upR ? fmt.bitsParts(upR.tx).u : '');
-		txt(h.linkMeta, up ? [ up.dev, up.speed ? (up.speed.mbps >= 1000 ? (up.speed.mbps / 1000) + 'G' : up.speed.mbps + 'M') + (up.speed.duplex === 'full' ? ' FD' : up.speed.duplex === 'half' ? ' HD' : '') : null ].filter(Boolean).join(' · ') : _('no uplink'));
-		var tun = up && up.tunnel, tunR = tun ? st.devRates[tun.dev] : null;
-		if (h.tunnel.hidden !== !tun) h.tunnel.hidden = !tun;
-		txt(h.tunName, tun ? tun.iface : '');
-		txt(h.tunProto, tun && tun.proto ? tun.proto : '');
-		setTitle(h.tunnel, tun ? _('Traffic to the internet goes through %s, a tunnel over this line').format(tun.iface) +
-			(tunR ? ' · ↓ ' + fmt.bits(tunR.rx) + ' · ↑ ' + fmt.bits(tunR.tx) : '') : '');
-		if (h.gwTag) txt(h.gwTag, tun ? _('default route via %s').format(tun.iface) : _('default route'));
-
-		txt(h.apKicker, m.wired ? _('This device') : _('This access point'));
-		txt(h.apTitle, d.model);
-		/* beside a line that shows its own address, this device shows the
-		   one its own network reaches it at; else the uplink's, as before */
-		var here = (own ? lanAddr(m.networks, m) : up ? lineAddr(up) : null) || null;
-		txt(h.apAddr, here || fmt.DASH);
-		this.paintOwnAddrs(h, otherAddrs(m.addrNets, [ here, own ].concat(this.extraLines().map(lineAddr))));
-		txt(h.apUp, d.uptime != null ? _('up %s').format(fmt.duration(d.uptime)) : '');
-		h.upActive = !!(upR && upR.rx + upR.tx > 50e3);
-		h.upRate = upR ? upR.rx + upR.tx : 0;
-		if (this.backdrop) { this.backdrop.update({ down: upR ? upR.rx : null, up: upR ? upR.tx : null, origin: h.ap }); this.kickMotion(); }
-
-		var lines = Object.create(null);
-		this.extraLines().forEach(function(x) { lines[x.iface] = x; });
-		h.lines.forEach(function(ln) {
-			var x = lines[ln.id], r = x ? model.lineRate(x, st.devRates) : null;
-			if (!x) return;
-			var addr = lineAddr(x);
-			setTitle(ln.el, [ x.iface, x.dev, x.speed ? model.speedLabel(x.speed) : null, addr && x.gateway ? _('Gateway %s').format(x.gateway) : null ].filter(Boolean).join(' · '));
-			setClass(ln.el, 'vt-node vt-node-gw vt-node-line' + (x.carrier === false ? ' vt-node-off' : ''));
-			txt(ln.kicker, x.iface);
-			txt(ln.title, addr || x.gateway || x.l3dev);
-			var p = r && !(r.rx === 0 && r.tx === 0) ? fmt.rateParts(r.rx, r.tx) : null;
-			txt(ln.dn, p ? '↓ ' + p.dn : r ? _('idle') : fmt.DASH);
-			txt(ln.up, p ? '↑ ' + p.up + (p.unit ? ' ' + p.unit : '') : '');
-			ln.active = !!(r && r.rx + r.tx > 50e3);
-			ln.rate = r ? r.rx + r.tx : 0;
-		});
-
-		if (m.wired) {
-			var nets = Object.create(null);
-			m.networks.forEach(function(n) { if (n.up && !nets[n.name]) nets[n.name] = n; });
-			h.radios.forEach(function(b) {
-				if (b.wired) { self.updateWiredBranch(b); return; }
-				if (b.ap) { self.updateApBranch(b); return; }
-				var n = nets[b.id];
-				if (!n) return;
-				var r = n.dev ? st.devRates[n.dev] : null;
-				setTitle(b.el, [ n.name, n.dev, n.ipv4 ].filter(Boolean).join(' · '));
-				txt(b.kicker, n.proto || _('Interface'));
-				txt(b.title, n.name);
-				txt(b.addr, n.ipv4 ? n.ipv4.split('/')[0] : (n.dev || fmt.DASH));
-				txt(b.sub, r ? fmt.rates(r.tx, r.rx) : fmt.DASH);
-				b.active = !!(r && r.rx + r.tx > 50e3);
-				b.rate = r ? r.rx + r.tx : 0;
-				if (h.compact) self.paintLine(b, r || null);
-				/* its own port (ownPorts) */
-				self.paintPortNodes(b.ssids);
-			});
-			return;
-		}
-
-		var radios = Object.create(null), ssids = Object.create(null);
-		m.radios.forEach(function(r) { radios[r.id] = r; });
-		m.ssids.forEach(function(s) { ssids[s.id] = s; });
-		h.radios.forEach(function(b) {
-			if (b.wired) { self.updateWiredBranch(b); return; }
-			if (b.ap) { self.updateApBranch(b); return; }
-			var r = radios[b.id], rr = st.radioRates[b.id];
-			if (!r) return;
-			setClass(b.el, 'vt-node vt-node-radio' + (r.up ? '' : ' vt-node-off'));
-			setClass(b.badge, 'vt-band vt-band-' + (r.band || 'x'));
-			txt(b.badge, wifi.bandLabel(r.band));
-			txt(b.gen, r.gen || '');
-			txt(b.title, r.channel ? _('Ch %d · %d MHz').format(r.channel, r.width || 20) : _('Channel —'));
-			txt(b.sub, r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : rr ? '↓ ' + fmt.bits(rr.tx) : fmt.DASH);
-			b.active = !!(rr && rr.rx + rr.tx > 50e3);
-			b.rate = rr ? rr.rx + rr.tx : 0;
-			if (h.compact) self.paintLine(b, rr || null, r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : null);
-			b.ssids.forEach(function(sn) {
-				var s = ssids[sn.id];
-				if (!s) return;
-				sn.data = s;
-				/* a lock only where the security is open or weak */
-				var tone = s.security.tone === 'open' ? 'unlock' : s.security.tone === 'weak' ? 'lock' : null;
-				if (sn.tone !== tone) {
-					var ico = tone ? icon(tone, 'vt-ico-sm') : null;
-					if (sn.ico) sn.title.removeChild(sn.ico);
-					if (ico) sn.title.insertBefore(ico, sn.name);
-					sn.ico = ico;
-					sn.tone = tone;
-				}
-				setClass(sn.el, 'vt-node vt-node-ssid' + (s.clients ? '' : ' vt-node-idle'));
-				setTitle(sn.el, (s.mode === 'mesh' ? _('Show the peers of %s') : _('Show the clients of %s')).format(s.ssid) + (tone ? '\n' + s.security.long : ''));
-				txt(sn.name, s.ssid || _('(hidden)'));
-				txt(sn.count, self.ssidCount(s));
-				var dots = m.clients.filter(function(c) { return c.ssidId === s.id; }).slice(0, 8);
-				var sig = dots.map(function(c) { return c.level.level + ' ' + c.name + ' · ' + fmt.dbm(c.signal); }).join('\n');
-				if (sn.sig !== sig) {
-					sn.sig = sig;
-					dom.content(sn.dots, dots.map(function(c) { return E('span', { 'class': 'vt-dot vt-lvl-' + c.level.level, 'title': c.name + ' · ' + fmt.dbm(c.signal) }); }));
-				}
-				if (sn.rows) self.paintLeaf(sn.rows, m.clients.filter(function(c) { return c.ssidId === s.id; }).map(function(c) {
-					return { mac: c.mac, name: c.name, ips: c.ips, signal: c.signal, level: c.level.level, rate: st.staRates[c.mac] || null };
-				}), false);
-				var sr = st.ssidRates[s.id];
-				sn.active = !!(sr && sr.rx + sr.tx > 50e3);
-				if (h.compact) self.paintLine(sn, sr || null, null, self.weakOf(m.clients.filter(function(c) { return c.ssidId === s.id; })));
-			});
-		});
-	},
-
-	/* the Wired branch of the path: its hosts, and per port (paintPortNodes) */
-	updateWiredBranch: function(b) {
-		var t = this.paintPortNodes(b.ssids);
-		txt(b.title, t.n === 1 ? _('1 device') : _('%d devices').format(t.n));
-		txt(b.sub, t.seen ? '↓ ' + fmt.bits(t.tx) : fmt.DASH);
-		b.active = !!(t.seen && t.rx + t.tx > 50e3);
-		b.rate = t.seen ? t.rx + t.tx : 0;
-		if (b.dn) this.paintLine(b, t.seen ? { rx: t.rx, tx: t.tx } : null);
-	},
-
-	/* port nodes (the Wired branch's, or a network's own, #178): per port
-	   the one host with its link speed or how many share the port, and the
-	   port's traffic: all of its hosts' together, never split between
-	   them. A host behind a paired access point is counted in that one's
-	   branch, not here; the access point itself goes by its pairing name.
-	   -> their hosts and traffic together, { n, rx, tx, seen } */
-	paintPortNodes: function(list) {
-		var st = this.st, hosts = (this.m.wiredHosts || []).filter(function(c) { return !c.behind; }), n = 0, rx = 0, tx = 0, seen = false;
-		var apHosts = this.m.apHosts || {};
-		list.forEach(function(sn) {
-			var on = hosts.filter(function(c) { return c.port === sn.port; }), r = st.devRates[sn.port], one = on.length === 1 ? on[0] : null;
-			var peer = one && apHosts[one.mac], oneName = one ? (peer && peer.port === one.port ? peer.name : one.name) : null;
-			var sw = on.length ? on[0].switch : null;
-			n += on.length;
-			if (r) { rx += r.rx; tx += r.tx; seen = true; }
-			/* a port the user named shows that name; its device stays in the tooltip */
-			var named = this.portName(sn.port), label = named ? named.name : sn.port;
-			setClass(sn.el, 'vt-node vt-node-ssid' + (sn.cls || '') + (on.length ? '' : ' vt-node-idle'));
-			setTitle(sn.el, _('Show the devices on %s').format(sn.port) + (r ? '\n' + _('Port total: %s').format('↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx)) : '') +
-				(sw ? '\n' + switchNote(sw) : ''));
-			txt(sn.name, one ? label + ' · ' + oneName : label);
-			txt(sn.count, one ? (one.speed ? fmt.phyRate(one.speed.mbps * 1000) : fmt.DASH) : _('%d devices').format(on.length));
-			if (sn.rate) txt(sn.rate, r ? fmt.rates(r.tx, r.rx) : fmt.DASH);
-			sn.active = !!(r && r.rx + r.tx > 50e3);
-			if (sn.dn) this.paintLine(sn, r || null);
-		}, this);
-		return { n: n, rx: rx, tx: tx, seen: seen };
-	},
-
-	/* a paired access point's branch: its pairing name, address, uptime
-	   and traffic, its stations per SSID and the wired hosts behind it,
-	   all as the model gave them to it (apEntries): a MAC it reports
-	   that stayed this device's, or another's, is not here. Dimmed, with
-	   its state, while it is not reporting */
-	updateApBranch: function(b) {
-		var a = this.aps().filter(function(x) { return x.id === b.apId; })[0];
-		if (!a) return;
-		var self = this, r = a.rate, ok = a.state === 'ok', info = a.info || {}, given = this.apEntries();
-		var nodes = Object.create(null);
-		a.nodes.forEach(function(n) { nodes[n.id] = n; });
-		/* what it calls itself only as a detail: the name is the pairing's */
-		/* the compact line counts all in one: the split in its tooltip */
-		setTitle(b.el, [ ok ? _('Show the clients of %s').format(a.name) : this.apState(a), ok ? (b.dn ? this.apCounts(a) : null) : this.apStateMore(a),
-			info.name && info.name !== a.name ? _('Calls itself %s').format(info.name) : null, info.model, a.addr,
-			a.parent ? _('Wired to %s on %s').format(a.parent.name, a.parent.port) : null,
-			ok && a.age != null ? _('Last report %s').format(fmt.ago(a.age * 1000)) : null ].filter(Boolean).join('\n'));
-		txt(b.kicker, _('Access point'));
-		txt(b.title, a.name);
-		txt(b.addr, a.addr || '');
-		txt(b.up, ok && info.uptime != null ? _('up %s').format(fmt.duration(info.uptime)) : '');
-		txt(b.sub, ok ? this.apCounts(a) : this.apState(a));
-		txt(b.rateEl, ok && r ? fmt.rates(r.tx, r.rx) : '');
-		setClass(b.el, 'vt-node vt-node-peer' + (!ok ? ' vt-node-off' : a.clients || a.wired ? '' : ' vt-node-idle'));
-		b.ssids.forEach(function(sn) {
-			if (sn.wiredNode) {
-				txt(sn.name, _('Wired'));
-				txt(sn.count, a.wired === 1 ? _('1 device') : _('%d devices').format(a.wired));
-				setTitle(sn.el, _('Show the wired devices of %s').format(a.name));
-				self.paintLeaf(sn.rows, (given.wired[a.id] || []).map(function(h) {
-					var x = h.ap || h.behind;
-					return { mac: h.mac, name: h.name, ips: h.ips, speed: x.speed, rate: x.rate };
-				}), true);
-				sn.active = false;
-				return;
-			}
-			var n = nodes[sn.node];
-			if (!n) return;
-			self.paintLeaf(sn.rows, (given.sta[a.id + ' ' + n.id] || []).map(function(c) {
-				return { mac: c.mac, name: c.name, ips: c.ips, signal: c.signal, level: c.level.level, rate: c.ap.rate };
-			}), false);
-			setClass(sn.badge, 'vt-band vt-band-' + (n.band || 'x'));
-			txt(sn.badge, wifi.bandLabel(n.band));
-			txt(sn.name, n.ssid || _('(hidden)'));
-			txt(sn.count, n.clients === 1 ? _('1 client') : _('%d clients').format(n.clients));
-			setClass(sn.el, 'vt-node vt-node-ssid' + (n.clients ? '' : ' vt-node-idle'));
-			setTitle(sn.el, [ n.ifname, n.bssid ? fmt.mac(n.bssid) : null, n.channel ? _('channel %d').format(n.channel) : null, n.freq ? fmt.mhz(n.freq) : null ].filter(Boolean).join(' · '));
-			sn.active = false;
-		});
-		b.active = !!(ok && r && r.rx + r.tx > 50e3);
-		b.rate = ok && r ? r.rx + r.tx : 0;
-		if (!b.dn) return;
-		/* compact: all it has in one count, its state beside its name;
-		   a node's rate is what its rows would have added up to */
-		var all = a.clients + a.wired;
-		txt(b.cstate, ok ? '' : this.apState(a));
-		txt(b.cnum, ok ? (all === 1 ? _('1 device') : _('%d devices').format(all)) : '');
-		this.paintLine(b, ok ? r : null, ok ? null : '');
-		b.ssids.forEach(function(sn) {
-			var list = (sn.wiredNode ? given.wired[a.id] : given.sta[a.id + ' ' + sn.node]) || [];
-			/* none there: nothing moves */
-			var rate = list.length ? sumRates(list.map(function(c) { return (c.ap || c.behind).rate; })) : { rx: 0, tx: 0 };
-			self.paintLine(sn, rate, null, sn.wiredNode ? null : self.weakOf(list));
-		});
-	},
-
-	/* The compact path (Customize, #157): every node of the branches one
-	   line. A node keeps its element, its click, its classes and the
-	   spans a poll writes; instead of a card's body it holds cells: its
-	   name, how many (after a dot where a client there has a weak
-	   signal), and its rate down and up, in columns every line shares
-	   (app.css). Left out: the client rows, the signal dot of every
-	   client, a radio's generation, a network's protocol, an access
-	   point's address and uptime (in its tooltip) */
-	lineNodes: function(h) {
-		function span(cls) { return E('span', { 'class': cls }); }
-		function oneLine(x, name, num, weak) {
-			x.cname = E('span', { 'class': 'vt-cl-name' }, name);
-			/* its tooltip carries the name from now on (setTitle) */
-			x.el.vtTip = '';
-			x.weak = weak ? span('vt-dots') : null;
-			x.cnum = E('span', { 'class': 'vt-cl-num vt-tn' }, (x.weak ? [ x.weak ] : []).concat(num));
-			/* the rate down in full, and short for a narrow tree (app.css) */
-			x.dnl = span('vt-cl-long');
-			x.dns = span('vt-cl-short');
-			x.dn = E('span', { 'class': 'vt-cl-dn vt-tn' }, [ x.dnl, x.dns ]);
-			x.up = span('vt-cl-up vt-tn');
-			x.rows = null;
-			dom.content(x.el, [ x.cname, x.cnum, x.dn, x.up ]);
-		}
-		h.radios.forEach(function(b) {
-			if (b.ap) {
-				b.cstate = span('vt-cl-state');
-				oneLine(b, [ icon('ap', 'vt-ico-sm'), b.title, ' ', b.cstate ], []);
-				/* its name in the tooltip, not why it is not reporting: that follows there */
-				b.tip = b.title;
-			}
-			else if (b.wired) oneLine(b, [ E('span', { 'class': 'vt-node-kicker' }, [ _('Wired') ]) ], [ b.title ]);
-			else if (b.badge) oneLine(b, [ b.badge, ' ', b.title ], []);
-			else oneLine(b, [ b.title, ' ', b.addr ], []);
-			b.ssids.forEach(function(sn) {
-				if (sn.data) oneLine(sn, [ sn.title ], [ sn.count ], true);
-				else oneLine(sn, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, sn.badge ? [ sn.badge, ' ', sn.name ] : [ sn.name ]) ], [ sn.count ], !!sn.badge);
-			});
-		});
-	},
-
-	/* a compact line's rate, its weak-signal dot and its label: one
-	   control, named with every cell's text and both directions of the
-	   rate (the narrow layouts show only the first). r: { rx, tx } as the
-	   node counts them, ↓ what went towards its devices as the cards
-	   read; null before the first counters. state: words in the rate's
-	   place ('' for none). weak: the clients there whose signal is weak */
-	paintLine: function(x, r, state, weak) {
-		var idle = !!r && r.rx === 0 && r.tx === 0, word = state != null ? state : !r ? fmt.DASH : idle ? _('idle') : null;
-		txt(x.dnl, word != null ? word : '↓ ' + fmt.bits(r.tx));
-		txt(x.dns, word != null ? word : '↓' + shortBits(r.tx));
-		txt(x.up, state != null || !r || idle ? '' : '↑ ' + fmt.bits(r.rx));
-		if (x.weak) {
-			var tip = (weak || []).slice(0, 8).map(function(c) { return c.name + ' · ' + fmt.dbm(c.signal); }).join('\n');
-			if (x.weakSig !== tip) {
-				x.weakSig = tip;
-				dom.content(x.weak, tip ? [ E('span', { 'class': 'vt-dot vt-lvl-crit', 'title': tip }) ] : []);
-			}
-		}
-		/* without a count (a radio, a network, an access point not
-		   reporting) the name takes the count's cell too (app.css) */
-		setClass(x.cname, 'vt-cl-name' + (x.cnum.textContent ? '' : ' vt-cl-wide'));
-		var tip = (x.tip || x.cname).textContent.replace(/\s+/g, ' ').trim();
-		if (x.el.vtTip !== tip) { x.el.vtTip = tip; setTitle(x.el, x.el.vtTitle || ''); }
-		var label = [ x.cname.textContent.trim(), x.cnum.textContent, state != null ? state : r ? fmt.rates(r.tx, r.rx) : '',
-			weak && weak.length ? _('%d weak').format(weak.length) : '' ].filter(Boolean).join(', ');
-		if (x.el.getAttribute('aria-label') !== label) x.el.setAttribute('aria-label', label);
-	},
-
-	/* the clients whose signal the Signal check would call weak, those
-	   set quiet left out (#110); a paired access point's too, on its own
-	   lines, where its rows would have shown them red */
-	weakOf: function(list) {
-		var quiet = this.quiet || {};
-		return list.filter(function(c) { return c.signal != null && c.signal < insight.WEAK_DBM && !quiet[c.mac]; });
-	},
-
-	/* the devices at the end of a branch (only with paired access points),
-	   a line each: name, address, signal (or link speed when wired) and
-	   traffic; the busiest first, at most five.
-	   list: [ { mac, name, ips, signal, level, speed, rate: { rx, tx } } ] */
-	paintLeaf: function(el, list, wired) {
-		if (!el) return;
-		var self = this, MAX = 5;
-		var rows = list.slice().sort(function(a, b) {
-			var va = a.rate ? a.rate.rx + a.rate.tx : -1, vb = b.rate ? b.rate.rx + b.rate.tx : -1;
-			return vb - va || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-		});
-		/* the "+n more" line opens the rest, as the WireGuard tile's does
-		   (a click like the rows' own); "Show fewer" closes it again */
-		el.vtAll = el.vtAll === true && rows.length > MAX;
-		var shown = el.vtAll ? rows : rows.slice(0, MAX), more = rows.length - shown.length;
-		var cells = shown.map(function(c) {
-			var r = c.rate, live = !!(r && r.rx + r.tx > 0);
-			var mid = wired ? (c.speed ? fmt.phyRate(c.speed.mbps * 1000) : '') : (c.signal != null ? String(c.signal) : '');
-			return [ c.mac, c.name, mid, c.level || '', live ? '↓' + shortBits(r.tx) : '', (c.ips || []).filter(function(ip) { return model.parseIPv4(ip); })[0] || '',
-				live ? '↑' + shortBits(r.rx) : '', live ? '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx) : '' ];
-		});
-		var sig = JSON.stringify([ cells, more, el.vtAll ]);
-		if (el.vtSig === sig) return;
-		el.vtSig = sig;
-		/* a row opens the device's details, the click its own, not the
-		   node's; no second control inside the node's button for the
-		   keyboard: the node opens the same list */
-		function open(ev, mac) { ev.preventDefault(); ev.stopPropagation(); self.openDrawer('client', mac); }
-		dom.content(el, cells.map(function(x) {
-			return E('span', { 'class': 'vt-leaf-row',
-				'title': [ _('Show details'), x[1], x[5], wired ? x[2] : x[2] ? fmt.dbm(+x[2]) : '', x[7] ].filter(Boolean).join(' · '),
-				'click': function(ev) { open(ev, x[0]); } }, [
-				E('span', { 'class': 'vt-leaf-name' }, [ x[1] ]),
-				E('span', { 'class': 'vt-leaf-ip vt-tn' }, [ x[5] ]),
-				E('span', { 'class': 'vt-leaf-sig vt-tn' + (x[3] ? ' vt-lvl-' + x[3] : '') }, [ x[2] ]),
-				E('span', { 'class': 'vt-leaf-rate vt-tn' }, [ x[4] ]),
-				E('span', { 'class': 'vt-leaf-rate vt-tn' }, [ x[6] ])
-			]);
-		}).concat(more > 0 || el.vtAll ? [ E('span', { 'class': 'vt-leaf-more', 'title': el.vtAll ? _('Show fewer') : _('Show all'),
-			'click': function(ev) { ev.preventDefault(); ev.stopPropagation(); el.vtAll = !el.vtAll; el.vtSig = null; self.paintLeaf(el, list, wired); } },
-			[ el.vtAll ? _('Show fewer') : _('+%d more').format(more) ]) ] : []));
-	},
-
-	/* the addresses this device has on its other networks, on its node
-	   (#213): their number, and each with its network once the label is
-	   opened */
-	paintOwnAddrs: function(h, also) {
-		var el = h.apNets, open = !!el.vtAll && also.length > 0, sig = JSON.stringify([ also, open ]);
-		el.vtAlso = also;
-		if (el.vtSig === sig) return;
-		el.vtSig = sig;
-		txt(h.apMore, !also.length ? '' : open ? _('Show fewer') : _('+%d more').format(also.length));
-		setTitle(h.apMore, !also.length ? '' : open ? _('Show fewer') : _('Show all'));
-		if (h.apMore.hidden !== !also.length) h.apMore.hidden = !also.length;
-		if (el.hidden !== !open) el.hidden = !open;
-		/* closed and nothing listed: nothing to take away */
-		if (open || el.vtListed) dom.content(el, open ? also.slice(0, NETS_SHOWN).map(function(x) {
-			return E('span', { 'class': 'vt-node-net' }, [ E('span', { 'class': 'vt-node-net-name' }, [ x.name ]), E('span', { 'class': 'vt-node-net-addr vt-mono' }, [ x.addr ]) ]);
-		}).concat(also.length > NETS_SHOWN ? [ E('span', { 'class': 'vt-node-net vt-hint' }, [ _('+%d more').format(also.length - NETS_SHOWN) ]) ] : []) : []);
-		el.vtListed = open;
-	},
-
-	scheduleWires: function() {
-		var self = this;
-		if (this.wirePending) return;
-		this.wirePending = true;
-		window.requestAnimationFrame(function() { self.wirePending = false; self.drawWires(); });
-	},
-
-	/* the wires the nodes call for: key, ends, and how busy */
-	wireList: function() {
-		var self = this, h = this.hero, out = [], peer = Object.create(null);
-		if (!h) return out;
-		h.radios.forEach(function(b) { if (b.ap) peer[b.apId] = b.el; });
-		out.push({ key: 'gw', from: h.gw, to: h.ap, active: h.upActive, speed: wires.speed(h.upRate), main: true, tunnel: !!(this.m && this.m.uplink && this.m.uplink.tunnel) });
-		h.lines.forEach(function(ln, k) { out.push({ key: 'l:' + ln.id, from: ln.el, to: h.ap, active: ln.active, speed: wires.speed(ln.rate), line: k }); });
-		h.radios.forEach(function(b) {
-			/* one plugged into another paired one: from that one, down its
-			   left side as its own SSIDs' wires go when stacked. On an
-			   access point the other paired ones are its siblings: wired
-			   from the gateway (drawWires falls back to this device) */
-			if (b.ap && peer[b.under])
-				out.push({ key: 'r:' + b.id, from: peer[b.under], to: b.el, active: b.active, speed: wires.speed(b.rate) });
-			else if (b.ap && !(self.m && self.m.uplink && self.m.uplink.isWan))
-				out.push({ key: 'r:' + b.id, from: h.gw, to: b.el, active: b.active, speed: wires.speed(b.rate), elbow: true, alt: h.ap });
-			else
-				out.push({ key: 'r:' + b.id, from: h.ap, to: b.el, active: b.active, speed: wires.speed(b.rate) });
-			b.ssids.forEach(function(sn) { out.push({ key: 's:' + b.id + ':' + sn.id, from: b.el, to: sn.el, active: sn.active, speed: 1 }); });
-		});
-		return out;
-	},
-
-	/* connectors between the hero nodes, measured after layout (called
-	   from the ResizeObserver); wires are kept by key so the flow does not
-	   restart when nothing moved */
-	drawWires: function() {
-		var self = this, path = this.el && this.el.path, svg = this.el && this.el.wires;
-		if (!path || !svg || !this.hero || !path.isConnected) return;
-		var box = path.getBoundingClientRect();
-		/* folded or hidden: no dots running where nobody sees them, and
-		   none rebuilt by a poll until the path has a size again */
-		if (!box.width) { this.stopFlows(); return; }
-		this.flowsHidden = false;
-		/* the wires are drawn in the stylesheet's units (wires.js): the
-		   boxes divided by the pixels a unit takes, and the SVG's viewBox
-		   in units over its size in pixels */
-		var u = unitPx(), bw = Math.round(box.width), bh = Math.round(box.height);
-		var vb = '0 0 ' + +(bw / u).toFixed(2) + ' ' + +(bh / u).toFixed(2);
-		if (svg.getAttribute('viewBox') !== vb || svg.getAttribute('width') !== String(bw)) {
-			svg.setAttribute('viewBox', vb);
-			svg.setAttribute('width', String(bw));
-			svg.setAttribute('height', String(bh));
-		}
-		var rects = new Map();
-		function rect(el) {
-			var r = rects.get(el);
-			if (!r) {
-				var b = el.getBoundingClientRect();
-				r = { l: (b.left - box.left) / u, r: (b.right - box.left) / u, t: (b.top - box.top) / u, b: (b.bottom - box.top) / u, cy: ((b.top + b.bottom) / 2 - box.top) / u };
-				rects.set(el, r);
-			}
-			return r;
-		}
-
-		var list = this.wireList(), seen = Object.create(null), map = this.wireMap;
-		list.forEach(function(w) { rect(w.from); rect(w.to); if (w.alt) rect(w.alt); });
-		list.forEach(function(w) {
-			seen[w.key] = true;
-			var g = map[w.key];
-			if (!g) {
-				g = map[w.key] = { base: svgPath('', 'vt-wire'), flow: svgPath('', 'vt-flow'), fw: E('div', { 'class': 'vt-fwire' }), dots: [], anims: [], steps: [], d: null };
-				svg.appendChild(g.base);
-				svg.appendChild(g.flow);
-				self.el.flows.appendChild(g.fw);
-			}
-			/* the elbow only where it passes clear of this device's node:
-			   the branch to the right of the gateway and below the device
-			   (not when the narrow layouts stack them) */
-			var elbow = !!w.elbow && rect(w.to).l > rect(w.from).r && rect(w.to).cy > rect(w.alt).b;
-			var c = w.line != null ? wires.line(rect(w.from), rect(w.to), w.line) : elbow ? wires.elbow(rect(w.from), rect(w.to))
-				: wires.curve(rect(w.elbow ? w.alt : w.from), rect(w.to));
-			if (g.d !== c.d) {
-				g.base.setAttribute('d', c.d);
-				g.flow.setAttribute('d', c.d);
-				g.d = c.d;
-				var rs = wires.resample(c.pts, 8);
-				g.samples = rs.pts;
-				g.len = rs.len;
-			}
-		});
-		Object.keys(map).forEach(function(k) {
-			if (seen[k]) return;
-			var g = map[k];
-			self.clearDots(g);
-			svg.removeChild(g.base);
-			svg.removeChild(g.flow);
-			self.el.flows.removeChild(g.fw);
-			delete map[k];
-		});
-		this.paintWireState();
-	},
-
-	/* which wires carry traffic and how fast: classes only, no geometry */
-	paintWireState: function() {
-		var self = this, map = this.wireMap, still = reducedMotion() || !!this.flowsHidden || lowPower();
-		if (!map) return;
-		this.wireList().forEach(function(w) {
-			var g = map[w.key];
-			if (!g) return;
-			setClass(g.base, 'vt-wire' + (w.main ? ' vt-wire-main' : '') + (w.tunnel ? ' vt-wire-tunnel' : '') + (w.active ? ' vt-wire-on' : ''));
-			setClass(g.flow, 'vt-flow vt-flow-' + w.speed + (w.active ? ' vt-flow-on' : ''));
-			self.syncFlow(g, !!(w.active && !still && g.d), w.speed);
-		});
-	},
-
-	/* The flow: about one dot every 16 px moving along the wire, each
-	   animated with transform only (the compositor runs it; the old
-	   stroke-dashoffset animation repainted the wire layer every frame).
-	   Dots exist only while a wire is busy; reduced motion shows the static
-	   dotted path (app.css) instead. */
-	syncFlow: function(g, on, speed) {
-		if (on) {
-			if (g.offTimer) { window.clearTimeout(g.offTimer); g.offTimer = null; }
-			if (g.dotsFor !== g.d) this.buildDots(g, speed);
-			else if (g.speed !== speed) g.anims.forEach(function(a) { a.playbackRate = wires.rate(speed); });
-			g.speed = speed;
-		}
-		else if (g.dots.length && !g.offTimer) {
-			/* fade out (app.css), then stop */
-			var self = this;
-			g.offTimer = window.setTimeout(function() { g.offTimer = null; self.clearDots(g); }, 450);
-		}
-		setClass(g.fw, 'vt-fwire' + (g.speed === 3 ? ' vt-fwire-3' : '') + (on ? ' vt-fwire-on' : ''));
-	},
-
-	buildDots: function(g, speed) {
-		this.clearDots(g);
-		g.dotsFor = g.d;
-		if (!g.samples || g.samples.length < 2 || !(g.len >= 8) || typeof g.fw.animate !== 'function') return;
-		var n = wires.dots(g.len), dur = wires.trip(g.len), rate = wires.rate(speed);
-		g.steps = [];
-		for (var i = 0; i < n; i++) {
-			var dot = E('span', { 'class': 'vt-fdot' });
-			g.fw.appendChild(dot);
-			/* every dot takes the whole trip, started i/n of the way along;
-			   paused: the clock moves it (stepMotion), at the wire's rate */
-			var a = dot.animate(wires.keyframes(g.samples), { duration: dur, iterations: Infinity, easing: 'linear' });
-			a.playbackRate = rate;
-			a.currentTime = dur * i / n;
-			if (STEP_DOTS) { a.pause(); g.steps.push({ a: a, dur: dur, at: dur * i / n }); }
-			else if (this.motionOn === false) a.pause();
-			g.dots.push(dot);
-			g.anims.push(a);
-		}
-		this.kickMotion();
-	},
-
-	clearDots: function(g) {
-		if (g.offTimer) { window.clearTimeout(g.offTimer); g.offTimer = null; }
-		g.anims.forEach(function(a) { a.cancel(); });
-		g.dots.forEach(function(d) { if (d.parentNode) d.parentNode.removeChild(d); });
-		g.anims = [];
-		g.steps = [];
-		g.dots = [];
-		g.dotsFor = null;
-	},
-
-	stopFlows: function() {
-		var self = this, map = this.wireMap || {};
-		this.flowsHidden = true;
-		Object.keys(map).forEach(function(k) { self.clearDots(map[k]); setClass(map[k].fw, 'vt-fwire'); });
 	},
 
 	/* ----------------------------------------------------------- system */
@@ -4786,240 +2741,6 @@ return view.extend({
 		]);
 	},
 
-	/* ------------------------------------------------------------ chart */
-
-	buildChart: function() {
-		var self = this, el = this.el;
-		el.chartSub = E('span', { 'class': 'vt-chart-sub vt-tn' });
-		el.chartRows = E('div', { 'class': 'vt-mults' });
-		el.chartCursor = E('div', { 'class': 'vt-cursor', 'hidden': 'hidden' });
-		el.chartTip = E('div', { 'class': 'vt-tip', 'hidden': 'hidden' });
-		el.chartOver = E('div', { 'class': 'vt-mult-over', 'aria-hidden': 'true' }, [ el.chartCursor, el.chartTip ]);
-		el.chartX = E('div', { 'class': 'vt-mult-x', 'aria-hidden': 'true' });
-		var plot = E('div', { 'class': 'vt-mult-wrap', 'tabindex': '0', 'role': 'group',
-			'aria-label': _('Throughput per link; arrow keys read the values over time') }, [ el.chartRows, el.chartOver, el.chartX ]);
-		plot.addEventListener('pointermove', function(ev) { self.chartPointer(ev); });
-		plot.addEventListener('pointerleave', function() { if (!self.ui.hover || self.ui.hover.x != null) self.chartHide(); });
-		plot.addEventListener('keydown', function(ev) { self.chartKey(ev); });
-		plot.addEventListener('blur', function() { self.chartHide(); });
-		el.plot = plot;
-		el.chartLive = E('p', { 'class': 'vt-sr', 'aria-live': 'polite' });
-		return this.foldable('chart', E('section', { 'class': 'vt-tile vt-chart', 'aria-label': _('Throughput', 'vantage') }, [
-			E('header', { 'class': 'vt-tile-head' }, [
-				E('h3', { 'class': 'vt-tile-title' }, [ icon('pulse'), E('span', {}, [ _('Throughput', 'vantage') ]), el.chartSub ]),
-				E('div', { 'class': 'vt-tile-extra' }, [
-					E('span', { 'class': 'vt-legend vt-dir-legend' }, [
-						E('span', { 'class': 'vt-legend-item' }, [ dirKey('dn'), E('span', {}, [ _('Download') ]) ]),
-						E('span', { 'class': 'vt-legend-item' }, [ dirKey('up'), E('span', {}, [ _('Upload') ]) ])
-					]),
-					this.foldButton('chart', _('Show or hide the throughput chart'))
-				])
-			]),
-			plot,
-			el.chartLive
-		]));
-	},
-
-	/* one small multiple per link: the uplink, the other lines to the
-	   internet, then each radio, each with
-	   its own y scale (a busy uplink would flatten an idle radio), on a
-	   shared time axis and crosshair. Download (towards the clients) and
-	   upload each keep their direction's colour; how they share the plot
-	   is the viewer's chart style (series.chartGeom). Columns of a
-	   history point [ t, rx, tx ]: the uplink receives what clients
-	   download, a radio sends it. */
-	chartSeries: function() {
-		var m = this.m;
-		var list = [ { key: m.uplink ? lineKey(m.uplink) : 'uplink', label: m.uplink ? _('Uplink %s').format(m.uplink.dev) : _('Uplink', 'vantage'), dn: 1, up: 2 } ];
-		this.extraLines().forEach(function(x) { list.push({ key: lineKey(x), label: _('Uplink %s').format(x.dev), dn: 1, up: 2 }); });
-		m.radios.forEach(function(r) { list.push({ key: r.id, label: _('%s radio').format(r.bandLabel), dn: 2, up: 1 }); });
-		return list;
-	},
-
-	paintChart: function() {
-		var el = this.el, net = this.st.hist.net, W = 600, H = 100, now = Date.now(), style = this.chartStyle;
-		var list = this.chartSeries();
-		/* sample times follow the device's clock (model.sampleClock) and
-		   can run ahead of the browser's: the axis ends at the newest one */
-		list.forEach(function(s) { var h = net[s.key]; if (h && h.length) now = Math.max(now, h[h.length - 1][0]); });
-
-		/* always the full five minutes: while history collects, the lines
-		   start part way across and the minute labels stay where they are
-		   (a span that grew with the history moved them every poll, #71) */
-		var dm = series.domain(list.map(function(s) { return net[s.key]; }), now, WINDOW_MS, WINDOW_MS);
-		/* history keeps only samples newer than the window, so its oldest is
-		   up to one poll short of five minutes: allow two polls, or the
-		   subtitle flips to "collecting" with a full history */
-		dm.full = dm.age >= WINDOW_MS - POLL_S * 2000;
-		var ticks = [];
-		for (var k = 1; k * 60000 < dm.span - 20000; k++) ticks.push(k);
-		var rows = [], samples = 0;
-		this.chartMeta = { t0: dm.t0, t1: dm.t1, rows: rows };
-
-		dom.content(el.chartRows, list.map(function(s) {
-			var d = (net[s.key] || []).filter(function(p) { return p[0] >= dm.t0 - POLL_S * 1000; });
-			var sd = series.stats(d, s.dn, dm.t0), su = series.stats(d, s.up, dm.t0);
-			var last = d.length ? d[d.length - 1] : null, fresh = !!(last && now - last[0] < POLL_S * 3000);
-			var g = series.chartGeom(style, sd.peak, su.peak, rateUnit()), pk = fmt.rateParts(sd.peak, su.peak);
-			samples = Math.max(samples, sd.n);
-
-			var svg = svgRoot('vt-mult-svg', '0 0 ' + W + ' ' + H);
-			svg.setAttribute('preserveAspectRatio', 'none');
-			/* lines keep half a unit inside the box, or the edge ones get cut */
-			var yAt = function(f) { return Math.max(0.5, Math.min(H - 0.5, f * H)).toFixed(1); };
-			svg.appendChild(svgPath(g.grid.map(function(f) { return 'M0 ' + yAt(f) + 'H' + W; }).join(''), 'vt-chart-grid'));
-			ticks.forEach(function(k) {
-				var x = (1 - k * 60000 / dm.span) * W;
-				svg.appendChild(svgPath('M' + x.toFixed(1) + ' 0V' + H, 'vt-chart-vgrid'));
-			});
-			var segD = series.trace(d, s.dn, dm.t0, dm.t1, W, H, gapMs(), g.dn.frac);
-			var segU = series.trace(d, s.up, dm.t0, dm.t1, W, H, gapMs(), g.up.frac);
-			[ [ segD, g.dn, '' ], [ segU, g.up, ' vt-dir-up' ] ].forEach(function(h) {
-				var area = svgPath(series.curveArea(h[0], h[1].base * H), 'vt-series-area' + h[2]);
-				area.setAttribute('fill', fadeFill(svg, h[1].flip, h[2].trim()));
-				svg.appendChild(area);
-				svg.appendChild(svgPath(series.curvePath(h[0]), 'vt-series-line' + h[2]));
-			});
-			svg.appendChild(svgPath(g.axis.map(function(f) { return 'M0 ' + yAt(f) + 'H' + W; }).join(''), 'vt-chart-mid'));
-
-			function tailDot(segs, cls) {
-				var tail = segs.length ? segs[segs.length - 1] : null, pt = tail && tail[tail.length - 1];
-				return pt && fresh ? pos(E('span', { 'class': 'vt-sk-dot' + cls }), pt[0] / W * 100, pt[1] / H * 100) : '';
-			}
-			function scaleLabel(l) {
-				var lab = E('span', { 'class': 'vt-mult-max vt-tn' + (l.below ? ' vt-mult-max-below' : '') },
-					(l.dir ? [ dirArrow(l.dir), ' ' ] : []).concat([ bitsLabel(l.v) ]));
-				lab.style.top = (l.at * 100).toFixed(1) + '%';
-				return lab;
-			}
-			/* stretches without samples, so a gap reads as missing data */
-			function gapBand(gp) {
-				var b = E('span', { 'class': 'vt-mult-gap' }, gp[1] - gp[0] > .12 ? [ E('span', {}, [ _('no data', 'vantage') ]) ] : []);
-				b.style.left = (gp[0] * 100).toFixed(2) + '%';
-				b.style.width = ((gp[1] - gp[0]) * 100).toFixed(2) + '%';
-				return b;
-			}
-			var dotD = E('span', { 'class': 'vt-mult-dot', 'hidden': 'hidden' }), dotU = E('span', { 'class': 'vt-mult-dot vt-dir-up', 'hidden': 'hidden' });
-			rows.push({ s: s, d: d, g: g, dotD: dotD, dotU: dotU });
-			return E('div', { 'class': 'vt-mult' }, [
-				E('div', { 'class': 'vt-mult-head' }, [
-					E('span', { 'class': 'vt-mult-name' }, [ s.label ]),
-					E('span', { 'class': 'vt-mult-now', 'title': _('Download') }, [ dirKey('dn'),
-						E('b', { 'class': 'vt-tn' }, [ dirArrow('dn'), ' ', fresh && sd.now != null ? fmt.bits(last[s.dn]) : fmt.DASH ]) ]),
-					E('span', { 'class': 'vt-mult-now vt-mult-now-up', 'title': _('Upload') }, [ dirKey('up'),
-						E('b', { 'class': 'vt-tn' }, [ dirArrow('up'), ' ', fresh && su.now != null ? fmt.bits(last[s.up]) : fmt.DASH ]) ]),
-					E('span', { 'class': 'vt-mult-stats vt-tn' }, sd.n > 1 ? [
-						/* each direction its own item, so they wrap in the narrow readout column */
-						/* the shared unit on both, so a wrapped line keeps its own */
-						E('span', {}, [ _('peak', 'vantage'), ' ', E('b', {}, [ dirArrow('dn'), ' ' + pk.dn ]), pk.unit ? ' ' + pk.unit : '' ]),
-						E('span', {}, [ E('b', {}, [ dirArrow('up'), ' ' + pk.up ]), pk.unit ? ' ' + pk.unit : '' ])
-					] : [ E('span', {}, [ _('measuring…') ]) ])
-				]),
-				E('div', { 'class': 'vt-mult-plot vt-chart-' + style }, [
-					svg
-				].concat(sd.n ? g.labels.map(scaleLabel) : [], series.gaps(d, dm.t0, dm.t1, gapMs()).map(gapBand), [
-					sd.n < 2 ? E('span', { 'class': 'vt-sk-note' }, [ _('collecting…') ]) : '',
-					tailDot(segD, ''),
-					tailDot(segU, ' vt-dir-up'),
-					dotD, dotU
-				]))
-			]);
-		}));
-
-		/* minute ticks get a label unless it would collide with the ends */
-		var x0 = E('span', { 'class': 'vt-mx vt-mx-0' }, [ spanAgo(dm.span) ]), x1 = E('span', { 'class': 'vt-mx vt-mx-1' }, [ _('now', 'vantage') ]);
-		var xs = ticks.filter(function(k) {
-			var f = 1 - k * 60000 / dm.span;
-			return f > 0.2 && f < 0.85;
-		}).map(function(k) {
-			var l = E('span', { 'class': 'vt-mx vt-mx-t' + (k % 2 ? ' vt-mx-odd' : '') }, [ _('−%d min').format(k) ]);
-			l.style.left = ((1 - k * 60000 / dm.span) * 100).toFixed(2) + '%';
-			return l;
-		});
-		dom.content(el.chartX, [ x0 ].concat(xs, [ x1 ]));
-		this.fitTicks(x0, xs, x1);
-
-		var age = dm.age;
-		txt(el.chartSub, dm.full ? _('last 5 min')
-			: samples < 2 ? _('collecting · first samples') : _('collecting · %s of data').format(spanShort(age)));
-		if (this.ui.hover) this.chartShow(this.ui.hover);
-	},
-
-	chartPointer: function(ev) {
-		var r = this.el.chartOver.getBoundingClientRect();
-		if (!this.chartMeta || !r.width || ev.clientX < r.left - 6) { this.chartHide(); return; }
-		this.chartShow({ x: Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) });
-	},
-
-	/* the longest series gives the sample times the crosshair snaps to */
-	chartRef: function() {
-		var ref = [];
-		(this.chartMeta ? this.chartMeta.rows : []).forEach(function(r) { if (r.d.length > ref.length) ref = r.d; });
-		return ref;
-	},
-
-	/* at: { x: 0..1 of the plot width } (pointer) or { t: sample time } (keys) */
-	chartShow: function(at) {
-		var meta = this.chartMeta, el = this.el;
-		if (!meta) return;
-		var ref = this.chartRef(), span = meta.t1 - meta.t0;
-		var t = at.t != null ? at.t : meta.t0 + at.x * span;
-		var i = series.nearest(ref, t);
-		if (i < 0 || ref[i][0] < meta.t0 - 1000 || (at.x != null && Math.abs(ref[i][0] - t) > POLL_S * 2000)) { this.chartHide(); return; }
-		var tp = ref[i][0], x = (tp - meta.t0) / span * 100;
-		this.ui.hover = at.t != null ? { t: tp } : at;
-		el.chartCursor.hidden = false;
-		el.chartCursor.style.left = x.toFixed(2) + '%';
-		var said = [];
-		var tipRows = meta.rows.map(function(r) {
-			var j = series.nearest(r.d, tp), p = (j >= 0 && Math.abs(r.d[j][0] - tp) < POLL_S * 1000) ? r.d[j] : null;
-			var vd = p ? p[r.s.dn] : null, vu = p ? p[r.s.up] : null;
-			r.dotD.hidden = vd == null;
-			r.dotU.hidden = vu == null;
-			if (vd != null) pos(r.dotD, x, r.g.dn.frac(vd) * 100);
-			if (vu != null) pos(r.dotU, x, r.g.up.frac(vu) * 100);
-			var bd = vd == null ? fmt.DASH : fmt.bits(vd), bu = vu == null ? fmt.DASH : fmt.bits(vu);
-			said.push(r.s.label + ': ↓ ' + bd + ' ↑ ' + bu);
-			return E('div', { 'class': 'vt-tip-link' }, [
-				E('div', { 'class': 'vt-tip-label' }, [ r.s.label ]),
-				E('div', { 'class': 'vt-tip-row' }, [ dirKey('dn'), E('span', {}, [ _('Download') ]), E('b', { 'class': 'vt-tn' }, [ bd ]) ]),
-				E('div', { 'class': 'vt-tip-row' }, [ dirKey('up'), E('span', {}, [ _('Upload') ]), E('b', { 'class': 'vt-tn' }, [ bu ]) ])
-			]);
-		});
-		dom.content(el.chartTip, [ E('div', { 'class': 'vt-tip-time vt-tn' }, [ new Date(tp).toLocaleTimeString(), E('span', {}, [ fmt.ago(Date.now() - tp) ]) ]) ].concat(tipRows));
-		el.chartTip.hidden = false;
-		/* beside the crosshair, on the side it fits; on a narrow chart it
-		   may cover the readouts on the left but never leaves the tile */
-		var ow = el.chartOver.clientWidth, tw = el.chartTip.offsetWidth, px = x / 100 * ow, gap = 12;
-		var lx = px + gap + tw <= ow ? px + gap : px - gap - tw;
-		lx = Math.max(-el.chartOver.offsetLeft, Math.min(ow - tw, lx));
-		el.chartTip.style.left = lx.toFixed(0) + 'px';
-		if (at.t != null) txt(el.chartLive, [ new Date(tp).toLocaleTimeString() ].concat(said).join('; '));
-	},
-
-	chartHide: function() {
-		var el = this.el;
-		this.ui.hover = null;
-		el.chartCursor.hidden = true;
-		el.chartTip.hidden = true;
-		(this.chartMeta ? this.chartMeta.rows : []).forEach(function(r) { r.dotD.hidden = true; r.dotU.hidden = true; });
-	},
-
-	chartKey: function(ev) {
-		var ref = this.chartRef(), meta = this.chartMeta;
-		if (!ref.length || !meta) return;
-		var cur = this.ui.hover && this.ui.hover.t != null ? series.nearest(ref, this.ui.hover.t) : -1, i = cur;
-		if (ev.key === 'ArrowLeft') i = cur < 0 ? ref.length - 1 : Math.max(0, cur - 1);
-		else if (ev.key === 'ArrowRight') i = cur < 0 ? ref.length - 1 : Math.min(ref.length - 1, cur + 1);
-		else if (ev.key === 'Home') i = 0;
-		else if (ev.key === 'End') i = ref.length - 1;
-		else if (ev.key === 'Escape' && this.ui.hover) { ev.stopPropagation(); this.chartHide(); return; }
-		else return;
-		ev.preventDefault();
-		while (i < ref.length - 1 && ref[i][0] < meta.t0) i++;
-		this.chartShow({ t: ref[i][0] });
-	},
-
 	/* ----------------------------------------------------------- radios */
 
 	buildRadios: function() {
@@ -5103,94 +2824,6 @@ return view.extend({
 				])
 			]);
 		}));
-	},
-
-	/* ----------------------------------------------------------- clients */
-
-	buildClients: function() {
-		var self = this, el = this.el, ui = this.ui;
-		el.filter = E('input', { 'type': 'text', 'class': 'vt-filter-input', 'placeholder': _('Filter by name, address, SSID…'),
-			'aria-label': _('Filter clients'), 'autocomplete': 'off', 'spellcheck': 'false',
-			'input': function(ev) { self.ui.filter = ev.target.value; self.pickClients(); } });
-		el.filterClear = E('button', { 'type': 'button', 'class': 'vt-filter-clear', 'aria-label': _('Clear filter', 'vantage'), 'hidden': 'hidden',
-			'click': function() { self.setFilter(''); el.filter.focus(); } }, [ icon('close') ]);
-		/* the quick filters sit in a menu at the end of the search box; the
-		   one in force shows as a tag in the box, so none is ever hidden */
-		el.filterTag = E('button', { 'type': 'button', 'class': 'vt-ftag', 'hidden': 'hidden',
-			'click': function(ev) { ev.preventDefault(); ui.chip = 'all'; self.pickClients(); el.filter.focus(); } });
-		el.filterBtn = E('button', { 'type': 'button', 'class': 'vt-filter-btn', 'aria-haspopup': 'true', 'aria-expanded': 'false',
-			'aria-label': _('Quick filters'), 'title': _('Quick filters'),
-			'click': function(ev) { ev.preventDefault(); self.filterMenu(); } }, [ icon('filter') ]);
-		el.filterMenu = E('div', { 'class': 'vt-fmenu', 'role': 'menu', 'aria-label': _('Quick filters'), 'hidden': 'hidden',
-			'keydown': function(ev) { self.filterMenuKey(ev); } });
-		/* Wi-Fi or wired clients, on a device that has both */
-		el.kinds = E('div', { 'class': 'vt-kinds', 'role': 'group', 'aria-label': _('Kind of client'), 'hidden': 'hidden' });
-		el.count = E('span', { 'class': 'vt-count vt-tn' });
-		el.thead = E('thead');
-		el.tbody = E('tbody');
-		el.clientsEmpty = E('div', { 'class': 'vt-empty', 'hidden': 'hidden' });
-		this.rowMap = new Map();
-		el.clients = E('section', { 'class': 'vt-tile vt-clients', 'id': 'vt-clients', 'aria-label': _('Clients') }, [
-			tileHead('users', _('Clients'), [ el.kinds, el.count ]),
-			E('div', { 'class': 'vt-toolbar' }, [
-				E('div', { 'class': 'vt-filter-wrap' }, [
-					E('label', { 'class': 'vt-filter' }, [ icon('search'), el.filterTag, el.filter, E('kbd', { 'class': 'vt-key-hint' }, [ 'F' ]), el.filterClear, el.filterBtn ]),
-					el.filterMenu
-				])
-			]),
-			E('div', { 'class': 'vt-table-wrap' }, [ E('table', { 'class': 'vt-ctable' }, [ el.thead, el.tbody ]) ]),
-			el.clientsEmpty
-		]);
-		document.addEventListener('click', function(ev) {
-			if (!el.filterMenu.hidden && !el.filterMenu.contains(ev.target) && !el.filterBtn.contains(ev.target)) self.filterMenu(false);
-		});
-		return el.clients;
-	},
-
-	/* open (true), close (false) or toggle the quick filter menu */
-	filterMenu: function(open) {
-		var el = this.el;
-		if (open == null) open = el.filterMenu.hidden;
-		el.filterMenu.hidden = !open;
-		el.filterBtn.setAttribute('aria-expanded', String(!!open));
-		if (open) {
-			var on = el.filterMenu.querySelector('[aria-checked="true"]') || el.filterMenu.querySelector('button');
-			if (on) on.focus();
-		}
-	},
-
-	filterMenuKey: function(ev) {
-		var items = Array.prototype.slice.call(this.el.filterMenu.querySelectorAll('button')), n = items.length, i = items.indexOf(document.activeElement);
-		if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); this.filterMenu(false); this.el.filterBtn.focus(); }
-		else if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && n) {
-			ev.preventDefault();
-			if (i < 0) i = ev.key === 'ArrowDown' ? n - 1 : 0;
-			items[(i + (ev.key === 'ArrowDown' ? 1 : n - 1)) % n].focus();
-		}
-		else if ((ev.key === 'Home' || ev.key === 'End') && n) { ev.preventDefault(); items[ev.key === 'Home' ? 0 : n - 1].focus(); }
-		else if (ev.key === 'Tab') this.filterMenu(false);
-	},
-
-	setFilter: function(v) {
-		this.ui.filter = v;
-		this.el.filter.value = v;
-		this.pickClients();
-	},
-
-	/* the viewer changed what the Clients tile lists (filter, quick
-	   filter, Wi-Fi or wired): its new height at once. The hold that
-	   keeps the page still is for polls, not for a pick */
-	pickClients: function() {
-		if (this.held) delete this.held.clients;
-		this.paintClients();
-		this.scheduleLayout();
-	},
-
-	filterSsid: function(ssid, band) {
-		this.ui.kind = 'wifi';
-		this.ui.chip = 'all';
-		this.setFilter(ssid);
-		this.el.clients.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
 	},
 
 	/* a wired host's traffic: its port's, when it has the port to itself
@@ -5291,465 +2924,11 @@ return view.extend({
 		return _('Through this router, from its connection tracking (read every %d s)').format(Math.max(1, Math.round((t ? t.every : 5000) / 1000)));
 	},
 
-	sortValue: function(c, key) {
-		var r = typeof c.port === 'string' ? this.listRate(c) : this.st.staRates[c.mac];
-		switch (key) {
-		case 'name': return String(c.name).toLowerCase();
-		case 'signal': return c.signal == null ? -999 : c.signal;
-		case 'ssid': return (c.ssid + ' ' + c.band).toLowerCase();
-		case 'rate': return Math.max(c.tx && c.tx.rate || 0, c.rx && c.rx.rate || 0);
-		case 'exp': return c.exp ? c.exp.score : -1;
-		case 'time': return c.connected || 0;
-		case 'link': return c.shared || !c.speed ? -1 : c.speed.mbps;
-		case 'net': return ((c.network || c.bridge || '') + ' ' + (c.vlan == null ? '' : c.vlan)).toLowerCase();
-		case 'seen': return c.seen == null ? Infinity : c.seen;
-		default: return r ? r.rx + r.tx : -1;
-		}
-	},
-
-	/* the network a client is on, for the list's groups (#178), as the
-	   model gives it: a wired host's (else its bridge's) with its VLAN, as
-	   its row shows them; a station's SSID's; for a paired access point's
-	   clients and a station on a VLAN's interface (#164), the model's
-	   guess from their address (groupNet), which only the groups use:
-	   their rows show no network, as before. Without any, not known. key
-	   orders the groups: the networks, then the rest */
-	groupOf: function(c) {
-		var wired = typeof c.port === 'string', net = (wired ? c.network || c.bridge : c.network) || c.groupNet, vlan = wired && c.vlan != null ? c.vlan : null;
-		if (!net) return { key: '1', label: _('Network not known'), net: null, vlan: null };
-		return { key: '0' + String(net).toLowerCase() + '\u0000' + (vlan == null ? '' : ('000' + vlan).slice(-4)), label: net, net: net, vlan: vlan };
-	},
-
-	/* a group's heading row: the network, its VLAN, the address this
-	   device has on it and how many of the list are there */
-	groupRow: function(key, g, n, wired, width) {
-		var tr = this.rowMap.get(key), net = g.net ? (this.m.networks || []).filter(function(x) { return x.name === g.net; })[0] : null;
-		if (!tr) {
-			tr = E('tr', { 'class': 'vt-group' });
-			this.rowMap.set(key, tr);
-		}
-		var cells = [ E('th', { 'colspan': String(width), 'scope': 'colgroup' }, [ E('span', { 'class': 'vt-group-head' }, [
-			E('span', { 'class': 'vt-group-name' }, [ g.label ])
-		].concat(g.vlan != null ? [ pill(_('VLAN %d').format(g.vlan), 'muted') ] : [], net && net.ipv4 ? [ E('span', { 'class': 'vt-group-addr vt-mono' }, [ net.ipv4 ]) ] : [], [
-			E('span', { 'class': 'vt-group-n vt-tn' }, [ wired ? (n === 1 ? _('1 device') : _('%d devices').format(n)) : (n === 1 ? _('1 client') : _('%d clients').format(n)) ])
-		])) ]) ], sig = treeSig(cells);
-		if (this.rowSig.get(key) !== sig) { dom.content(tr, cells); this.rowSig.set(key, sig); }
-		return tr;
-	},
-
-	/* a client (Wi-Fi station or wired host, which has a port) in the
-	   list as filtered */
-	matches: function(c) {
-		var chip = this.ui.chip, q = String(this.ui.filter || '').trim().toLowerCase(), hay;
-		if (typeof c.port === 'string') {
-			if (/^port:/.test(chip) && c.port !== chip.slice(5)) return false;
-			/* here: what this device lists, a host behind an access point too */
-			if (chip === 'here' && c.ap) return false;
-			if (/^ap:/.test(chip) && !this.behindAp(c, chip.slice(3))) return false;
-			hay = [ c.name, c.macLabel, c.mac, c.vendor, c.port, (this.portName(c.port) || {}).name, c.network, c.nameSourceLabel ].concat(this.apWords(c));
-		}
-		else {
-			if (chip === 'weak' && !this.isWeak(c)) return false;
-			if (chip === 'new' && !c.isNew) return false;
-			if (chip === 'active' && !(this.st.staRates[c.mac] && this.st.staRates[c.mac].rx + this.st.staRates[c.mac].tx > 8000)) return false;
-			if (/^band:/.test(chip) && c.band !== chip.slice(5)) return false;
-			if (chip === 'here' && c.ap) return false;
-			if (/^ap:/.test(chip) && !(c.ap && c.ap.id === chip.slice(3))) return false;
-			hay = [ c.name, c.macLabel, c.mac, c.ssid, c.bandLabel, c.gen, c.vendor, c.wps, c.nameSourceLabel ].concat(this.apWords(c));
-		}
-		if (!q) return true;
-		hay = hay.concat(c.ips || []).join(' ').toLowerCase();
-		return q.split(/\s+/).every(function(w) { return hay.indexOf(w) >= 0; });
-	},
-
-	/* a wired host a paired access point reports: added from its report,
-	   or one this device hears behind it */
-	behindAp: function(c, id) {
-		return !!((c.ap && c.ap.id === id) || (c.behind && c.behind.id === id));
-	},
-
-	/* the access point's name and address, for the search */
-	apWords: function(c) {
-		var a = c.ap || c.behind;
-		return a ? [ a.name, a.addr ].filter(Boolean) : [];
-	},
-
-	/* the quick filters of the list shown: [ id, label, count, warn ] */
-	filterDefs: function() {
-		var self = this, m = this.m, st = this.st, out;
-		/* the named devices in neither list: a filter only while there are any */
-		var off = (m.offline || []).length;
-		if (this.ui.kind === 'wired') {
-			var hosts = m.wiredHosts, ports = [];
-			out = [ [ 'all', _('All'), hosts.length ] ];
-			/* a host behind a paired access point is on no port here */
-			hosts.forEach(function(h) { if (!h.ap && ports.indexOf(h.port) < 0) ports.push(h.port); });
-			/* a named port's chip goes by its name (config port) */
-			if (ports.length > 1) ports.sort().forEach(function(p) { out.push([ 'port:' + p, (self.portName(p) || { name: p }).name, hosts.filter(function(h) { return h.port === p; }).length ]); });
-			var via = this.aps().map(function(a) { return [ 'ap:' + a.id, _('Via %s').format(a.name), hosts.filter(function(h) { return self.behindAp(h, a.id); }).length ]; })
-				.filter(function(d) { return d[2] > 0; });
-			if (via.length) out = out.concat([ [ 'here', _('This device'), hosts.filter(function(h) { return !h.ap; }).length ] ], via);
-			if (off) out.push([ 'offline', _('Offline'), off ]);
-			return out;
-		}
-		var bands = [];
-		out = [ [ 'all', _('All'), m.clients.length ] ];
-		m.clients.forEach(function(c) { if (c.band && bands.indexOf(c.band) < 0) bands.push(c.band); });
-		bands.sort().forEach(function(b) { out.push([ 'band:' + b, wifi.bandLabel(b), m.clients.filter(function(c) { return c.band === b; }).length ]); });
-		/* where the stations are: this device or a paired access point */
-		var aps = this.aps().map(function(a) { return [ 'ap:' + a.id, _('Via %s').format(a.name), m.clients.filter(function(c) { return c.ap && c.ap.id === a.id; }).length ]; })
-			.filter(function(d) { return d[2] > 0; });
-		if (aps.length) out = out.concat([ [ 'here', _('This device'), m.clients.filter(function(c) { return !c.ap; }).length ] ], aps);
-		out.push([ 'active', _('Active'), m.clients.filter(function(c) { var r = st.staRates[c.mac]; return r && r.rx + r.tx > 8000; }).length ]);
-		out.push([ 'weak', _('Weak signal'), m.clients.filter(function(c) { return self.isWeak(c); }).length, true ]);
-		out.push([ 'new', _('New', 'vantage'), m.clients.filter(function(c) { return c.isNew; }).length ]);
-		if (off) out.push([ 'offline', _('Offline'), off ]);
-		return out;
-	},
-
-	/* the quick filter menu, its button and the tag of the one in force */
-	paintFilters: function(defs) {
-		var self = this, el = this.el, ui = this.ui;
-		var on = defs.filter(function(d) { return d[0] === ui.chip; })[0];
-		el.filterBtn.hidden = defs.length < 2;
-		if (el.filterBtn.hidden && !el.filterMenu.hidden) this.filterMenu(false);
-		el.filterTag.hidden = !on || on[0] === 'all';
-		el.filterBtn.classList.toggle('vt-filter-btn-on', !el.filterTag.hidden);
-		var tag = el.filterTag.hidden ? '' : on[1];
-		if (this.tagSig !== tag) {
-			this.tagSig = tag;
-			dom.content(el.filterTag, tag ? [ E('span', {}, [ tag ]), icon('close') ] : []);
-			el.filterTag.setAttribute('aria-label', tag ? _('Remove filter: %s').format(tag) : '');
-		}
-		/* new counts, and a name given to a port or an access point
-		   meanwhile, go into the open menu in place: rebuilding it would
-		   take the focus away */
-		var ids = defs.map(function(d) { return d[0]; }).concat(ui.chip).join('\n'), items = el.filterMenu.children;
-		if (this.filterIds === ids) {
-			defs.forEach(function(d, i) {
-				if (!items[i]) return;
-				txt(items[i].querySelector('.vt-fmenu-label'), d[1]);
-				txt(items[i].querySelector('.vt-fmenu-n'), d[2]);
-				items[i].classList.toggle('vt-fmenu-warn', !!(d[3] && d[2]));
-			});
-			return;
-		}
-		this.filterIds = ids;
-		dom.content(el.filterMenu, defs.map(function(d) {
-			var sel = ui.chip === d[0];
-			return E('button', { 'type': 'button', 'role': 'menuitemradio', 'aria-checked': String(sel), 'class': 'vt-fmenu-item' + (d[3] && d[2] ? ' vt-fmenu-warn' : ''),
-				'click': function() { ui.chip = d[0]; self.filterMenu(false); self.pickClients(); el.filterBtn.focus(); } }, [
-				E('span', { 'class': 'vt-fmenu-check', 'aria-hidden': 'true' }, [ sel ? icon('check') : '' ]),
-				E('span', { 'class': 'vt-fmenu-label' }, [ d[1] ]),
-				E('span', { 'class': 'vt-fmenu-n vt-tn' }, [ String(d[2]) ])
-			]);
-		}));
-	},
-
-	/* a header's click: its column, or the other way round on a second
-	   one. Only this list's pick is written: the other one's may be newer
-	   in the store, from another tab. */
-	setSort: function(key) {
-		var so = this.ui.sorts[this.ui.kind], all = readSorts();
-		if (so.key === key) so.dir = -so.dir;
-		else { so.key = key; so.dir = (key === 'name' || key === 'ssid' || key === 'net' || key === 'seen') ? 1 : -1; }
-		all[this.ui.kind] = { key: so.key, dir: so.dir };
-		writeSorts(all);
-		this.paintClients();
-	},
-
-	paintClients: function() {
-		var self = this, m = this.m, st = this.st, el = this.el, ui = this.ui;
-
-		/* Wi-Fi or wired: the switch shows where there are both; a device
-		   without radios lists its wired hosts only */
-		/* a device without radios still lists a paired access point's
-		   stations */
-		var hosts = m.wiredHosts || [], wifiList = !m.wired || m.clients.length > 0, both = !!(hosts.length && wifiList);
-		if (!both) ui.kind = wifiList ? 'wifi' : 'wired';
-		var defs = this.filterDefs();
-		if (!defs.some(function(d) { return d[0] === ui.chip; })) ui.chip = 'all';
-		/* Offline: the named devices that are in neither list, a list of
-		   its own (no Wi-Fi or wired count has them); a click on Wi-Fi or
-		   Wired goes back to that list */
-		var off = ui.chip === 'offline';
-		var wired = !off && ui.kind === 'wired', all = off ? m.offline : wired ? hosts : m.clients;
-		el.kinds.hidden = !both;
-		var kindSig = both ? [ off ? 'offline' : ui.kind, m.clients.length, hosts.length ].join(' ') : '';
-		if (this.kindSig !== kindSig) {
-			this.kindSig = kindSig;
-			dom.content(el.kinds, !both ? [] : [ [ 'wifi', _('Wi-Fi'), m.clients.length ], [ 'wired', _('Wired'), hosts.length ] ].map(function(k) {
-				var on = !off && ui.kind === k[0];
-				return E('button', { 'type': 'button', 'class': 'vt-kind' + (on ? ' vt-kind-on' : ''), 'aria-pressed': String(on),
-					'click': function() { if (ui.kind !== k[0] || ui.chip === 'offline') { ui.kind = k[0]; ui.chip = 'all'; self.pickClients(); } } }, [
-					E('span', {}, [ k[1] ]), E('span', { 'class': 'vt-kind-n vt-tn' }, [ String(k[2]) ])
-				]);
-			}));
-		}
-		var hint = ui.kind === 'wired' ? _('Filter by name, address, port…') : _('Filter by name, address, SSID…');
-		if (el.filter.getAttribute('placeholder') !== hint) el.filter.setAttribute('placeholder', hint);
-
-		this.paintFilters(defs);
-		el.filterClear.hidden = !ui.filter;
-
-		/* header with sort buttons; wired hosts have a link and when the
-		   bridge last heard from them instead of radio figures */
-		var cols = off ? [ [ 'name', _('Device') ], [ 'net', _('Last address') ], [ 'seen', _('Last seen') ] ]
-			: wired ? [ [ 'name', _('Device') ], [ 'link', _('Link', 'vantage') ], [ 'net', _('Network') ], [ 'live', _('Live') ],
-			[ 'seen', _('Last heard'), _('A device leaves this list about five minutes after it was last heard') ] ]
-			: [ [ 'name', _('Device') ], [ 'signal', _('Signal') ], [ 'ssid', _('Network') ], [ 'rate', _('Link rate') ], [ 'live', _('Live') ], [ 'exp', _('Experience') ], [ 'time', _('Online', 'vantage') ] ];
-		var so = ui.sorts[ui.kind];
-		/* the offline list is by name, always: its headers are labels */
-		if (off) so = { key: 'name', dir: 1 };
-		var headSig = off ? 'offline' : ui.kind + ' ' + so.key + ' ' + so.dir;
-		if (this.headSig !== headSig) dom.content(el.thead, [ E('tr', {}, cols.map(function(c) {
-			if (off) return E('th', { 'class': 'vt-th-' + c[0], 'scope': 'col' }, [ E('span', { 'class': 'vt-label' }, [ c[1] ]) ]);
-			var on = so.key === c[0];
-			var btn = E('button', { 'type': 'button', 'class': 'vt-sort' + (on ? ' vt-sort-on' : ''), 'click': function() { self.setSort(c[0]); } }, [ E('span', {}, [ c[1] ]), E('span', { 'class': 'vt-sort-ind', 'aria-hidden': 'true' }, [ on ? (so.dir > 0 ? '↑' : '↓') : '' ]) ]);
-			if (c[2]) btn.setAttribute('title', c[2]);
-			return E('th', { 'class': 'vt-th-' + c[0], 'scope': 'col', 'aria-sort': on ? (so.dir > 0 ? 'ascending' : 'descending') : 'none' }, [ btn ]);
-		})) ]);
-		this.headSig = headSig;
-
-		var list = all.filter(L.bind(this.matches, this));
-		var gone = !wired && (ui.chip === 'all' || ui.chip === 'new') ? st.gone.map(function(g) { return Object.assign({}, g.client, { gone: true, goneAt: g.at }); }).filter(function(c) {
-			return !ui.filter || self.matches(Object.assign({}, c, { isNew: false }));
-		}) : [];
-		if (ui.chip === 'new') gone = [];
-		/* sorted by its Network column, a list that holds clients of two
-		   networks or more is grouped (#178): a heading a network, the
-		   networks in the order picked, the clients of each by name (those
-		   that left last among them); one network shows no heading */
-		var groups = null;
-		if (!off && so.key === (wired ? 'net' : 'ssid') && all.length) {
-			groups = new Map();
-			all.concat(gone).forEach(function(c) { groups.set(c, self.groupOf(c)); });
-			var first = groups.get(all[0]).key;
-			if (all.every(function(c) { return groups.get(c).key === first; })) groups = null;
-		}
-		function order(a, b) {
-			if (groups) {
-				var ga = groups.get(a).key, gb = groups.get(b).key;
-				if (ga !== gb) return ga < gb ? -so.dir : so.dir;
-				if (!a.gone !== !b.gone) return a.gone ? 1 : -1;
-			}
-			var va = self.sortValue(a, so.key), vb = self.sortValue(b, so.key);
-			if (va < vb) return -so.dir;
-			if (va > vb) return so.dir;
-			if (groups) {
-				var na = self.sortValue(a, 'name'), nb = self.sortValue(b, 'name');
-				if (na !== nb) return na < nb ? -1 : 1;
-			}
-			return a.mac < b.mac ? -1 : 1;
-		}
-		var rows = groups ? list.concat(gone).sort(order) : list.sort(order).concat(gone);
-		var counts = Object.create(null);
-		if (groups) list.forEach(function(c) { var k = groups.get(c).key; counts[k] = (counts[k] || 0) + 1; });
-
-		var maxRate = 0;
-		all.forEach(function(c) { var r = wired ? self.listRate(c) : st.staRates[c.mac]; if (r && r.rx + r.tx > maxRate) maxRate = r.rx + r.tx; });
-
-		var keep = new Set(), at = 0, under = null;
-		this.rowSig = this.rowSig || new Map();
-		rows.forEach(function(c) {
-			var g = groups ? groups.get(c) : null;
-			if (g && g.key !== under) {
-				under = g.key;
-				var gk = 'group:' + (wired ? 'wired:' : '') + g.key, head = self.groupRow(gk, g, counts[g.key] || 0, wired, cols.length);
-				keep.add(gk);
-				if (el.tbody.children[at] !== head) el.tbody.insertBefore(head, el.tbody.children[at] || null);
-				at++;
-			}
-			var key = (off ? 'offline:' : wired ? 'wired:' : '') + (c.gone ? 'gone:' : '') + c.mac;
-			keep.add(key);
-			var tr = self.rowMap.get(key);
-			if (!tr) {
-				tr = E('tr', { 'class': 'vt-row vt-row-enter', 'tabindex': '0' });
-				tr.addEventListener('click', function() { self.openDrawer('client', tr.getAttribute('data-mac')); });
-				tr.addEventListener('keydown', function(ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); self.openDrawer('client', tr.getAttribute('data-mac')); } });
-				self.rowMap.set(key, tr);
-			}
-			tr.setAttribute('data-mac', c.mac);
-			tr.classList.toggle('vt-row-gone', !!c.gone);
-			tr.classList.toggle('vt-row-off', off);
-			tr.classList.toggle('vt-row-sel', !!(ui.drawer && ui.drawer.kind === 'client' && ui.drawer.id === c.mac));
-			tr.setAttribute('aria-label', _('Open details of %s').format(c.name));
-			/* a row that would come out the same keeps its cells, and rows
-			   already in order stay where they are */
-			var cells = off ? self.offlineCells(c) : wired ? self.wiredCells(c, maxRate) : self.clientCells(c, maxRate), sig = treeSig(cells);
-			if (self.rowSig.get(key) !== sig) { dom.content(tr, cells); self.rowSig.set(key, sig); }
-			if (el.tbody.children[at] !== tr) el.tbody.insertBefore(tr, el.tbody.children[at] || null);
-			at++;
-		});
-		this.rowMap.forEach(function(tr, key) {
-			if (keep.has(key)) return;
-			if (tr.parentNode) tr.parentNode.removeChild(tr);
-			self.rowMap.delete(key);
-			self.rowSig.delete(key);
-		});
-		window.setTimeout(function() { self.rowMap.forEach(function(tr) { tr.classList.remove('vt-row-enter'); }); }, 600);
-
-		var total = all.length;
-		txt(el.count, list.length !== total ? _('%d of %d').format(list.length, total)
-			: wired || off ? (total === 1 ? _('1 device') : _('%d devices').format(total))
-			: (total === 1 ? _('1 connected') : _('%d connected').format(total)));
-		el.count.hidden = both && !off && list.length === total;
-
-		el.clientsEmpty.hidden = list.length + gone.length > 0;
-		if (!el.clientsEmpty.hidden) {
-			dom.content(el.clientsEmpty, total ? [
-				icon('search'), E('p', { 'class': 'vt-empty-title' }, [ ui.filter ? _('No clients match “%s”').format(fmt.safeText(ui.filter, 40)) : _('No clients in this view') ]),
-				E('button', { 'type': 'button', 'class': 'vt-btn', 'click': function() { ui.chip = 'all'; self.setFilter(''); } }, [ _('Show all clients') ])
-			] : wired && this.lastRaw && this.lastRaw.fdbCrowded ? [
-				icon('router'), E('p', { 'class': 'vt-empty-title' }, [ _('Too many devices to list') ]),
-				E('p', {}, [ _('The bridges have learned so many addresses that listing them here would strain this device.') ])
-			] : wired ? [
-				icon('router'), E('p', { 'class': 'vt-empty-title' }, [ _('No wired devices heard') ]),
-				E('p', {}, [ _('Devices on the Ethernet ports appear here once they send traffic; quiet ones leave the list after about five minutes.') ])
-			] : [
-				icon('wifi'), E('p', { 'class': 'vt-empty-title' }, [ _('No clients connected') ]),
-				E('p', {}, [ _('Stations appear here as soon as they associate with one of the SSIDs.') ])
-			]);
-		}
-	},
-
-	/* the device cell of a client row: avatar, name, where the name comes
-	   from, tags and the address. A name made up from the address
-	   ("Private device 53:0F") says where it comes from itself, and
-	   drops the octets when the second line is the MAC */
-	whoCell: function(c, tags) {
-		var made = madeName(c), label = made && c.secondary === c.macLabel ? c.plainName : c.name;
-		return E('td', { 'class': 'vt-td-name', 'data-title': _('Device') }, [
-			E('div', { 'class': 'vt-who' }, [
-				avatar(c),
-				E('div', { 'class': 'vt-who-text' }, [
-					E('div', { 'class': 'vt-who-label', 'title': label }, [ label ]),
-					E('div', { 'class': 'vt-who-sub' }, (made ? [] : [ E('span', { 'class': 'vt-src vt-src-' + c.nameSource, 'title': _('Name from: %s').format(this.sourceText(c)) }, [ c.nameSourceLabel ]) ])
-						.concat(tags, [ E('span', { 'class': 'vt-mono vt-who-id' }, [ c.secondary ]) ]))
-				])
-			])
-		]);
-	},
-
-	/* a wired host's row. Its link is its port's when it has the port to
-	   itself; on a shared port (a switch or another access point behind
-	   it) neither the speed nor the traffic is its own, unless a paired
-	   access point it is behind has it alone on a port, or this router
-	   counts it (luci-app-vantage-traffic; listRate) */
-	wiredCells: function(c, maxRate) {
-		var r = this.listRate(c), total = r ? r.rx + r.tx : 0;
-		var theirs = this.theirs(c), ours = c.shared && !!r && !theirs;
-		var bar = E('span', { 'class': 'vt-mini-fill' });
-		setW(bar, maxRate > 0 ? total / maxRate * 100 : 0);
-		var tags = [];
-		if (c.gateway) tags.push(pill(_('Gateway'), 'accent', _('The router this device sends its traffic to')));
-		else if (c.ap) tags.push(apPill(_('via %s').format(c.ap.name), _('Wired to %s, port %s').format(c.ap.name, c.ap.port)));
-		else if (this.linePort(c.port)) tags.push(pill(_('Upstream'), 'muted', _('Reached through the uplink port %s, not connected to this device').format(c.port)));
-		/* heard here, and behind a paired access point: a note, nothing more */
-		if (c.behind) tags.push(apPill(_('behind %s').format(c.behind.name), this.behindText(c.behind)));
-		/* a paired access point's own entry: its other addresses, left out of the list (#167) */
-		if (c.own) tags.push(apPill(fmt.N_(c.own.macs.length, '%s more address', '%s more addresses').format(fmt.count(c.own.macs.length)), this.ownText(c.own)));
-		if (c.vlan != null) tags.push(pill(_('VLAN %d').format(c.vlan), 'muted'));
-		var speed = c.speed ? fmt.phyRate(c.speed.mbps * 1000) : fmt.DASH;
-		var link = c.ap ? E('td', { 'class': 'vt-td-link', 'data-title': _('Link', 'vantage'), 'title': _('Port %s of %s').format(c.ap.port, c.ap.name) }, [
-			E('div', { 'class': 'vt-phy vt-tn' }, [ E('b', {}, [ speed ]) ]),
-			E('div', { 'class': 'vt-phy vt-phy-up vt-phy-ap vt-tn' }, [ c.ap.name + ' · ' + c.ap.port ])
-		]) : E('td', { 'class': 'vt-td-link', 'data-title': _('Link', 'vantage') }, [
-			E('div', { 'class': 'vt-phy vt-tn' }, [ E('b', { 'class': c.carrier === false ? 'vt-t-warn' : '' }, [ c.carrier === false ? _('down') : c.shared ? _('Shared port') : speed ]) ]),
-			E('div', { 'class': 'vt-phy vt-phy-up vt-tn' }, [ c.shared ? _('%s · %d devices').format(c.port, c.peers) : c.switchPort ? c.port + ' · ' + c.switchPort : c.port ])
-		]);
-		if (!c.ap) link.setAttribute('title', (c.shared ? (c.switch ? _('%s is shared by %d devices behind the switch').format(c.port, c.peers)
-			: _('%s is shared by %d devices (a switch or another access point behind it); its %s link is not theirs').format(c.port, c.peers, speed)) : _('Port %s').format(c.port)) +
-			(c.switch ? '\n' + switchNote(c.switch) : ''));
-		return [
-			this.whoCell(c, tags),
-			link,
-			E('td', { 'class': 'vt-td-net', 'data-title': _('Network') }, [ E('div', { 'class': 'vt-net' }, [ E('span', { 'class': 'vt-net-ssid' }, [ c.network || c.bridge || fmt.DASH ]) ]) ]),
-			E('td', { 'class': 'vt-td-live', 'data-title': _('Live') }, (c.shared || c.mixed) && !theirs && !ours ? [
-				E('span', { 'class': 'vt-muted', 'title': _('Not counted per device on a shared port') }, [ fmt.DASH ])
-			] : [
-				E('div', { 'class': 'vt-live-cell' }, [
-					/* no title (null: no attribute) on any other row */
-					E('span', { 'class': 'vt-tn vt-live-total', 'title': theirs ? _('Counted by %s on its port %s').format(theirs.name, theirs.port) : ours ? this.trafficEvery() : null }, [ r ? fmt.bits(total) : fmt.DASH ]),
-					E('span', { 'class': 'vt-mini' }, [ bar ]),
-					E('span', { 'class': 'vt-live-split vt-tn', 'title': r ? _('To device %s, from device %s').format(fmt.bits(r.tx), fmt.bits(r.rx)) : '' }, [ r ? fmt.rates(r.tx, r.rx) : '' ])
-				])
-			]),
-			/* a paired access point's host: not heard by this device's bridge */
-			E('td', { 'class': 'vt-td-seen vt-tn', 'data-title': _('Last heard') }, [ c.ap ? fmt.DASH : c.seen == null ? _('static entry') : fmt.ago(c.seen * 1000) ])
-		];
-	},
-
-	/* a named device that is not connected: its name, icon and MAC as its
-	   alias has them; an address and when it was last listed only where
-	   still known (a dash in the table, no line on a card: app.css) */
-	offlineCells: function(c) {
-		var seen = c.lastSeen != null;
-		return [
-			this.whoCell(c, []),
-			E('td', { 'class': 'vt-td-net' + (c.ips.length ? '' : ' vt-td-none'), 'data-title': _('Last address') }, [
-				c.ips.length ? E('span', { 'class': 'vt-mono' }, [ c.ips[0] ]) : E('span', { 'class': 'vt-muted' }, [ fmt.DASH ]) ]),
-			E('td', { 'class': 'vt-td-seen vt-tn' + (seen ? '' : ' vt-td-none'), 'data-title': _('Last seen') }, [ seen ? fmt.ago(Date.now() - c.lastSeen) : fmt.DASH ])
-		];
-	},
-
-	/* where a host heard here sits behind a paired access point */
-	behindText: function(b) {
-		return _('Behind %s, its port %s').format(b.name, b.port);
-	},
-
 	/* how many are on a network's interface: a mesh interface's are the
 	   mesh's other nodes, no clients */
 	ssidCount: function(s) {
 		return s.mode === 'mesh' ? fmt.N_(s.clients, '%s peer', '%s peers').format(fmt.count(s.clients))
 			: s.clients === 1 ? _('1 client') : _('%d clients').format(s.clients);
-	},
-
-	ownText: function(o) {
-		return _('%s reports these as addresses of its own too: %s').format(o.name, o.macs.join(', '));
-	},
-
-	clientCells: function(c, maxRate) {
-		var st = this.st, r = c.gone ? null : st.staRates[c.mac];
-		var total = r ? r.rx + r.tx : 0;
-		var bar = E('span', { 'class': 'vt-mini-fill' });
-		setW(bar, maxRate > 0 ? total / maxRate * 100 : 0);
-		var tags = [];
-		if (c.gone) tags.push(pill(_('Left %s').format(fmt.ago(Date.now() - c.goneAt)), 'muted'));
-		else if (c.isNew) tags.push(pill(_('New', 'vantage'), 'accent', _('Connected after you opened this page')));
-		if (c.legacyOnRadio && !c.gone) tags.push(pill(c.gen === 'legacy' ? _('Legacy', 'vantage') : c.gen, 'warn', _('Older Wi-Fi generation than the radio; uses more airtime')));
-		if (c.peer) tags.push(pill(_('Mesh peer'), 'muted', _('Another node of this mesh, not a client')));
-		var exp = c.exp || { score: 0, level: 'muted', grade: fmt.DASH, reason: '' };
-
-		return [
-			this.whoCell(c, tags),
-			E('td', { 'class': 'vt-td-signal', 'data-title': _('Signal') }, c.gone ? [ E('span', { 'class': 'vt-muted' }, [ fmt.DASH ]) ] : [
-				E('span', { 'class': 'vt-signal', 'title': c.level.word }, [ signalGlyph(c.level), E('span', { 'class': 'vt-tn' }, [ fmt.dbm(c.signal) ]) ])
-			]),
-			/* without a paired access point the cell is as it was: no node added */
-			E('td', { 'class': 'vt-td-net', 'data-title': _('Network') }, [
-				E('div', { 'class': 'vt-net' }, [ E('span', { 'class': 'vt-net-ssid' }, [ c.ssid ]), E('span', { 'class': 'vt-net-badges' }, [ bandBadge(c.band), c.gen ? E('span', { 'class': 'vt-gen' }, [ c.gen ]) : '' ]) ])
-			].concat(c.ap ? [ E('div', { 'class': 'vt-net-via vt-muted', 'title': c.ap.addr || '' }, [ _('via %s').format(c.ap.name) ]) ] : [])),
-			E('td', { 'class': 'vt-td-rate', 'data-title': _('Link rate'),
-				'title': _('To device: %s').format(c.tx ? c.tx.label : fmt.DASH) + '\n' + _('From device: %s').format(c.rx ? c.rx.label : fmt.DASH) }, [
-				E('div', { 'class': 'vt-phy vt-tn' }, [ icon('down', 'vt-ico-sm'), E('b', {}, [ c.tx ? fmt.phyRate(c.tx.rate) : fmt.DASH ]) ]),
-				E('div', { 'class': 'vt-phy vt-phy-up vt-tn' }, [ [ c.tx && c.tx.mhz ? _('%s MHz').format(c.tx.mhz) : null, c.tx && c.tx.std ? (c.tx.std === 'legacy' ? _('legacy') : c.tx.std) : null ].filter(Boolean).join(' · ') ])
-			]),
-			E('td', { 'class': 'vt-td-live', 'data-title': _('Live') }, [
-				E('div', { 'class': 'vt-live-cell' }, [
-					E('span', { 'class': 'vt-tn vt-live-total' }, [ r ? fmt.bits(total) : fmt.DASH ]),
-					E('span', { 'class': 'vt-mini' }, [ bar ]),
-					E('span', { 'class': 'vt-live-split vt-tn', 'title': r ? _('To device %s, from device %s').format(fmt.bits(r.tx), fmt.bits(r.rx)) : '' }, [ r ? fmt.rates(r.tx, r.rx) : '' ])
-				])
-			]),
-			E('td', { 'class': 'vt-td-exp', 'data-title': _('Experience') }, c.gone ? [ E('span', { 'class': 'vt-muted' }, [ fmt.DASH ]) ] : [
-				E('div', { 'class': 'vt-exp', 'title': exp.reason }, [
-					E('span', { 'class': 'vt-score vt-score-' + exp.level + ' vt-tn' }, [ String(exp.score) ]),
-					E('span', { 'class': 'vt-exp-text' }, [ E('b', {}, [ exp.grade ]), E('span', {}, [ exp.short || exp.reason ]) ])
-				])
-			]),
-			E('td', { 'class': 'vt-td-time vt-tn', 'data-title': _('Connected') }, [ c.gone ? fmt.DASH : fmt.duration(c.connected) ])
-		];
 	},
 
 	/* ----------------------------------------------------- top talkers */
@@ -5763,9 +2942,11 @@ return view.extend({
 	},
 
 	/* always TALKERS rows tall: unused rows stay as hidden slots, so the
-	   tile keeps its height as talkers come and go */
+	   tile keeps its height as talkers come and go; the rows after them
+	   take none (app.css) */
 	paintTalkers: function() {
 		var self = this, m = this.m, t = this.st.talkers || [];
+		this.moreTalkers = [];
 		var byMac = {}, hostBy = {}, slots = [];
 		m.clients.forEach(function(c) { byMac[c.mac] = c; });
 		(m.wiredHosts || []).forEach(function(c) { hostBy[c.mac] = c; });
@@ -5802,13 +2983,13 @@ return view.extend({
 				: _('No traffic rates for the connected devices right now.') ]) ].concat(slots));
 			return;
 		}
-		dom.content(this.el.talkers, t.map(function(x, i) {
+		var rows = t.map(function(x, i) {
 			var c = (x.wired ? hostBy : byMac)[x.mac] || { mac: x.mac, name: x.name, icon: 'device' };
 			/* a paired access point's client says whose */
 			var at = c.ap || (x.wired && self.theirs(c)) || null;
 			var fill = E('span', { 'class': 'vt-talk-fill' });
 			setW(fill, x.share * 100);
-			/* built anew by every poll: data-mac says whose row it is (closeDrawer) */
+			/* built anew by every poll: data-mac says whose row it is (closeDrawer, and the focus below) */
 			return E('button', { 'type': 'button', 'class': 'vt-talk-row', 'data-mac': x.mac, 'click': function() { self.openDrawer('client', x.mac); } }, [
 				E('span', { 'class': 'vt-talk-rank vt-tn' }, [ String(i + 1) ]),
 				avatar(c, true),
@@ -5820,7 +3001,68 @@ return view.extend({
 						E('b', {}, [ fmt.bits(x.total) ]), E('span', { 'class': 'vt-talk-share' }, [ fmt.pct(x.pct) ]), fmt.rates(x.down, x.up) ])
 				])
 			]);
-		}).concat(slots));
+		});
+		this.moreTalkers = rows.slice(TALKERS);
+		/* keep the last fitted count until the frame re-measures, so nothing
+		   flashes past the tile's bottom between paint and layout */
+		var shown = this.talkShown || 0;
+		this.moreTalkers.forEach(function(r, i) { r.hidden = i >= shown; });
+		/* a device's row that has the focus keeps it, as in the details (paintDrawer) */
+		var at = document.activeElement, mac = at && this.el.talkers.contains(at) ? at.getAttribute('data-mac') : null;
+		dom.content(this.el.talkers, rows.slice(0, TALKERS).concat(slots, this.moreTalkers.length ? E('div', { 'class': 'vt-talk-more' }, this.moreTalkers) : []));
+		this.talkFocus = mac;
+		if (mac) rows.forEach(function(r) {
+			if (!r.hidden && r.getAttribute('data-mac') === mac) { r.focus({ preventScroll: true }); self.talkFocus = null; }
+		});
+		if (this.moreTalkers.length) this.scheduleTalkers();
+		else { this.talkShown = 0; this.talkFocus = null; }
+	},
+
+	/* fit overflow talker rows once after paint's DOM writes so paint() and
+	   paintRates() force no mid-paint reflow; detached or without rAF: fit now */
+	scheduleTalkers: function() {
+		var tile = this.tiles && this.tiles.talk;
+		if (!tile || !tile.isConnected || typeof window.requestAnimationFrame !== 'function') {
+			this.fitTalkers();
+			return;
+		}
+		if (this.talkRaf || this.layoutRaf) return;
+		var self = this;
+		this.talkRaf = window.requestAnimationFrame(function() { self.talkRaf = null; self.fitTalkers(); });
+	},
+
+	/* of the rows after the first TALKERS, those that end inside the
+	   tile: it has room for them where the layout stretched it down to
+	   the tile under it (layout.pack) */
+	fitTalkers: function() {
+		var rows = this.moreTalkers || [], tile = this.tiles && this.tiles.talk;
+		if (!rows.length || !tile) { this.talkFocus = null; return; }
+		var self = this;
+		function hideAll() {
+			rows.forEach(function(r) { r.hidden = true; });
+			self.talkShown = 0;
+			self.talkFocus = null;
+		}
+		/* detached, hidden or folded: no room to show overflow rows */
+		if (tile.isConnected === false || (this.el && this.el.talkers && this.el.talkers.offsetHeight === 0)) { hideAll(); return; }
+		rows.forEach(function(r) { r.hidden = false; });
+		var cs = window.getComputedStyle(tile);
+		var pad = parseFloat(cs.paddingBottom), bdr = parseFloat(cs.borderBottomWidth) || 0;
+		if (!(pad >= 0)) { hideAll(); return; }
+		var end = tile.getBoundingClientRect().bottom - pad - bdr;
+		var over = rows.map(function(r) {
+			var b = r.getBoundingClientRect();
+			return b.height === 0 || b.bottom > end;
+		});
+		var shown = 0;
+		rows.forEach(function(r, i) { r.hidden = over[i]; if (!over[i]) shown++; });
+		this.talkShown = shown;
+		if (this.talkFocus) {
+			var mac = this.talkFocus, cur = document.activeElement;
+			this.talkFocus = null;
+			if (!cur || cur === document.body || (this.el && this.el.talkers && this.el.talkers.contains(cur)))
+				rows.forEach(function(r) { if (!r.hidden && r.getAttribute('data-mac') === mac) r.focus({ preventScroll: true }); });
+		}
 	},
 
 	/* ------------------------------------------------------------ SSIDs */
@@ -5960,7 +3202,8 @@ return view.extend({
 	   Only read, and neutral: each map passed the router's own rules
 	   for them, and a port says nothing certain of what listens there.
 	   A reply that cannot be read, or none, says so in words, never
-	   that there are no maps. LuCI's plugin lists the IPv4 maps only:
+	   that there are no maps; before the first answer, that the maps
+	   are being read. LuCI's plugin lists the IPv4 maps only:
 	   the count and the empty tile say IPv4, and a footnote that
 	   openings for IPv6 addresses are not listed. A reply cut at the
 	   model's cap counts "or more" */
@@ -5970,7 +3213,7 @@ return view.extend({
 		txt(el.upnpSum, !n ? '' : (u.more ? fmt.N_(n, '%d or more IPv4 port map', '%d or more IPv4 port maps') : fmt.N_(n, '%d IPv4 port map', '%d IPv4 port maps')).format(n));
 		var foot = E('p', { 'class': 'vt-hint vt-upnp-foot' }, [ _('Ports opened for IPv6 addresses are not listed here.') ]);
 		if (!n) {
-			patch(el.upnp, [ E('p', { 'class': 'vt-empty-inline' }, [ u ? _('No IPv4 port maps right now.') : _('Can\'t tell right now: the port maps could not be read.') ]), u ? foot : '' ]);
+			patch(el.upnp, [ E('p', { 'class': 'vt-empty-inline' }, [ u ? _('No IPv4 port maps right now.') : this.st.upnpReading ? _('Reading the port maps…') : _('Can\'t tell right now: the port maps could not be read.') ]), u ? foot : '' ]);
 			return;
 		}
 		var who = Object.create(null), age = (Date.now() - u.at) / 1000, all = this.ui.upnpOpen === true;
@@ -6210,488 +3453,6 @@ return view.extend({
 		]);
 	},
 
-	/* ----------------------------------------------------------- drawer */
-
-	buildDrawer: function() {
-		var self = this, el = this.el;
-		el.drawerTitle = E('div', { 'class': 'vt-drawer-title', 'id': 'vt-drawer-title' });
-		el.drawerBody = E('div', { 'class': 'vt-drawer-body' });
-		el.drawerClose = E('button', { 'type': 'button', 'class': 'vt-drawer-close', 'aria-label': _('Close'), 'click': function() { self.closeDrawer(); } }, [ icon('close') ]);
-		/* what a Copy button did, for a screen reader (copyLine) */
-		el.drawerSay = E('span', { 'class': 'vt-sr', 'role': 'status' });
-		el.drawer = E('aside', { 'class': 'vt-drawer', 'role': 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'vt-drawer-title', 'hidden': 'hidden' }, [
-			E('div', { 'class': 'vt-drawer-grip', 'aria-hidden': 'true' }),
-			E('header', { 'class': 'vt-drawer-head' }, [ el.drawerTitle, el.drawerClose ]),
-			el.drawerBody,
-			el.drawerSay
-		]);
-		el.drawerBack = E('div', { 'class': 'vt-drawer-back', 'hidden': 'hidden', 'click': function() { self.closeDrawer(); } });
-		return E('div', { 'class': 'vt-drawer-layer' }, [ el.drawerBack, el.drawer ]);
-	},
-
-	openDrawer: function(kind, id) {
-		var el = this.el;
-		this.ui.drawer = { kind: kind, id: id };
-		this.ui.editing = null;
-		/* the address names what is shown, also when the open drawer
-		   moves on (from a radio to one of its clients) */
-		try { history.replaceState(null, '', '#' + kind + (kind === 'uplink' && !id ? '' : '=' + encodeURIComponent(id))); } catch (e) {}
-		if (!el.drawer.hidden) { this.paintDrawer(); this.paintClients(); return; }
-		/* what gets the focus back (closeDrawer): the control that
-		   opened this, or, once a poll has built another in its place,
-		   its tile's control for the same client */
-		var from = this.lastFocus = document.activeElement, tiles = this.tiles || {};
-		this.lastFocusIn = Object.keys(tiles).map(function(t) { return tiles[t]; }).filter(function(t) { return !!from && t.contains(from); })[0] || null;
-		this.lastFocusMac = kind === 'client' ? names.normMac(id) : null;
-		el.drawer.hidden = false;
-		el.drawerBack.hidden = false;
-		this.paintDrawer();
-		this.paintClients();
-		window.requestAnimationFrame(function() { el.root.classList.add('vt-drawer-open'); el.drawerClose.focus(); });
-	},
-
-	closeDrawer: function() {
-		var el = this.el, self = this;
-		if (el.drawer.hidden) return;
-		this.ui.drawer = null;
-		this.ui.editing = null;
-		el.root.classList.remove('vt-drawer-open');
-		window.setTimeout(function() { if (!self.ui.drawer) { el.drawer.hidden = true; el.drawerBack.hidden = true; } }, reducedMotion() ? 0 : 260);
-		try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-		this.paintClients();
-		var back = this.lastFocus, mac = this.lastFocusMac;
-		if (!(back && back.isConnected))
-			back = (this.lastFocusIn && mac) ? Array.prototype.filter.call(this.lastFocusIn.querySelectorAll('[data-mac]'), function(n) { return n.getAttribute('data-mac') === mac; })[0] : null;
-		if (back) back.focus();
-	},
-
-	/* A deep link names an existing thing or nothing: a client by a
-	   station MAC, a radio this device reports, a line to the internet by
-	   its interface (#uplink alone: the main one, whichever it is), a
-	   port this device has or a wired host was learned on; the device
-	   takes no id. Anything else is dropped from the address bar,
-	   so a crafted link cannot put its own text in the drawer title. */
-	openFromHash: function() {
-		var hash = location.hash || '', m = /^#(client|radio|uplink|device|port)=(.{1,128})$/.exec(hash), id = null;
-		if (hash === '#uplink') { this.openDrawer('uplink', ''); return; }
-		if (m) {
-			try { id = decodeURIComponent(m[2]); } catch (e) { id = null; }
-			if (id == null) { /* malformed escape */ }
-			else if (m[1] === 'client') id = names.normMac(id);
-			else if (m[1] === 'radio') id = this.m && this.m.radios.some(function(r) { return r.id === id; }) ? id : null;
-			else if (m[1] === 'uplink') id = ((this.m && this.m.uplinks) || []).some(function(x) { return x.iface === id; }) ? id : '';
-			else if (m[1] === 'port') id = this.portKnown(id) ? id : null;
-			else id = m[1];
-		}
-		if (id != null) { this.openDrawer(m[1], id); return; }
-		if (/^#(client|radio|uplink|device|port)=/.test(hash)) {
-			try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-		}
-	},
-
-	paintDrawer: function() {
-		var d = this.ui.drawer, el = this.el;
-		if (!d || !el.drawer || el.drawer.hidden) return;
-		if (this.ui.editing) return;   /* do not replace a form being typed in */
-		/* nor a text someone selected in the details, to copy by hand */
-		var body = el.drawerBody, sel = body.contains && window.getSelection ? window.getSelection() : null;
-		if (sel && !sel.isCollapsed && sel.anchorNode && body.contains(sel.anchorNode)) return;
-		var content;
-		if (d.kind === 'client') content = this.drawerClient(d.id);
-		else if (d.kind === 'radio') content = this.drawerRadio(d.id);
-		else if (d.kind === 'uplink') content = this.drawerUplink(d.id);
-		else if (d.kind === 'port') content = this.drawerPort(d.id);
-		else content = this.drawerDevice();
-		/* a poll's rebuild takes the focus with the old controls: the one
-		   in the same place (a Copy button say) has it again. A host's
-		   row (data-mac) is that host's wherever the poll lists it now,
-		   and no other host's when it is gone: Enter opens what it names */
-		var focusable = function() { return body.querySelectorAll ? Array.prototype.slice.call(body.querySelectorAll('button, a[href], input, select')) : []; };
-		var had = focusable(), at = had.indexOf(document.activeElement);
-		var mac = at >= 0 && had[at].getAttribute ? had[at].getAttribute('data-mac') : null;
-		dom.content(el.drawerTitle, content.title);
-		dom.content(body, content.body);
-		var now = focusable(), row = mac ? now.filter(function(n) { return n.getAttribute('data-mac') === mac; })[0] : null;
-		if (mac) { if (row) row.focus(); }
-		else if (at >= 0 && now.length === had.length) now[at].focus();
-	},
-
-	section: function(title, children, cls) {
-		return E('section', { 'class': 'vt-dsec' + (cls ? ' ' + cls : '') }, [ E('h4', { 'class': 'vt-dsec-title' }, [ title ]) ].concat(children));
-	},
-
-	/* Copies `text`, the value shown in `node`. The async clipboard needs
-	   a secure context, and LuCI is often served over plain HTTP: then
-	   the value's own text is selected and execCommand('copy') takes it
-	   (selecting plain text leaves the focus on the button). Where
-	   neither works the text stays selected, to copy by hand.
-	   -> Promise<boolean> */
-	copyText: function(text, node) {
-		var fallback = function() {
-			var ok = false, sel = window.getSelection(), range = document.createRange();
-			range.selectNodeContents(node);
-			sel.removeAllRanges();
-			sel.addRange(range);
-			try { ok = document.execCommand('copy') === true; } catch (e) {}
-			if (ok) sel.removeAllRanges();
-			return ok;
-		};
-		if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function')
-			return navigator.clipboard.writeText(text).then(function() { return true; }, fallback);
-		return Promise.resolve(fallback());
-	},
-
-	/* A value of the details (a MAC, an address) with a Copy button on
-	   its line; `tail` is shown after the value and not copied. The
-	   button's name ends in the value, so it says what it copies; its
-	   label reads "Copied" for a moment (COPIED_MS), and the drawer's
-	   status line says so to a screen reader. The drawer is rebuilt on
-	   every poll, so what was copied and when is the view's
-	   (this.copied): a rebuilt button shows the same. */
-	copyLine: function(text, tail) {
-		var self = this, value = E('span', {}, [ text ]);
-		var word = function(c) { return !c ? _('Copy') : c.ok ? _('Copied') : _('Not copied'); };
-		var now = this.copied && this.copied.text === text && Date.now() - this.copied.at < COPIED_MS ? this.copied : null;
-		var label = E('span', { 'class': 'vt-copy-label' }, [ word(now) ]);
-		var btn = E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost vt-copy', 'click': function() {
-			self.copyText(text, value).then(function(ok) {
-				var mine = self.copied = { text: text, at: Date.now(), ok: ok }, say = self.el.drawerSay, body = self.el.drawerBody;
-				txt(label, word(mine));
-				/* a poll may have rebuilt the details between the click and
-				   this answer: the button that is there now for this value
-				   says it too */
-				if (body) Array.prototype.forEach.call(body.querySelectorAll('.vt-copy'), function(b) {
-					var parts = b.childNodes;
-					if (parts.length === 2 && parts[1].textContent === ' ' + text) txt(parts[0], word(mine));
-				});
-				if (say) { txt(say, ''); window.setTimeout(function() { txt(say, word(mine)); }, 30); }
-				window.setTimeout(function() {
-					/* a later copy has its own timer; every button, also one
-					   a poll has rebuilt since, reads Copy again */
-					if (self.copied !== mine) return;
-					self.copied = null;
-					txt(label, word(null));
-					if (body) Array.prototype.forEach.call(body.querySelectorAll('.vt-copy-label'), function(l) { txt(l, word(null)); });
-				}, COPIED_MS);
-			});
-		} }, [ label, E('span', { 'class': 'vt-sr' }, [ ' ' + text ]) ]);
-		return E('span', { 'class': 'vt-copyline' }, [ E('span', {}, [ value, tail || '' ]), btn ]);
-	},
-
-	/* an address with its Copy button; of "address/length" the address
-	   is what is copied */
-	addrLine: function(a) {
-		var p = String(a).split('/');
-		return this.copyLine(p[0], p.length > 1 ? '/' + p.slice(1).join('/') : '');
-	},
-
-	/* a client's drawer title: its name, where the name comes from and
-	   its address; a name made up from the MAC shows the MAC instead */
-	drawerWho: function(c) {
-		var made = madeName(c);
-		return [
-			avatar(c),
-			E('div', { 'class': 'vt-drawer-titles' }, [
-				E('div', { 'class': 'vt-drawer-name', 'id': 'vt-drawer-name' }, [ made ? c.plainName : c.name ]),
-				E('div', { 'class': 'vt-drawer-sub' }, made ? [ E('span', { 'class': 'vt-mono' }, [ c.macLabel ]) ] : [
-					E('span', { 'class': 'vt-src vt-src-' + c.nameSource }, [ c.nameSourceLabel ]),
-					E('span', { 'class': 'vt-mono' }, [ c.secondary ])
-				])
-			])
-		];
-	},
-
-	drawerClient: function(mac) {
-		var self = this, st = this.st, c = null, gone = null;
-		this.m.clients.forEach(function(x) { if (x.mac === mac) c = x; });
-		/* on a cable now: that, not the Wi-Fi it left a moment ago */
-		if (!c) (this.m.wiredHosts || []).forEach(function(x) { if (x.mac === mac) c = x; });
-		if (!c) st.gone.forEach(function(g) { if (g.client.mac === mac) gone = g; });
-		if (!c && gone) c = Object.assign({}, gone.client, { gone: true, goneAt: gone.at });
-		if (c && typeof c.port === 'string') return this.drawerWired(c);
-		if (!c) (this.m.offline || []).forEach(function(x) { if (x.mac === mac) c = x; });
-		if (c && c.offline) return this.drawerOffline(c);
-		if (!c) return {
-			title: [ E('span', { 'class': 'vt-drawer-name' }, [ names.normMac(mac) ? fmt.mac(mac) : _('Unknown device', 'vantage') ]) ],
-			body: [ E('div', { 'class': 'vt-empty' }, [ icon('wifi'), E('p', { 'class': 'vt-empty-title' }, [ _('Not connected') ]), E('p', {}, [ _('This station is not associated right now.') ]) ]) ]
-		};
-
-		var r = c.gone ? null : st.staRates[c.mac], hist = st.clientHist[c.mac] || [];
-		var exp = c.exp || insight.experience(c);
-		/* #110: a weak station far away on purpose can be left out of the
-		   warnings; shown while it is weak or set so, and then kept while
-		   its details are open (a signal around the line would make the
-		   row come and go under the pointer) */
-		var quietOn = !!(this.quiet && this.quiet[c.mac]);
-		if (quietOn || (c.signal != null && c.signal < insight.WEAK_DBM)) this.quietShown = c.mac;
-		var quietRow = !c.gone && (quietOn || this.quietShown === c.mac) ? this.quietRow(c, quietOn) : '';
-		/* a paired access point's station is in no warning here (isWeak) */
-		if (c.ap) quietRow = '';
-		var radio = this.m.radios.filter(function(x) { return x.id === c.radio; })[0];
-
-		var title = this.drawerWho(c);
-
-		var rename = this.el.renameBtn = this.canWrite ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.startRename(c); } }, [ icon('pencil'), E('span', {}, [ c.alias ? _('Rename', 'vantage') : _('Name this device') ]) ]) : '';
-		var sigSeries = hist.map(function(p) { return [ p[0], p[1] ]; }).filter(function(p) { return isFinite(p[1]); });
-		/* dBm as headroom above -95 dBm: -30 dBm at the top, the -75 dBm
-		   weak-signal line dashed */
-		var sigSpark = sparkline(sigSeries.map(function(p) { return [ p[0], Math.max(0, 95 - p[1]) ]; }), [ 1 ], 65, 'vt-spark-' + (c.band || 'x'),
-			{ thresh: 95 + insight.WEAK_DBM, threshLabel: fmt.dbm(insight.WEAK_DBM) });
-		var sigVals = sigSeries.map(function(p) { return -p[1]; });
-
-		var body = [
-			c.gone ? E('div', { 'class': 'vt-banner vt-banner-muted' }, [ icon('info'), E('span', {}, [ _('Disconnected %s; shown from the last sample.').format(fmt.ago(Date.now() - c.goneAt)) ]) ]) : ''
-		].concat(c.ap && !c.gone ? [ E('div', { 'class': 'vt-banner vt-banner-muted' }, [ icon('info'), E('span', {}, [ _('Connected to %s, a paired access point: signal, link rates and traffic as it reports them.').format(c.ap.name) ]) ]) ] : [], [
-			/* no link to the access point's own LuCI: its address is text only */
-			E('div', { 'class': 'vt-dactions' }, [ rename, c.ap ? '' : pageLink(insight.PAGES.wireless, _('Wireless settings')) ]),
-			this.el.renameSlot = E('div', { 'class': 'vt-rename-slot' }),
-			quietRow,
-			c.gone ? '' : E('div', { 'class': 'vt-expcard vt-expcard-' + exp.level }, [
-				E('div', { 'class': 'vt-ring vt-tn' }, [ this.ring(exp.score), E('span', { 'class': 'vt-ring-n' }, [ String(exp.score) ]) ]),
-				E('div', { 'class': 'vt-expcard-text' }, [
-					E('div', { 'class': 'vt-expcard-grade' }, [ _('%s experience').format(exp.grade) ]),
-					E('div', { 'class': 'vt-expcard-reason' }, [ exp.reason ]),
-					exp.factors.length > 1 ? E('ul', { 'class': 'vt-factors' }, exp.factors.filter(function(f) { return f.cost > 0; }).map(function(f) {
-						return E('li', {}, [ E('span', { 'class': 'vt-tn' }, [ '−' + f.cost ]), E('span', {}, [ f.text ]) ]);
-					})) : ''
-				])
-			]),
-			E('div', { 'class': 'vt-dgrid' }, [
-				E('div', { 'class': 'vt-dcard' }, [
-					E('div', { 'class': 'vt-dcard-label' }, [ _('Signal') ]),
-					E('div', { 'class': 'vt-dcard-value' }, [ c.gone ? fmt.DASH : fmt.dbm(c.signal) ]),
-					E('div', { 'class': 'vt-dcard-sub' }, [ c.gone ? '' : c.level.word + (sigVals.length > 1 ? ' · ' + _('range %s … %s').format(fmt.dbm(Math.min.apply(null, sigVals)), fmt.dbm(Math.max.apply(null, sigVals))) : '') ]),
-					sigSpark
-				]),
-				E('div', { 'class': 'vt-dcard' }, [
-					E('div', { 'class': 'vt-dcard-label' }, [ _('Throughput', 'vantage') ]),
-					E('div', { 'class': 'vt-dcard-value' }, [ r ? fmt.bits(r.tx + r.rx) : fmt.DASH ]),
-					E('div', { 'class': 'vt-dcard-sub vt-tn' }, [ r ? '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx) : _('measuring') ]),
-					sparkline(hist, [ 2, 3 ], 0, 'vt-spark-' + (c.band || 'x'), { min: 1000, scale: bitsLabel, ceil: rateCeil })
-				])
-			]),
-			c.ap ? this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('To device'), c.tx ? c.tx.label : fmt.DASH),
-				kv(_('From device'), c.rx ? c.rx.label : fmt.DASH)
-			]) ]) : this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('To device'), c.tx ? [ c.tx.label, c.tx.detail ? E('small', {}, [ c.tx.detail ]) : '' ] : fmt.DASH),
-				kv(_('From device'), c.rx ? [ c.rx.label, c.rx.detail ? E('small', {}, [ c.rx.detail ]) : '' ] : fmt.DASH),
-				kv(_('Generation', 'vantage'), c.gen ? [ c.gen, c.legacyOnRadio ? E('small', { 'class': 'vt-t-warn' }, [ _('older than the radio (%s)').format(radio && radio.gen || '') ]) : '' ] : fmt.DASH),
-				kv(_('Capabilities', 'vantage'), [ c.wmm ? 'WMM' : null, c.mfp ? _('PMF') : null, c.caps && c.caps.rrm ? '802.11k' : null, c.caps && c.caps.mbo ? 'MBO' : null ].filter(Boolean).join(' · ') || fmt.DASH),
-				kv(_('Noise / SNR'), c.noise != null && c.signal != null ? fmt.dbm(c.noise) + ' · ' + (c.signal - c.noise) + ' dB' : E('span', { 'class': 'vt-muted' }, [ _('not reported by the driver') ]))
-			]) ]),
-			this.section(_('Connection'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('Network'), [ c.ssid, ' ', bandBadge(c.band) ]),
-				/* a channel that is not known is a dash, as on the tiles, and
-				   a width that is not known is left out: neither is made up */
-				c.ap ? kv(_('Access point'), [ c.ap.name, c.ap.addr ? E('small', {}, [ c.ap.addr ]) : '', alsoLine(c.ap) ]) :
-					kv(_('Radio', 'vantage'), !radio ? c.radio : radio.channel && radio.width ? _('%s · channel %d · %d MHz').format(radio.id, radio.channel, radio.width)
-						: radio.id + ' · ' + (radio.channel ? _('channel %d').format(radio.channel) : fmt.DASH))
-			].concat(c.ap && c.ap.bssid ? [ kv(_('BSSID'), [ fmt.mac(c.ap.bssid), c.ap.channel ? E('small', {}, [ _('channel %d').format(c.ap.channel) ]) : '' ]) ] : [],
-				/* on the interface of one of the network's VLANs (#164) */
-				c.vlanIf ? [ kv(_('Interface'), c.vlanIf) ] : [], [
-				kv(_('Connected for'), c.gone ? fmt.DASH : fmt.duration(c.connected)),
-				kv(_('Last activity', 'vantage'), c.inactive == null || c.gone ? fmt.DASH : fmt.ago(c.inactive)),
-				kv(_('Seen since'), c.firstSeen ? (c.isNew ? _('%s (new this session)').format(new Date(c.firstSeen).toLocaleTimeString()) : _('before this page opened')) : fmt.DASH)
-			])) ]),
-			c.ap ? '' : this.section(_('Traffic'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('Downloaded', 'vantage'), fmt.bytes(c.txBytes)),
-				kv(_('Uploaded', 'vantage'), fmt.bytes(c.rxBytes)),
-				kv(_('Frames to device'), c.txPackets ? _('%s sent · %s retried · %s failed').format(fmt.count(c.txPackets), fmt.pct(c.txRetries / Math.max(1, c.txPackets) * 100, 1), fmt.pct(c.txFailed / Math.max(1, c.txPackets + c.txFailed) * 100, 1)) : fmt.DASH)
-			]) ]),
-			this.section(_('Identity'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('MAC address'), this.copyLine(c.macLabel), true),
-				kv(_('Address type'), c.isPrivate ? _('Private Wi-Fi address (randomised by the device)') : (c.vendor ? _('Globally unique · %s').format(c.vendor) : _('Globally unique'))),
-				kv(_('IP addresses'), c.ips && c.ips.length ? c.ips.map(this.addrLine, this) : E('span', { 'class': 'vt-muted' }, [ _('not known to this AP') ]), true),
-				madeName(c) ? '' : kv(_('Name from'), this.sourceText(c)),
-				c.wps && c.nameSource !== 'wps' ? kv(_('WPS device name'), c.wps) : ''
-			]) ])
-		]);
-		return { title: title, body: body };
-	},
-
-	drawerWired: function(c) {
-		var self = this, r = this.listRate(c), shared = c.shared ? this.st.devRates[c.port] : null;
-		var theirs = this.theirs(c), ours = c.shared && !!r && !theirs;
-		var counting = this.st.traffic;
-		var title = this.drawerWho(c);
-		var rename = this.el.renameBtn = this.canWrite ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.startRename(c); } }, [ icon('pencil'), E('span', {}, [ c.alias ? _('Rename', 'vantage') : _('Name this device') ]) ]) : '';
-		var speed = c.speed ? model.speedLabel(c.speed) : fmt.DASH;
-		var body = [
-			/* a paired access point's host: no LuCI page of this device is
-			   about it, and none of the access point's is linked (its
-			   address is text only) */
-			E('div', { 'class': 'vt-dactions' }, [ rename, c.ap ? '' : pageLink(insight.PAGES.network, _('Interfaces')) ]),
-			this.el.renameSlot = E('div', { 'class': 'vt-rename-slot' }),
-			c.ap ? this.section(_('Connection'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('Access point'), [ c.ap.name, c.ap.addr ? E('small', {}, [ c.ap.addr ]) : '', alsoLine(c.ap) ]),
-				kv(_('Port'), c.ap.port, true),
-				kv(_('Link', 'vantage'), c.ap.speed ? model.speedLabel(c.ap.speed) : fmt.DASH),
-				kv(_('Traffic'), r ? '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx) : E('span', { 'class': 'vt-muted' }, [ _('not reported') ]))
-			]) ]) : this.section(_('Connection'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('Port'), typeof c.port === 'string' && c.port ? this.portRef(c.port) : c.port, true),
-				kv(_('Link', 'vantage'), c.carrier === false ? _('down') : c.shared ? [ _('Shared by %d devices').format(c.peers),
-					E('small', {}, [ c.switch ? _('behind %s, VLAN %d').format(c.switch.name, c.switch.vlan) : _('the port: %s').format(speed) ]) ]
-					: c.switchPort ? [ speed, E('small', {}, [ _('switch port %s').format(c.switchPort) ]) ] : speed),
-				c.switch ? kv(_('Switch ports'), switchLines(c.switch).map(function(l) { return E('div', {}, [ l ]); })) : '',
-				kv(_('Traffic'), theirs ? [
-					'↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx),
-					E('small', {}, [ _('Counted by %s on its port %s').format(theirs.name, theirs.port) ]),
-					shared ? E('small', {}, [ _('the port in total: %s').format('↓ ' + fmt.bits(shared.tx) + ' · ↑ ' + fmt.bits(shared.rx)) ]) : ''
-				] : ours ? [
-					'↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx),
-					E('small', {}, [ this.trafficEvery() ]),
-					E('small', {}, [ _('Not counted: traffic with devices on the same network') ])
-				].concat(this.trafficNotes().map(function(n) { return E('small', {}, [ n ]); }), [
-					shared ? E('small', {}, [ _('the port in total: %s').format('↓ ' + fmt.bits(shared.tx) + ' · ↑ ' + fmt.bits(shared.rx)) ]) : ''
-				]) : c.shared || (c.mixed && !r) ? [
-					E('span', { 'class': 'vt-muted' }, [ _('Not counted per device on a shared port') ])
-				].concat(counting && counting.acct === false ? [ E('small', {}, [ _('Connection accounting is off on this router: per-device traffic counts nothing') ]) ] : [], [
-					shared ? E('small', {}, [ _('the port in total: %s').format('↓ ' + fmt.bits(shared.tx) + ' · ↑ ' + fmt.bits(shared.rx)) ]) : ''
-				]) : r ?'↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx) : _('measuring')),
-				kv(_('Network'), [ c.network || c.bridge || fmt.DASH, c.vlan != null ? E('small', {}, [ _('VLAN %d').format(c.vlan) ]) : '' ]),
-				kv(_('Last heard'), c.seen == null ? _('static entry') : fmt.ago(c.seen * 1000))
-			].concat(c.behind ? [ kv(_('Access point'), [ c.behind.name, E('small', {}, [ _('its port %s').format(c.behind.port) ]), alsoLine(c.behind) ]) ] : [])) ]),
-			this.section(_('Identity'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('MAC address'), this.copyLine(c.macLabel), true),
-				c.own ? kv(_('Access point'), [ c.own.name, E('small', {}, [ this.ownText(c.own) ]) ]) : '',
-				kv(_('Address type'), c.isPrivate ? _('Private address (randomised by the device)') : (c.vendor ? _('Globally unique · %s').format(c.vendor) : _('Globally unique'))),
-				kv(_('IP addresses'), c.ips && c.ips.length ? c.ips.map(this.addrLine, this) : E('span', { 'class': 'vt-muted' }, [ _('not known to this device') ]), true),
-				madeName(c) ? '' : kv(_('Name from'), this.sourceText(c))
-			]) ])
-		];
-		return { title: title, body: body };
-	},
-
-	/* a named device that is not connected: what is known of it, and its
-	   name to change or remove as for one that is */
-	drawerOffline: function(c) {
-		var self = this;
-		var rename = this.el.renameBtn = this.canWrite ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.startRename(c); } }, [ icon('pencil'), E('span', {}, [ _('Rename', 'vantage') ]) ]) : '';
-		/* the vendor table comes only when a name needs it: here for these details */
-		if (!c.isPrivate) this.loadOui();
-		return { title: this.drawerWho(c), body: [
-			E('div', { 'class': 'vt-banner vt-banner-muted' }, [ icon('info'), E('span', {}, [ _('Not connected right now. A wired device that stays quiet is forgotten after about five minutes.') ]) ]),
-			E('div', { 'class': 'vt-dactions' }, [ rename ]),
-			this.el.renameSlot = E('div', { 'class': 'vt-rename-slot' }),
-			this.section(_('Identity'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('MAC address'), c.macLabel, true),
-				kv(_('Address type'), c.isPrivate ? _('Private address (randomised by the device)') : (c.vendor ? _('Globally unique · %s').format(c.vendor) : _('Globally unique'))),
-				c.ips.length ? kv(_('Last address'), c.ips.join('\n'), true) : '',
-				c.lastSeen != null ? kv(_('Last seen'), [ fmt.ago(Date.now() - c.lastSeen), E('small', {}, [ new Date(c.lastSeen).toLocaleTimeString() ]) ]) : '',
-				kv(_('Name from'), this.sourceText(c))
-			]) ])
-		] };
-	},
-
-	sourceText: function(c) {
-		switch (c.nameSource) {
-		case 'alias': return _('Your name for this device');
-		case 'dns': return _('Reverse DNS of its address');
-		case 'mdns': return _('mDNS announcement');
-		case 'dhcp': return _('DHCP hostname');
-		case 'wps': return _('The name the device announces (WPS)');
-		}
-		return _('Nothing better known');
-	},
-
-	ring: function(score) {
-		var s = svgRoot('vt-ring-svg', '0 0 36 36');
-		var c = 2 * Math.PI * 15.5, f = Math.max(0, Math.min(100, score)) / 100 * c;
-		var track = document.createElementNS(SVGNS, 'circle');
-		track.setAttribute('cx', '18'); track.setAttribute('cy', '18'); track.setAttribute('r', '15.5');
-		track.setAttribute('class', 'vt-ring-track');
-		var arc = document.createElementNS(SVGNS, 'circle');
-		arc.setAttribute('cx', '18'); arc.setAttribute('cy', '18'); arc.setAttribute('r', '15.5');
-		arc.setAttribute('class', 'vt-ring-arc');
-		arc.setAttribute('stroke-dasharray', f.toFixed(2) + ' ' + c.toFixed(2));
-		s.appendChild(track);
-		s.appendChild(arc);
-		return s;
-	},
-
-	/* inline alias editor; Enter saves, Escape cancels, empty clears */
-	startRename: function(c) {
-		var self = this;
-		this.nameForm({ editing: { mac: c.mac }, value: c.alias || '', icon: (this.aliases[c.mac] && this.aliases[c.mac].icon) || null, icons: names.ICONS,
-			placeholder: _('e.g. Living room TV', 'vantage'), label: _('Device name'), group: _('Device type'),
-			save: function(name, ic) { return self.saveAlias(c.mac, name, ic); } });
-	},
-
-	/* a port's name (#196), in the same form: what the port leads to, its
-	   icon a station's or an access point's */
-	startPortRename: function(dev) {
-		var self = this, named = this.portName(dev);
-		this.nameForm({ editing: { port: dev }, value: named ? named.name : '', icon: named ? named.icon : null, icons: names.PORT_ICONS,
-			placeholder: _('e.g. Upstairs access point'), label: _('Port name'), group: _('What the port leads to'),
-			save: function(name, ic) { return self.savePort(dev, name, ic); } });
-	},
-
-	/* The name form in the drawer's slot. o: editing (what ui.editing
-	   holds while it is open), value and icon (the stored ones), icons
-	   (to pick from), placeholder, label, group (the picks' name), save
-	   (name, icon) -> Promise<true | false | error text> */
-	nameForm: function(o) {
-		var self = this, slot = this.el.renameSlot, chosen = { icon: o.icon };
-		/* this editor, and no other one opened later (for another client,
-		   or for this one again) */
-		var me = this.ui.editing = o.editing;
-		var err = E('p', { 'class': 'vt-form-err', 'role': 'alert', 'hidden': 'hidden' });
-		var input = E('input', { 'type': 'text', 'class': 'vt-rename-input', 'maxlength': String(names.NAME_MAX * 2), 'autocomplete': 'off',
-			'placeholder': o.placeholder, 'aria-label': o.label });
-		input.value = o.value;
-		var iconBtns = o.icons.map(function(ic) {
-			return E('button', { 'type': 'button', 'class': 'vt-icon-pick', 'title': ic, 'aria-label': ic, 'aria-pressed': String(chosen.icon === ic),
-				'click': function(ev) {
-					chosen.icon = chosen.icon === ic ? null : ic;
-					iconBtns.forEach(function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('aria-label') === chosen.icon)); });
-				} }, [ icon(ic) ]);
-		});
-		function save() {
-			/* one save at a time: Enter does not pass the disabled button */
-			if (saveBtn.disabled) return;
-			var v = names.validateAlias(input.value);
-			if (!v.ok) { txt(err, v.error); err.hidden = false; input.focus(); return; }
-			saveBtn.disabled = true;
-			o.save(v.value, chosen.icon).then(function(ok) {
-				saveBtn.disabled = false;
-				if (typeof ok === 'string') { txt(err, ok); err.hidden = false; return; }
-				if (!ok) { txt(err, _('Could not save the name (no permission or the device refused it).')); err.hidden = false; return; }
-				/* a save that finishes late: its name shows for its client
-				   (the page is rebuilt), and an editor opened since keeps
-				   its form (paintDrawer leaves an open one alone) */
-				if (self.ui.editing === me) self.ui.editing = null;
-				self.rerender();
-			});
-		}
-		/* the details are painted anew: the keyboard goes back to their
-		   control for the name (el.renameBtn, as they built it now) */
-		function cancel() {
-			self.ui.editing = null; dom.content(slot, []); self.paintDrawer();
-			if (self.el.renameBtn) self.el.renameBtn.focus();
-		}
-		input.addEventListener('keydown', function(ev) {
-			if (ev.key === 'Enter') { ev.preventDefault(); save(); }
-		});
-		var saveBtn = E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-primary', 'click': save }, [ _('Save') ]);
-		/* Escape ends the form from any of its controls, the text field or
-		   a button: left to the page (handleKey) it would close the details */
-		dom.content(slot, [ E('div', { 'class': 'vt-rename', 'keydown': function(ev) {
-			if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancel(); }
-		} }, [
-			E('label', { 'class': 'vt-rename-label' }, [ _('Name'), input ]),
-			E('div', { 'class': 'vt-icon-picks', 'role': 'group', 'aria-label': o.group }, iconBtns),
-			err,
-			E('div', { 'class': 'vt-rename-actions' }, [
-				saveBtn,
-				E('button', { 'type': 'button', 'class': 'vt-btn', 'click': cancel }, [ _('Cancel') ]),
-				o.value ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { input.value = ''; save(); } }, [ _('Remove name') ]) : '',
-				E('span', { 'class': 'vt-hint' }, [ _('Stored on this device in /etc/config/vantage') ])
-			])
-		]) ]);
-		input.focus();
-	},
-
 	/* Checked here for a quick answer, then sent to luci.vantage
 	   set_alias, which checks again, keeps one section per MAC and commits
 	   /etc/config/vantage at once, outside LuCI's Save & Apply (so LuCI's
@@ -6728,21 +3489,6 @@ return view.extend({
 		}, function() { return false; }).then(function(res) {
 			return self.loadAliases().then(function() { return res; }, function() { return res; });
 		});
-	},
-
-	/* #110: whether a station's weak signal stays out of the warnings; a
-	   checkbox for a login that may name stations, else a line when set */
-	quietRow: function(c, on) {
-		var self = this, key = names.normMac(c.mac), busy = this.quietBusy || {}, said = this.quietSaid || {};
-		if (!this.canWrite) return on ? E('p', { 'class': 'vt-quiet vt-muted' }, [ _('Its weak signal is left out of the warnings.') ]) : '';
-		var box = E('input', { 'type': 'checkbox' });
-		/* the drawer is rebuilt on every poll: what is under way and what
-		   the last attempt said come from the view, not this row */
-		box.checked = on;
-		box.disabled = !!busy[key];
-		box.addEventListener('change', function() { box.disabled = true; self.saveQuiet(c.mac, box.checked); });
-		return E('label', { 'class': 'vt-quiet' }, [ box, E('span', {}, [ _('Don\'t warn about its signal') ]),
-			E('span', { 'class': 'vt-quiet-err', 'role': 'status' }, [ said[key] || '' ]) ]);
 	},
 
 	/* a weak signal the warnings count: not a station set quiet (#110) */
@@ -6798,242 +3544,6 @@ return view.extend({
 		case 'failed': return _('The device could not write /etc/config/vantage.');
 		}
 		return false;
-	},
-
-	drawerRadio: function(id) {
-		var self = this, r = this.m.radios.filter(function(x) { return x.id === id; })[0];
-		if (!r) return { title: [ E('span', { 'class': 'vt-drawer-name' }, [ _('Unknown radio') ]) ], body: [ E('p', { 'class': 'vt-empty-inline' }, [ _('This radio is not reported any more.') ]) ] };
-		var rr = this.st.radioRates[r.id], ins = this.st.radioInsights[r.id] || { notes: [] };
-		var clients = this.m.clients.filter(function(c) { return c.radio === r.id && !c.peer; });
-		return {
-			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('radio') ]), E('div', { 'class': 'vt-drawer-titles' }, [
-				E('div', { 'class': 'vt-drawer-name' }, [ r.bandLabel + ' · ' + (r.gen || r.id) ]),
-				E('div', { 'class': 'vt-drawer-sub vt-mono' }, [ r.id + (r.htmode ? ' · ' + r.htmode : '') ])
-			]) ],
-			body: [
-				E('div', { 'class': 'vt-dactions' }, [ pageLink(insight.PAGES.wireless, _('Radio settings')) ]),
-				E('div', { 'class': 'vt-dgrid' }, [
-					E('div', { 'class': 'vt-dcard' }, [ E('div', { 'class': 'vt-dcard-label' }, [ _('Channel') ]), E('div', { 'class': 'vt-dcard-value' }, [ r.channel ? String(r.channel) : fmt.DASH ]), E('div', { 'class': 'vt-dcard-sub' }, [ [ r.width ? _('%s MHz').format(r.width) : null, r.freq ? fmt.mhz(r.freq) : null ].filter(Boolean).join(' · ') ]) ]),
-					E('div', { 'class': 'vt-dcard' }, [ E('div', { 'class': 'vt-dcard-label' }, [ _('Traffic') ]), E('div', { 'class': 'vt-dcard-value' }, [ rr ? fmt.bits(rr.tx + rr.rx) : fmt.DASH ]), E('div', { 'class': 'vt-dcard-sub vt-tn' }, [ rr ? '↓ ' + fmt.bits(rr.tx) + ' · ↑ ' + fmt.bits(rr.rx) : '' ]), sparkline(this.st.hist.net[r.id] || [], [ 2, 1 ], 0, 'vt-spark-' + (r.band || 'x'), { min: 1000, scale: bitsLabel, ceil: rateCeil }) ])
-				]),
-				ins.notes.length ? E('ul', { 'class': 'vt-notes' }, ins.notes.map(function(n) { return E('li', { 'class': 'vt-note vt-note-' + n.level }, [ icon(n.level === 'warn' ? 'warn' : 'info', 'vt-ico-sm'), E('span', {}, [ n.text ]) ]); })) : '',
-				this.section(_('Radio', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
-					kv(_('Status'), r.disabled ? _('Disabled') : r.up ? _('Up', 'vantage') : _('Down', 'vantage')),
-					kv(_('Mode'), [ r.htmode || fmt.DASH, r.hwmodes ? E('small', {}, [ r.hwmodes ]) : '' ]),
-					kv(_('Centre frequency'), r.spectrum ? _('%d MHz (%d–%d MHz)').format(r.spectrum.centre, r.spectrum.lo, r.spectrum.hi) : fmt.DASH),
-					kv(_('Tx power'), r.txpower != null ? _('%s dBm').format(r.txpower) + (r.txpowerCfg != null && r.txpowerCfg !== r.txpower ? ' ' + _('(configured %d dBm, limited by regulatory rules)').format(r.txpowerCfg) : '') : fmt.DASH),
-					/* a placeholder from the driver says why there is none */
-					r.noise != null ? kv(_('Noise floor'), fmt.dbm(r.noise))
-						: r.noiseRaw != null ? kv(_('Noise floor'), E('span', { 'class': 'vt-muted' }, [ _('not reported (driver placeholder %s)').format(fmt.dbm(r.noiseRaw)) ])) : '',
-					kv(_('Country'), r.country || fmt.DASH)
-				]) ]),
-				this.section(_('Clients on this radio'), clients.length ? [ E('div', { 'class': 'vt-dlist' }, clients.map(function(c) {
-					return E('button', { 'type': 'button', 'class': 'vt-dlist-row', 'data-mac': c.mac, 'click': function() { self.openDrawer('client', c.mac); } }, [
-						avatar(c, true), E('span', { 'class': 'vt-dlist-name' }, [ c.name ]),
-						E('span', { 'class': 'vt-signal' }, [ signalGlyph(c.level), E('span', { 'class': 'vt-tn' }, [ fmt.dbm(c.signal) ]) ])
-					]);
-				})) ] : [ E('p', { 'class': 'vt-empty-inline' }, [ _('No clients connected') ]) ])
-			]
-		};
-	},
-
-	/* A port (#196): what its cell of the Ports tile says, in full, the
-	   wired hosts learned on it, and its name: what it leads to, set or
-	   removed here by a login that may name things (startPortRename). id:
-	   a port of the tile, or the device a wired host was learned on where
-	   that is none of them (a swconfig VLAN's, a network's own port). The
-	   name is the device's: a swconfig chip's port has none, its hosts
-	   being its VLAN's device's. Where the hosts cannot be told apart by
-	   port, none are listed */
-	drawerPort: function(id) {
-		var self = this, m = this.m, st = this.st;
-		var p = (m.ports || []).filter(function(x) { return x.id === id; })[0] || null;
-		var dev = p ? p.dev : id, key = p && p.sw ? null : id;
-		/* a swconfig port that is the one port of several VLANs has the
-		   hosts of each one's device */
-		var devs = p ? p.devs : [ id ];
-		var hosts = (m.wiredHosts || []).filter(function(c) { return !c.ap && devs.indexOf(c.port) >= 0; });
-		/* the wired list filters by one device: a control for each with hosts */
-		var listed = devs.filter(function(d) { return hosts.some(function(c) { return c.port === d; }); });
-		var named = key ? this.portName(key) : null;
-		var title = function(name, sub) {
-			return [ E('span', { 'class': 'vt-drawer-ico' }, [ icon(named && named.icon ? named.icon : 'port') ]), E('div', { 'class': 'vt-drawer-titles' }, [
-				E('div', { 'class': 'vt-drawer-name' }, [ name ]), E('div', { 'class': 'vt-drawer-sub vt-mono' }, [ sub ]) ]) ];
-		};
-		/* a device the poll does not report (portHere): said of this
-		   port, whatever else is reported. Its name, kept in the config,
-		   can be removed here by a login that may name things
-		   (dropPortName), where the poll can tell that the port is away
-		   (portAway): nothing else leads to it */
-		var drop = this.portDrop && this.portDrop.dev === id ? this.portDrop : null;
-		if (!p && !hosts.length && !this.portHere(id)) return { title: title(named ? named.name : id, named ? id : _('Port')), body: [
-			E('p', { 'class': 'vt-empty-inline' }, [ _('This port is not reported right now.') ])
-		].concat(drop && drop.said ? [ E('p', { 'class': 'vt-form-err', 'role': 'alert' }, [ drop.said ]) ] : [],
-			named && this.canWrite && names.validPortDev(id) && this.portAway(id) ? [ E('div', { 'class': 'vt-rename-actions' }, [
-				E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.dropPortName(id); } }, [ _('Remove name') ]),
-				E('span', { 'class': 'vt-hint' }, [ _('Stored on this device in /etc/config/vantage') ])
-			]) ] : []) };
-		/* a line's device that is no port of the tile (a VLAN of a swconfig
-		   switch, opened from its gateway's details) is the line's too */
-		var up = p ? null : (m.uplinks || []).filter(function(u) { return u.dev === id || u.statsDev === id; })[0] || null;
-		var line = p ? p.lines.length > 0 : !!up, c = p ? p.counters : null, counted = [];
-		var r = p ? (p.link && !p.sw ? st.devRates[p.id] || null : null) : st.devRates[id] || null;
-		if (c && (c.rxErrors || c.txErrors)) counted.push(_('Errors: %s in · %s out').format(fmt.count(c.rxErrors), fmt.count(c.txErrors)));
-		if (c && (c.rxDropped || c.txDropped)) counted.push(_('Dropped: %s in · %s out').format(fmt.count(c.rxDropped), fmt.count(c.txDropped)));
-		if (c && c.collisions) counted.push(_('Collisions: %s').format(fmt.count(c.collisions)));
-		var rename = this.el.renameBtn = this.canWrite && key && names.validPortDev(key) ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.startPortRename(key); } },
-			[ icon('pencil'), E('span', {}, [ named ? _('Rename', 'vantage') : _('Name this port') ]) ]) : '';
-		/* luci.vantage wired listed no bridge's hosts (crowded): who is on
-		   a bridge's port is not known. A network's own port has its
-		   hosts from the neighbours, whatever the bridges hold */
-		var crowded = !!(this.lastRaw && this.lastRaw.fdbCrowded) && !devs.some(function(d) { return (m.routedDevs || []).indexOf(d) >= 0; });
-		/* PORT_HOSTS of its hosts, and the way to the rest: the Clients
-		   tile's wired list, or here where the layout hides that tile
-		   (kept open in ui.drawer, so until the drawer shows another) */
-		var tile = this.el.clients, away = !!tile && !tile.getClientRects().length, open = this.ui && this.ui.drawer;
-		var more = open && open.all && open.kind === 'port' && open.id === id ? 0 : Math.max(0, hosts.length - PORT_HOSTS);
-		var ways = away ? (more ? [ E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() {
-			if (!self.ui.drawer) return;
-			self.ui.drawer.all = true;
-			self.paintDrawer();
-			var row = self.el.drawerBody.querySelectorAll('.vt-dlist-row')[PORT_HOSTS];
-			if (row) row.focus();
-		} }, [ _('+%d more').format(more) ]) ] : []) : listed.map(function(d) {
-			return E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.closeDrawer(); self.showWired(d); } }, [ _('Show the devices on %s').format(d) ]);
-		}).concat(more ? [ E('span', { 'class': 'vt-hint' }, [ _('+%d more').format(more) ]) ] : []);
-		return {
-			title: title(named ? named.name : p ? p.name : id, p && p.sw ? _('Port %s of %s').format(p.sw.num, p.sw.name) : named ? id : _('Port')),
-			body: [
-				E('div', { 'class': 'vt-dactions' }, [ rename, pageLink(insight.PAGES.network, _('Interfaces')) ]),
-				this.el.renameSlot = E('div', { 'class': 'vt-rename-slot' }),
-				this.section(_('Connection'), [ E('dl', { 'class': 'vt-kvs' }, [
-					p ? kv(_('Link', 'vantage'), p.link === null ? fmt.DASH : !p.link ? _('No link') : p.speed ? model.speedLabel(p.speed) : _('link up')) : '',
-					/* as the cell counts: ↓ to the devices on the port; on a line's port, from the internet */
-					p && p.sw ? '' : kv(_('Traffic'), r ? (line ? '↓ ' + fmt.bits(r.rx) + ' · ↑ ' + fmt.bits(r.tx) : '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx)) : fmt.DASH),
-					line ? kv(_('Uplink', 'vantage'), p ? p.lines.join(', ') : up.iface) : ''
-				]) ]),
-				counted.length ? this.section(_('Counters since boot'), counted.map(function(t) { return E('p', { 'class': 'vt-dline vt-tn' }, [ t ]); })) : '',
-				dev ? this.section(_('Devices on this port'), hosts.length ? [ E('div', { 'class': 'vt-dlist' }, hosts.slice(0, hosts.length - more).map(function(h) {
-					return E('button', { 'type': 'button', 'class': 'vt-dlist-row', 'data-mac': h.mac, 'click': function() { self.openDrawer('client', h.mac); } }, [ avatar(h, true), E('span', { 'class': 'vt-dlist-name' }, [ h.name ]) ]);
-				})), ways.length ? E('div', { 'class': 'vt-dactions' }, ways) : '' ] : crowded ? [
-					E('p', { 'class': 'vt-empty-inline' }, [ _('Too many devices to list') ]),
-					E('p', { 'class': 'vt-empty-inline' }, [ _('The bridges have learned so many addresses that listing them here would strain this device.') ])
-				] : [ E('p', { 'class': 'vt-empty-inline' }, [ _('No devices heard on this port') ]) ]) : ''
-			]
-		};
-	},
-
-	/* the main line (id ''), whichever interface it is, or one line by
-	   its interface: still that one after a failover makes it the main
-	   line, and said to be down when it is no line any more (never
-	   another interface under its name) */
-	drawerUplink: function(id) {
-		var m = this.m, st = this.st, lines = m.uplinks || [];
-		var up = id ? lines.filter(function(x) { return x.iface === id; })[0] : m.uplink;
-		var r = up && up === m.uplink ? st.uplinkRate : model.lineRate(up, st.devRates);
-		var hist = up ? st.hist.net[lineKey(up)] : null, several = lines.length > 1;
-		var tunR = up && up.tunnel ? st.devRates[up.tunnel.dev] || null : null;
-		function errors(n) { return fmt.N_(n, '%s error', '%s errors').format(fmt.count(n)); }
-		if (id && !up) return {
-			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('globe') ]), E('div', { 'class': 'vt-drawer-titles' }, [
-				E('div', { 'class': 'vt-drawer-name' }, [ _('Uplink · %s').format(id) ])
-			]) ],
-			body: [
-				E('div', { 'class': 'vt-dactions' }, [ pageLink(insight.PAGES.network, _('Interfaces')) ]),
-				E('p', { 'class': 'vt-empty-inline' }, [ _('This line is down or has no default route now.') ])
-			]
-		};
-		if (!up) return { title: [ E('span', { 'class': 'vt-drawer-name' }, [ _('Uplink', 'vantage') ]) ], body: [ E('p', { 'class': 'vt-empty-inline' }, [ _('No interface with a route is up.') ]) ] };
-		var s = up.stats || {};
-		/* a router behind another NAT (model.lineNat): said here, plain,
-		   and in no health check: it is how the line is, not a fault */
-		var nat = model.lineNat(up);
-		var natText = nat === 'private' ? _('This line has a private address (%s): another router, or the provider, translates addresses in front of this one (double NAT). Port forwards can be reached from the internet only where that one passes them on.').format(lineAddr(up))
-			: nat === 'shared' ? _('This line has a shared address (%s): the provider translates addresses for many customers (carrier-grade NAT). Port forwards cannot be reached from the internet over IPv4.').format(lineAddr(up)) : null;
-		return {
-			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('globe') ]), E('div', { 'class': 'vt-drawer-titles' }, [
-				E('div', { 'class': 'vt-drawer-name' }, [ _('Uplink · %s').format(up.iface) ]),
-				E('div', { 'class': 'vt-drawer-sub vt-mono' }, [ up.l3dev + (up.dev !== up.l3dev ? ' → ' + up.dev : '') ])
-			]) ],
-			body: [
-				E('div', { 'class': 'vt-dactions' }, [ pageLink(insight.PAGES.network, _('Interfaces')), pageLink(insight.PAGES.realtime, _('Realtime graphs')) ]),
-				E('div', { 'class': 'vt-dgrid' }, [
-					E('div', { 'class': 'vt-dcard' }, [ E('div', { 'class': 'vt-dcard-label' }, [ _('From network') ]), E('div', { 'class': 'vt-dcard-value' }, [ r ? fmt.bits(r.rx) : fmt.DASH ]), E('div', { 'class': 'vt-dcard-sub' }, [ _('received on %s').format(up.dev) ]) ]),
-					E('div', { 'class': 'vt-dcard' }, [ E('div', { 'class': 'vt-dcard-label' }, [ _('To network') ]), E('div', { 'class': 'vt-dcard-value' }, [ r ? fmt.bits(r.tx) : fmt.DASH ]), E('div', { 'class': 'vt-dcard-sub' }, [ _('sent on %s').format(up.dev) ]) ])
-				]),
-				E('div', { 'class': 'vt-dspark' }, [ sparkline(hist || [], [ 1, 2 ], 0, 'vt-spark-up', { min: 1000, scale: bitsLabel, ceil: rateCeil }) ]),
-				natText ? E('ul', { 'class': 'vt-notes' }, [ E('li', { 'class': 'vt-note vt-note-info' }, [ icon('info', 'vt-ico-sm'), E('span', {}, [ natText ]) ]) ]) : '',
-				this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
-					kv(_('Carrier'), up.carrier === false ? _('No link') : _('Up', 'vantage')),
-					kv(_('Speed', 'vantage'), model.speedLabel(up.speed)),
-					kv(_('Protocol'), up.proto || fmt.DASH),
-					kv(_('Interface up for'), up.uptime != null ? fmt.duration(up.uptime) : fmt.DASH),
-					/* a full-tunnel VPN over this line: ordinary traffic goes through it */
-					up.tunnel ? kv(_('Tunnel'), up.tunnel.iface + (up.tunnel.proto ? ' · ' + up.tunnel.proto : '')) : '',
-					up.tunnel ? kv(_('In the tunnel'), tunR ? '↓ ' + fmt.bits(tunR.rx) + ' · ↑ ' + fmt.bits(tunR.tx) : fmt.DASH) : ''
-				]) ]),
-				this.section(_('Addresses'), [ E('dl', { 'class': 'vt-kvs' }, [
-					kv(_('IPv4'), up.ipv4.length ? up.ipv4.map(this.addrLine, this) : fmt.DASH, true),
-					kv(_('IPv6'), up.ipv6.length ? up.ipv6.map(this.addrLine, this) : fmt.DASH, true),
-					/* the prefix the provider delegated, where there is one */
-					up.prefix6 && up.prefix6.length ? kv(_('IPv6 prefix'), up.prefix6.join('\n'), true) : '',
-					kv(_('Gateway'), up.gateway ? this.addrLine(up.gateway) : fmt.DASH, true),
-					/* beside other lines, the metric says which one the kernel takes */
-					several ? kv(_('Route metric'), up.metric != null ? String(up.metric) : fmt.DASH, true) : '',
-					kv(_('DNS'), up.dns.length ? up.dns.map(this.addrLine, this) : fmt.DASH, true)
-				]) ]),
-				this.section(_('Counters since boot'), [ E('dl', { 'class': 'vt-kvs' }, [
-					kv(_('Received', 'vantage'), fmt.bytes(s.rx_bytes) + ' · ' + errors(+s.rx_errors || 0)),
-					kv(_('Sent', 'vantage'), fmt.bytes(s.tx_bytes) + ' · ' + errors(+s.tx_errors || 0)),
-					kv(_('Dropped', 'vantage'), _('%s in · %s out').format(fmt.count(+s.rx_dropped || 0), fmt.count(+s.tx_dropped || 0)))
-				]) ])
-			]
-		};
-	},
-
-	drawerDevice: function() {
-		var d = this.m.device, cpu = this.cpuShown(), temps = this.st.temps || [];
-		return {
-			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('ap') ]), E('div', { 'class': 'vt-drawer-titles' }, [
-				E('div', { 'class': 'vt-drawer-name' }, [ d.model ]),
-				E('div', { 'class': 'vt-drawer-sub' }, [ d.hostname || '' ])
-			]) ],
-			body: [
-				E('div', { 'class': 'vt-dactions' }, [ pageLink([ 'admin', 'system', 'system' ], _('System settings')), pageLink(insight.PAGES.processes, _('Processes')) ]),
-				this.section(_('Device'), [ E('dl', { 'class': 'vt-kvs' }, [
-					kv(_('Model'), d.model),
-					kv(_('Platform', 'vantage'), [ d.target || fmt.DASH, d.system ? E('small', {}, [ d.system ]) : '' ]),
-					kv(_('Firmware', 'vantage'), d.firmware || fmt.DASH),
-					this.builtRow(d.built),
-					kv(_('Kernel'), d.kernel || fmt.DASH),
-					kv(_('Uptime'), d.uptime != null ? fmt.duration(d.uptime) : fmt.DASH),
-					kv(_('Local time'), d.localtime != null ? new Date(d.localtime * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, '') : fmt.DASH, true)
-				]) ]),
-				this.deviceNets(),
-				this.section(_('Load'), [ E('dl', { 'class': 'vt-kvs' }, [
-					kv(_('CPU', 'vantage'), cpu ? fmt.N_(cpu.cores.length || 1, '%s over %d core', '%s over %d cores').format(fmt.pct(cpu.pct), cpu.cores.length || 1) : fmt.DASH),
-					kv(_('Load average', 'vantage'), d.load.map(fmt.load).join(' · ')),
-					kv(_('Memory in use'), d.memory ? _('%s of %s').format(fmt.bytes(d.memory.used), fmt.bytes(d.memory.total)) : fmt.DASH)
-				]) ]),
-				/* every sensor, the hottest first: the System tile names
-				   that one and keeps the others in a tooltip */
-				temps.length ? this.section(_('Temperature'), [ E('dl', { 'class': 'vt-kvs' }, temps.map(function(t) {
-					return kv(t.name || _('Sensor'), fmt.celsius(t.celsius));
-				})) ], 'vt-dsec-temps') : ''
-			]
-		};
-	},
-
-	/* this device's own networks, each with the addresses it has there
-	   (#213): the path's node has room for one. Those that are up or
-	   hold an address, a line to the internet among them
-	   (model.addrNets): an access point's LAN is its line */
-	deviceNets: function() {
-		var self = this, nets = (this.m.addrNets || []).filter(function(n) { return n && (n.up || (n.addrs || []).length); });
-		if (!nets.length) return '';
-		return this.section(_('Networks', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, nets.slice(0, NETS_SHOWN).map(function(n) {
-			return kv([ n.name, n.dev && n.dev !== n.name ? E('small', {}, [ n.dev ]) : '' ], (n.addrs || []).length ? n.addrs.map(function(a) { return self.addrLine(a.addr); }) : n.up ? fmt.DASH : _('down'), true);
-		})), nets.length > NETS_SHOWN ? E('span', { 'class': 'vt-hint' }, [ _('+%d more').format(nets.length - NETS_SHOWN) ]) : '' ], 'vt-dsec-nets');
 	},
 
 	/* ------------------------------------------------------------ search */
@@ -7179,4 +3689,4 @@ return view.extend({
 		}
 		if (ev.key === 'Escape' && t === this.el.filter && this.ui.filter) this.setFilter('');
 	}
-});
+}, grid.methods, hero.methods, chart.methods, clients.methods, drawer.methods));

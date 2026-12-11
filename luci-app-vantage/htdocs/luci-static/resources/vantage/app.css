@@ -376,7 +376,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-layout-btn { flex: none; gap: .375rem; font-size: var(--vt-fs-sm); }
 .vt-app .vt-layout-btn .vt-ico { width: 1rem; height: 1rem; }
 .vt-app .vt-layout-btn[aria-pressed="true"] { background: var(--vt-accent-soft); color: var(--vt-text); }
-@container vt (max-width: 43.6875rem) { .vt-app .vt-layout-btn span { display: none; } }
+@container vt (width < 43.75rem) { .vt-app .vt-layout-btn span { display: none; } }
 
 .vt-app .vt-editbar {
 	position: sticky; top: calc(var(--v-stick-top, 3rem) + .5rem); z-index: var(--vt-z-float);
@@ -399,7 +399,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-edit-field label { font-size: var(--vt-fs-sm); color: var(--vt-text-2); white-space: nowrap; }
 /* narrow: the two picks side by side, each label above its select, so
    the sticky bar stays short */
-@container vt (max-width: 43.6875rem) {
+@container vt (width < 43.75rem) {
 	.vt-app .vt-edit-picks { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 	.vt-app .vt-edit-field { flex-direction: column; align-items: stretch; gap: .25rem; }
 	.vt-app .vt-edit-field label { white-space: normal; }
@@ -449,7 +449,7 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-select option:focus { outline: none; }
 	.vt-app .vt-select option::checkmark { display: none; }
 }
-@container vt (max-width: 43.6875rem) {
+@container vt (width < 43.75rem) {
 	.vt-app .vt-editbar { padding: .5rem .5rem .5rem .75rem; gap: .5rem; }
 	.vt-app .vt-editbar-text { flex-basis: 0; }
 	.vt-app .vt-editbar-text .vt-hint { display: none; }
@@ -491,7 +491,7 @@ html[data-darkmode="true"] .vt-app {
    not three; no ‹ ›, drag and the arrow keys on the grip still move it */
 .vt-app .vt-cell { container: vtcell / inline-size; }
 /* tiles with a container of their own keep the vtcell name too (below) */
-@container vtcell (max-width: 21.25rem) { .vt-app .vt-ov-lr { display: none; } }
+@container vtcell (width <= 21.25rem) { .vt-app .vt-ov-lr { display: none; } }
 
 .vt-app.vt-editing .vt-cell { transition: top .2s ease, left .2s ease; }
 .vt-app .vt-cell.vt-dragging { z-index: var(--vt-z-drag); transition: none; opacity: .92; box-shadow: var(--vt-shadow-pop); }
@@ -523,7 +523,7 @@ html[data-darkmode="true"] .vt-app {
 
 /* folding: phones only; wider layouts show everything and ignore the state */
 .vt-app .vt-fold-btn, .vt-app .vt-sec-head, .vt-app .vt-radio-sum { display: none; }
-@container vt (max-width: 43.6875rem) {
+@container vt (width < 43.75rem) {
 	.vt-app .vt-fold-btn {
 		display: inline-flex; align-items: center; justify-content: center; flex: none;
 		width: var(--vt-ctl); height: var(--vt-ctl); margin: -.25rem -.5rem -.25rem 0; padding: 0; border: 0; border-radius: var(--vt-r-ctl);
@@ -651,11 +651,11 @@ html[data-darkmode="true"] .vt-app {
 	display: grid; gap: .625rem; margin-bottom: var(--vt-sp-4);
 	grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
 }
-@container vt (min-width: 43.75rem) { .vt-app .vt-health { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container vt (min-width: 68.75rem) { .vt-app .vt-health { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container vt (width >= 43.75rem) { .vt-app .vt-health { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container vt (width >= 68.75rem) { .vt-app .vt-health { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 /* wired-only: four checks */
-@container vt (min-width: 43.75rem) { .vt-app.vt-wired .vt-health { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container vt (min-width: 68.75rem) { .vt-app.vt-wired .vt-health { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container vt (width >= 43.75rem) { .vt-app.vt-wired .vt-health { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container vt (width >= 68.75rem) { .vt-app.vt-wired .vt-health { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .vt-app .vt-chip {
 	display: flex; align-items: flex-start; gap: .625rem; min-width: 0;
 	padding: .6875rem .75rem; border-radius: var(--vt-r);
@@ -767,6 +767,10 @@ html[data-darkmode="true"] .vt-app {
 	min-height: 13.125rem;
 	padding: .25rem 0 .5rem;
 }
+/* in a tile that keeps its height for a while after its content got
+   shorter (doLayout), the room that leaves is under the path: nothing in
+   it moves down and back up */
+.vt-app .vt-held > .vt-path { flex: none; }
 .vt-app .vt-wires { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; overflow: visible; }
 .vt-app .vt-wire { fill: none; stroke: var(--vt-line-2); stroke-width: 1.5; transition: stroke .4s; }
 .vt-app .vt-wire-main { stroke-width: 2.5; }
@@ -818,7 +822,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-node-net { display: flex; align-items: baseline; column-gap: .5rem; min-width: 0; white-space: nowrap; }
 .vt-app .vt-node-net-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--vt-text-3); }
 .vt-app .vt-node-net-addr { flex: none; }
-@container (max-width: 15em) {
+@container (width <= 15em) {
 	.vt-app .vt-node-net { flex-direction: column; align-items: flex-start; }
 	.vt-app .vt-node-net-name { max-width: 100%; }
 }
@@ -828,6 +832,9 @@ html[data-darkmode="true"] .vt-app {
 	background: var(--vt-surface-3); color: var(--vt-text-2);
 }
 .vt-app .vt-node-ico .vt-ico { width: 1.25rem; height: 1.25rem; }
+/* what a Wi-Fi or wired card is: muted, in its corner, over no text (the title stops short of it) */
+.vt-app .vt-node-kind { position: absolute; top: .5rem; right: .625rem; display: inline-flex; color: var(--vt-text-3); pointer-events: none; }
+.vt-app .vt-node:has(> .vt-node-kind) .vt-node-title { padding-inline-end: 1.5rem; }
 .vt-app .vt-node-gw { justify-self: stretch; align-self: center; }
 .vt-app .vt-node-ap { justify-self: stretch; align-self: center; padding: .75rem; border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); }
 .vt-app .vt-node-ap .vt-node-ico { background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
@@ -842,6 +849,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-node-net, .vt-app .vt-node-net:hover { text-decoration: none; color: var(--vt-text); }
 .vt-app .vt-node-ssid { padding: .375rem .625rem; }
 .vt-app .vt-node-ssid .vt-node-title { display: flex; align-items: center; gap: .375rem; font-size: var(--vt-fs-base); }
+/* the count ("14 clients · 3 weak") goes under the dots in a narrow card, never cut */
+.vt-app .vt-node-ssid .vt-node-sub { flex-wrap: wrap; row-gap: 1px; white-space: normal; }
 /* only an open or weak network carries a lock */
 .vt-app .vt-node-ssid .vt-node-title .vt-ico { color: var(--vt-warn); }
 .vt-app .vt-ssid-name span { overflow: hidden; text-overflow: ellipsis; }
@@ -872,7 +881,10 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path-mesh .vt-node-peer { padding: .625rem .75rem; border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); }
 .vt-app .vt-path-mesh .vt-node-peer .vt-node-ico { background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
 .vt-app .vt-path-mesh .vt-node-peer .vt-node-title { font-size: var(--vt-fs-md); }
-.vt-app .vt-path-mesh .vt-node-peer .vt-node-kicker { display: block; overflow: hidden; text-overflow: ellipsis; }
+/* its address and counts are one line of data: wrapped on a narrow card, never cut */
+.vt-app .vt-path-mesh .vt-node-peer .vt-node-sub { white-space: normal; overflow-wrap: anywhere; }
+/* the gateway's state can be its title ("No default route"): wrapped, never cut */
+.vt-app .vt-path-mesh .vt-node-gw:not(.vt-node-line) .vt-node-title { white-space: normal; overflow-wrap: anywhere; }
 /* the paired access points, after this device's own branches */
 /* an access point plugged into another: its branch further in, a step a
    level (--vt-nest: wider where the path is wide, below) */
@@ -959,7 +971,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path-mesh .vt-branch-ssids .vt-node { width: 100%; max-width: 21.25rem; container: vtleaf / inline-size; }
 /* a narrow node (a phone, medium widths): the address goes and the other
    columns take what their text needs, so the name keeps its room */
-@container vtleaf (max-width: 27em) {
+@container vtleaf (width <= 27em) {
 	.vt-app .vt-path-mesh .vt-leaf-rows { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 	.vt-app .vt-path-mesh .vt-leaf-ip { display: none; }
 }
@@ -967,7 +979,7 @@ html[data-darkmode="true"] .vt-app {
    another): no room for a name beside its numbers. The name has its own
    line and the numbers go under it, onto a further line where they must,
    so none leaves the node */
-@container vtleaf (max-width: 16em) {
+@container vtleaf (width <= 16em) {
 	.vt-app .vt-path-mesh .vt-leaf-rows { grid-template-columns: minmax(0, 1fr); }
 	.vt-app .vt-path-mesh .vt-leaf-row { display: flex; flex-wrap: wrap; column-gap: .625rem; }
 	.vt-app .vt-path-mesh .vt-leaf-row > :empty { display: none; }
@@ -993,13 +1005,15 @@ html[data-darkmode="true"] .vt-app {
 /* paired access points (wide only): the gateway, link and device give up
    room to the branches; every branch's node column alike, and the nodes
    at the ends fill what is left, so their rows line up and nothing is cut */
-@container vthero (min-width: 63.8125rem) {
+@container vthero (width > 63.75rem) {
 	.vt-app .vt-path-mesh { grid-template-columns: minmax(9.375rem, .7fr) minmax(5.625rem, .4fr) minmax(11.5rem, .85fr) minmax(0, 3.4fr); --vt-nest: 3rem; }
 	.vt-app .vt-path-mesh .vt-branches { padding-left: clamp(2.5rem, 5cqi, 7.5rem); }
-	/* an access point's own page: gateway, link and device at the top, so
-	   the gateway's wires to the other access points pass below them */
-	.vt-app .vt-path-sib > .vt-node-gw, .vt-app .vt-path-sib > .vt-node-ap { align-self: start; margin-top: 3.5rem; }
-	.vt-app .vt-path-sib > .vt-link-label { align-self: start; margin-top: 3.125rem; height: 4.5rem; }
+	/* an access point's own page, the compact path: gateway, link and
+	   device at the top, so the gateway's wires to the other access
+	   points pass below them (in the full path those are in their row
+	   under it, .vt-peers) */
+	.vt-app .vt-path.vt-path-compact.vt-path-sib > .vt-node-gw, .vt-app .vt-path.vt-path-compact.vt-path-sib > .vt-node-ap { align-self: start; margin-top: 3.5rem; }
+	.vt-app .vt-path.vt-path-compact.vt-path-sib > .vt-link-label { align-self: start; margin-top: 3.125rem; height: 4.5rem; }
 	/* the gateway's clients and address: wrapped, not cut */
 	.vt-app .vt-path-mesh .vt-node-gw .vt-node-sub { white-space: normal; }
 	/* the client cards at the column's far end: the wires take the slack */
@@ -1016,7 +1030,7 @@ html[data-darkmode="true"] .vt-app {
 /* medium widths: the rates need their column, and the branches have room
    to give; what a radio or the Wired node leads to goes under it, too
    narrow beside it */
-@container vthero (max-width: 63.75rem) {
+@container vthero (width <= 63.75rem) {
 	.vt-app .vt-path { grid-template-columns: minmax(9.375rem, 1.05fr) minmax(8.5rem, .9fr) minmax(11.875rem, 1.1fr) minmax(12.75rem, 2fr); }
 	.vt-app .vt-branches { display: flex; }
 	.vt-app .vt-branch { grid-template-columns: minmax(0, 1fr); row-gap: .5rem; }
@@ -1028,7 +1042,7 @@ html[data-darkmode="true"] .vt-app {
 	}
 	.vt-app .vt-branch-ssids { padding-left: 2.125rem; }
 }
-@container vthero (max-width: 43.75rem) {
+@container vthero (width <= 43.75rem) {
 	.vt-app .vt-path { grid-template-columns: minmax(0, 1fr); gap: .75rem; min-height: 0; }
 	/* never wider than the tile: larger text on a phone leaves less than 13.75rem */
 	.vt-app .vt-node-gw, .vt-app .vt-node-ap { justify-self: start; min-width: min(13.75rem, 100%); max-width: 100%; }
@@ -1044,6 +1058,36 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-lines { gap: .5rem; padding: 0 0 0 2.125rem; }
 	.vt-app .vt-lines > .vt-node { align-self: flex-start; min-width: min(12.5rem, 100%); max-width: 100%; }
 	.vt-app .vt-path-mesh .vt-branch-ssids .vt-node { max-width: none; }
+}
+
+/* The paired access points in the full path: a row of their own under
+   it (overview.js h.peers; the compact path keeps them as lines among
+   the branches). Side by side, as many as fit at 22rem or more each, and
+   wider where there are fewer (their devices' addresses fit then): the
+   few (the access points) take the width and the many (the devices on
+   each) the height. An access point's networks and the wired hosts
+   behind it are stacked under its card, set in, their wires down its
+   left side; one plugged into another comes right after it, in a column
+   of its own. The cards hang from a line above their row (wires.row):
+   for that the gap above every row, and the room at the row's left edge
+   for the wires to its later rows. On a phone (one column: the path's
+   own nodes are stacked too) they are stacked under this device and set
+   in, as the branches are, and as without container queries. */
+.vt-app .vt-path-mesh > .vt-peers { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .75rem; padding: 0 0 0 2.125rem; min-width: 0; }
+@container vthero (width > 43.75rem) {
+	/* the path's own nodes take the height a tall neighbour gives the
+	   tile, the row what its cards need (with more lines to the
+	   internet the path has its rows, and the row comes after them) */
+	.vt-app .vt-path-mesh:not(.vt-path-lines):has(> .vt-peers) { grid-template-rows: 1fr auto; }
+	.vt-app .vt-path-mesh > .vt-peers { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 2rem; align-items: start; margin-top: 1.5rem; padding: 2.95rem 0 0 1.25rem; }
+	/* over the wire that comes down to the row behind it (the gateway's, on
+	   an access point); out of the grid, where a label across the row would
+	   keep the columns no card is in */
+	.vt-app .vt-path-mesh > .vt-peers > .vt-branches-label { position: absolute; left: 0; top: 0; z-index: var(--vt-z-raised); margin: 0; padding-right: .375rem; background: var(--vt-surface); }
+	.vt-app .vt-path-mesh > .vt-peers > .vt-branch-peer { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; max-width: 42rem; margin-inline-start: 0; }
+	.vt-app .vt-path-mesh > .vt-peers > .vt-branch-peer > .vt-node.vt-node-peer:first-child { align-self: stretch; width: auto; min-width: 0; max-width: none; }
+	.vt-app .vt-path-mesh > .vt-peers .vt-branch-ssids { padding-left: 1.75rem; }
+	.vt-app .vt-path-mesh > .vt-peers .vt-branch-ssids .vt-node { max-width: none; }
 }
 
 /* The compact path (Customize, #157): every node of the branches one
@@ -1071,7 +1115,6 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path.vt-path-compact .vt-cl-name > * { flex: 0 1 auto; min-width: 0; }
 .vt-app .vt-path.vt-path-compact .vt-cl-name > .vt-ico, .vt-app .vt-path.vt-path-compact .vt-branches .vt-band { flex: none; }
 .vt-app .vt-path.vt-path-compact .vt-branches .vt-node-title { overflow: hidden; text-overflow: ellipsis; font-size: var(--vt-fs-base); font-weight: var(--vt-fw-semibold); }
-.vt-app .vt-path.vt-path-compact .vt-cl-name .vt-node-kicker { display: block; overflow: hidden; text-overflow: ellipsis; font-size: var(--vt-fs-micro); }
 .vt-app .vt-path.vt-path-compact .vt-cl-name .vt-node-sub { display: block; font-size: var(--vt-fs-sm); color: var(--vt-text-3); }
 /* an access point that is not reporting: why, after its name, given up first */
 .vt-app .vt-path.vt-path-compact .vt-cl-state { flex: 0 1000 auto; overflow: hidden; text-overflow: ellipsis; color: var(--vt-text-2); }
@@ -1080,7 +1123,6 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path.vt-path-compact .vt-cl-num > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* text alone (an access point's count): a block, so a cut count ends in an ellipsis too */
 .vt-app .vt-path.vt-path-compact .vt-cl-num:not(:has(> *)) { display: block; text-overflow: ellipsis; }
-.vt-app .vt-path.vt-path-compact .vt-cl-num .vt-node-title { font-size: inherit; font-weight: inherit; }
 /* no count (a radio, a network, an access point not reporting): the name has its cell too */
 .vt-app .vt-path.vt-path-compact .vt-cl-wide + .vt-cl-num { display: none; }
 /* a rate's digits change every poll: a column wide enough for most, so the others don't move */
@@ -1099,17 +1141,17 @@ html[data-darkmode="true"] .vt-app {
 }
 /* the wide layout: the device and the line to the internet give the tree
    the room they give an access point's branches (as .vt-path-mesh) */
-@container vthero (min-width: 63.8125rem) {
+@container vthero (width > 63.75rem) {
 	.vt-app .vt-path.vt-path-compact { grid-template-columns: minmax(9.375rem, .7fr) minmax(5.625rem, .4fr) minmax(11.5rem, .85fr) minmax(0, 3.4fr); }
 }
 /* less room than 500 px for the tree (it takes the tile's width but 34 px
    below the wide layout): the rate down only (both are in the line's
    label and tooltip); less than 400 px, in the client rows' short form
    (62.2k) */
-@container vthero (max-width: 33.3125rem) {
+@container vthero (width <= 33.3125rem) {
 	.vt-app .vt-path.vt-path-compact .vt-cl-up { display: none; }
 }
-@container vthero (max-width: 27.0625rem) {
+@container vthero (width <= 27.0625rem) {
 	/* and less room around a name: what is set in goes 26 px in (the
 	   wire's corner still meets the line's edge), tighter padding */
 	.vt-app .vt-path.vt-path-compact .vt-branches { --vt-nest: 1.625rem; }
@@ -1127,7 +1169,7 @@ html[data-darkmode="true"] .vt-app {
    band, which was cut. A line's name has a row of its own there, its
    count under it and its rate at that row's end, the count giving way
    first */
-@container vthero (max-width: 16.5rem) {
+@container vthero (width <= 16.5rem) {
 	.vt-app .vt-path.vt-path-compact .vt-branches .vt-node { display: flex; flex-wrap: wrap; }
 	.vt-app .vt-path.vt-path-compact .vt-cl-name { flex: 0 0 100%; }
 	.vt-app .vt-path.vt-path-compact .vt-cl-num { flex: 0 1 auto; padding-left: 0; }
@@ -1136,7 +1178,7 @@ html[data-darkmode="true"] .vt-app {
 /* below the wide layout the tree takes the tile's width, under this
    device as on a phone: beside it a column of 270 px left a few letters
    of each name */
-@container vthero (max-width: 63.75rem) {
+@container vthero (width <= 63.75rem) {
 	.vt-app .vt-path.vt-path-compact { grid-template-columns: minmax(0, 1fr); gap: .75rem; min-height: 0; }
 	.vt-app .vt-path.vt-path-compact > .vt-node-gw, .vt-app .vt-path.vt-path-compact > .vt-node-ap { justify-self: start; min-width: min(13.75rem, 100%); max-width: 100%; }
 	.vt-app .vt-path.vt-path-compact > .vt-link-label { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; justify-content: flex-start; padding: 0 0 0 2.75rem; }
@@ -1158,7 +1200,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-sys-cpu-l { display: flex; flex-direction: column; gap: .1875rem; }
 /* a narrow System column puts the sparkline under the load figures */
 /* narrow: the sparkline under the numbers, so the load figures never meet its label */
-@container vtsys (max-width: 26.25rem) { .vt-app .vt-sys-cpu { grid-template-columns: minmax(0, 1fr); gap: .25rem; } }
+@container vtsys (width <= 26.25rem) { .vt-app .vt-sys-cpu { grid-template-columns: minmax(0, 1fr); gap: .25rem; } }
 .vt-app .vt-sys-cpu-r { display: flex; align-items: flex-end; gap: .625rem; min-width: 0; }
 .vt-app .vt-spark-box { flex: 1; min-width: 0; padding-top: .75rem; }
 .vt-app .vt-spark-box .vt-spark { height: 2.375rem; }
@@ -1265,7 +1307,7 @@ html[data-darkmode="true"] .vt-app {
 /* a band too narrow for its label shows the hatching alone: 60 px at
    the default text size, in the band's own em so that it grows with it */
 .vt-app .vt-mult-gap { container-type: inline-size; }
-@container (max-width: 5.72em) { .vt-app .vt-mult-gap span { display: none; } }
+@container (width <= 5.72em) { .vt-app .vt-mult-gap span { display: none; } }
 .vt-app .vt-mult-dot {
 	position: absolute; width: .5625rem; height: .5625rem; margin: -.28125rem 0 0 -.28125rem; border-radius: 50%; z-index: 2;
 	background: var(--vt-sc); box-shadow: 0 0 0 .125rem var(--vt-surface); pointer-events: none;
@@ -1539,6 +1581,9 @@ html[data-darkmode="true"] .vt-app {
    so every row is as tall); the empty note sits over them */
 .vt-app .vt-talk-slot { visibility: hidden; cursor: default; }
 .vt-app .vt-talkers > .vt-empty-inline { position: absolute; top: 0; left: 0; right: 0; margin: 0; }
+/* the rows after those, in what the layout stretched the tile by: they
+   take no height, so the tile is as tall with them as without */
+.vt-app .vt-talk-more { position: absolute; top: calc(100% + .125rem); left: 0; right: 0; display: flex; flex-direction: column; gap: .125rem; }
 .vt-app .vt-talk-row, .vt-app .vt-ssid, .vt-app .vt-dlist-row {
 	display: flex; align-items: center; gap: .625rem; width: 100%;
 	padding: .5rem;
@@ -1871,7 +1916,7 @@ html[data-darkmode="true"] .vt-app {
 
 /* ------------------------------------------------ 12. small screens, motion */
 
-@container vt (max-width: 43.6875rem) {
+@container vt (width < 43.75rem) {
 	.vt-app .vt-tile { padding: .875rem .875rem 1rem; }
 	.vt-app .vt-filter { max-width: none; flex-basis: 100%; }
 	.vt-app .vt-key-hint { display: none; }
@@ -1906,7 +1951,7 @@ html[data-darkmode="true"] .vt-app {
 /* clients as cards when the tile is too narrow for the table: one
    column on phones, a two-up grid on tablets */
 .vt-app .vt-clients { container: vtcl vtcell / inline-size; }
-@container vtcl (max-width: 57.4375rem) {
+@container vtcl (width < 57.5rem) {
 	.vt-app .vt-table-wrap { margin: 0; padding: 0; overflow: visible; }
 	.vt-app .vt-ctable { min-width: 0; }
 	.vt-app .vt-ctable thead { display: none; }
@@ -1979,6 +2024,7 @@ html[data-darkmode="true"] .vt-app {
 	   16 px, where every rem is smaller; a kind's chip that wide */
 	.vt-app .vt-chip, .vt-app .vt-talk-row, .vt-app .vt-ssid, .vt-app .vt-ctable tr.vt-row,
 	.vt-app .vt-path > .vt-node, .vt-app .vt-lines > .vt-node, .vt-app .vt-branches .vt-node { min-height: max(44px, 2.75rem); }
+	.vt-app .vt-path-mesh > .vt-peers .vt-node { min-height: max(44px, 2.75rem); }
 	/* but a line of the compact path, lower by design */
 	.vt-app .vt-path.vt-path-compact .vt-branches .vt-node { min-height: auto; }
 	.vt-app .vt-kind { min-width: max(44px, 2.75rem); }
