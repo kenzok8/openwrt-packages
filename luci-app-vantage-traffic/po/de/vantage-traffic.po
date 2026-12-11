@@ -10,6 +10,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 
-#: luci-app-vantage-traffic/root/usr/share/rpcd/acl.d/luci-app-vantage-traffic.json:3
+#: luci-app-vantage-traffic/root/usr/share/rpcd/acl.d/luci-app-vantage-traffic.json
 msgid "Vantage dashboard: per-device traffic through this router, from its connection tracking (luci.vantage.traffic hosts: bytes from and to each MAC address, no remote addresses). Experimental. Not part of the dashboard's own group: grant it with luci-app-vantage to a login that may see per-device traffic too"
 msgstr "Vantage-Dashboard: Datenverkehr pro Gerät durch diesen Router, aus seiner Verbindungsverfolgung (luci.vantage.traffic hosts: Bytes von und zu jeder MAC-Adresse, keine entfernten Adressen). Experimentell. Nicht Teil der eigenen Gruppe des Dashboards: zusammen mit luci-app-vantage einem Login gewähren, das auch den Datenverkehr pro Gerät sehen darf"
