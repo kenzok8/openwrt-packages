@@ -4553,6 +4553,8 @@ button.cb-topo-node:active { transform: scale(.985); }
 
 /* Collapsible rows: release notes, installation log */
 .cb-update .cb-set-fold { display: block; padding: 0; }
+.cb-update .cb-set-fold[open] { padding-bottom: 16px; }
+.cb-update .cb-set-card > .cb-set-fold[open]:last-child { padding-bottom: 20px; }
 .cb-update .cb-set-fold > summary {
 	display: flex;
 	align-items: center;
@@ -4579,11 +4581,13 @@ button.cb-topo-node:active { transform: scale(.985); }
 .cb-update .cb-set-fold[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
 .cb-update .cb-set-fold > summary:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--cb-focus); border-radius: 6px; }
 .cb-update .cb-set-fold > :not(summary) { margin: 0 0 16px; }
+.cb-update .cb-set-fold > :not(summary):last-child { margin-bottom: 0; }
 .cb-update .cb-set-fold > pre { font-size: 12px; }
 .cb-update .cb-set-link { font-size: 13px; }
 
 @media (max-width: 600px) {
 	.cb-update .cb-set-card { padding: 0 16px; }
+	.cb-update .cb-set-card > .cb-set-fold[open]:last-child { padding-bottom: 16px; }
 	.cb-update .cb-set-control,
 	.cb-update .cb-set-wide .cb-set-control { flex: 1 1 100%; justify-content: flex-start; }
 	.cb-update .cb-update-actions { justify-content: flex-start; }
