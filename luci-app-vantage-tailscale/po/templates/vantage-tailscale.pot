@@ -1,87 +1,86 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:287
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "DERP region"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:311
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Devices online"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:304
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Exit node"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:83
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "In a state this tile does not know"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:77
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Logged out"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:322
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Offered as an exit node"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:284
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Peers online"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:315
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Routes from other devices"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:80
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:81
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Starting"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:79
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Stopped"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:288
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Subnet routes"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:219
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Tailscale"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:320
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "The exit node is offline"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/rpcd/acl.d/vantage-tile-tailnet.json:3
+#: luci-app-vantage-tailscale/root/usr/share/rpcd/acl.d/vantage-tile-tailnet.json
 msgid "Vantage dashboard: the Tailscale tile (vantage.tile.tailnet status: this router's tailnet as tailscaled reports it, its state, addresses, routes and the devices online; no login link, no keys). Read-only. Not part of the dashboard's own group: grant it with luci-app-vantage to a login that may see the tailnet too"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:78
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Waiting for approval in the admin console"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:285
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Warnings"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:89
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled did not answer in time"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:88
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled does not let this tile read its status"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:87
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled is not running"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:91
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled sent an answer that could not be read"
 msgstr ""
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:90
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled sent more than this tile reads"
 msgstr ""

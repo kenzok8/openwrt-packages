@@ -10,97 +10,86 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:287
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "DERP region"
 msgstr "Регион DERP"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:311
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Devices online"
 msgstr "Устройства в сети"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:304
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Exit node"
 msgstr "Выходной узел"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:83
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "In a state this tile does not know"
 msgstr "В состоянии, неизвестном этой плитке"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:77
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Logged out"
 msgstr "Выполнен выход"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:322
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Offered as an exit node"
 msgstr "Предлагается как выходной узел"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:284
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Peers online"
 msgstr "Узлов в сети"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:315
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Routes from other devices"
 msgstr "Маршруты других устройств"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:80
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:81
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Starting"
 msgstr "Запускается"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:79
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Stopped"
 msgstr "Остановлен"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:288
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Subnet routes"
 msgstr "Маршруты подсетей"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:219
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Tailscale"
 msgstr "Tailscale"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:320
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "The exit node is offline"
 msgstr "Выходной узел не в сети"
 
-#: luci-app-vantage-tailscale/root/usr/share/rpcd/acl.d/vantage-tile-tailnet.json:3
-msgid ""
-"Vantage dashboard: the Tailscale tile (vantage.tile.tailnet status: this "
-"router's tailnet as tailscaled reports it, its state, addresses, routes and "
-"the devices online; no login link, no keys). Read-only. Not part of the "
-"dashboard's own group: grant it with luci-app-vantage to a login that may "
-"see the tailnet too"
-msgstr ""
-"Панель Vantage: плитка Tailscale (vantage.tile.tailnet status: tailnet этого "
-"маршрутизатора, как его сообщает tailscaled, его состояние, адреса, маршруты "
-"и устройства в сети; без ссылки для входа и без ключей). Только чтение. Не "
-"входит в собственную группу панели: выдайте её вместе с luci-app-vantage "
-"учётной записи, которой можно видеть и tailnet"
+#: luci-app-vantage-tailscale/root/usr/share/rpcd/acl.d/vantage-tile-tailnet.json
+msgid "Vantage dashboard: the Tailscale tile (vantage.tile.tailnet status: this router's tailnet as tailscaled reports it, its state, addresses, routes and the devices online; no login link, no keys). Read-only. Not part of the dashboard's own group: grant it with luci-app-vantage to a login that may see the tailnet too"
+msgstr "Панель Vantage: плитка Tailscale (vantage.tile.tailnet status: tailnet этого маршрутизатора, как его сообщает tailscaled, его состояние, адреса, маршруты и устройства в сети; без ссылки для входа и без ключей). Только чтение. Не входит в собственную группу панели: выдайте её вместе с luci-app-vantage учётной записи, которой можно видеть и tailnet"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:78
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Waiting for approval in the admin console"
 msgstr "Ожидает одобрения в консоли администратора"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:285
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "Warnings"
 msgstr "Предупреждения"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:89
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled did not answer in time"
 msgstr "tailscaled не ответил вовремя"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:88
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled does not let this tile read its status"
 msgstr "tailscaled не позволяет этой плитке читать своё состояние"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:87
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled is not running"
 msgstr "tailscaled не запущен"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:91
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled sent an answer that could not be read"
 msgstr "tailscaled прислал ответ, который не удалось прочитать"
 
-#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc:90
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
 msgid "tailscaled sent more than this tile reads"
 msgstr "tailscaled отправил больше, чем читает эта плитка"
