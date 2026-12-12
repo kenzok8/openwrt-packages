@@ -6,9 +6,9 @@
 
 **A theme and live dashboard for LuCI, OpenWrt's web interface. Log in and see who's connected, how busy your connection is, and what needs fixing. For OpenWrt 25.12 and 24.10.**
 
-![OpenWrt 25.12 and 24.10](https://img.shields.io/badge/OpenWrt-25.12%20%7C%2024.10-00B5E2?style=flat-square) ![LuCI theme + app](https://img.shields.io/badge/LuCI-theme%20%2B%20app-5a6472?style=flat-square) ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-3d8b40?style=flat-square)
+[![Release](https://img.shields.io/github/v/release/anothaDev/luci-theme-vantage?style=flat-square&color=2b7a78)](https://github.com/anothaDev/luci-theme-vantage/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/anothaDev/luci-theme-vantage/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/anothaDev/luci-theme-vantage/actions/workflows/ci.yml) ![OpenWrt 25.12 and 24.10](https://img.shields.io/badge/OpenWrt-25.12%20%7C%2024.10-00B5E2?style=flat-square) [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-3d8b40?style=flat-square)](LICENSE)
 
-[Website](https://anothadev.github.io/luci-theme-vantage/) · [Packages](#packages) · [Install](#install) · [Optional add-ons](#optional-add-ons) · [Screenshots](#screenshots) · [Changelog](CHANGELOG.md)
+[Website](https://anothadev.github.io/luci-theme-vantage/) · [Packages](#packages) · [Install](#install) · [Optional add-ons](#optional-add-ons) · [Screenshots](#screenshots) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/anothaDev/luci-theme-vantage/discussions)
 
 </div>
 
@@ -148,7 +148,10 @@ architecture-independent, so the same files install on any router.
 
 **From the signed repository.** Run this on the router. It stops before
 installing anything if the key's hash doesn't match. You only need to do it
-once; later versions come with `apk upgrade`.
+once. For later versions, run
+`apk update && apk upgrade luci-theme-vantage luci-app-vantage`.
+Name only installed packages and include your
+[add-ons and translations](docs/INSTALL.md#upgrade-vantage).
 
 ```sh
 key=$(mktemp) &&
@@ -426,11 +429,14 @@ and the other details are in the
 
 ## Develop
 
-You don't need a router to work on Vantage. The replay in `dev/replay/`
-serves the full LuCI interface from a recording or hand-written fixtures,
-with the theme and app loaded from this repository, so you can reload to
-see an edit. `--demo` swaps real addresses and names for documentation
-values, which is how the screenshots were made.
+Start with `node dev/e2e/run.js` for the self-contained browser checks
+with Node.js and Chromium. Run `./dev/verify.sh --e2e` for the full suite.
+
+For full LuCI pages, the [offline replay](dev/replay/README.md) needs
+both a local recording and a LuCI 25.12 root filesystem. The example uses
+`../vantage-mirror` and `../vantage-rootfs`. Use `--rootfs` or
+`VANTAGE_ROOTFS` for another location. Reload after editing. Only take
+screenshots in `--demo` mode and check them for identifying details.
 
 ```sh
 node dev/replay/server.js --mirror ../vantage-mirror --port 8106 --demo \
@@ -441,15 +447,6 @@ node dev/replay/server.js --mirror ../vantage-mirror --port 8106 --demo \
 Add `--app-dir luci-app-vantage-aps` and synthetic flags (`--aps`,
 `--traffic`, `--wg`, `--upnp`, `--tiles`) to exercise the add-ons and
 optional tiles; see [`dev/replay/README.md`](dev/replay/README.md).
-
-Run the local test, i18n and security suite in one command, or run the
-self-contained real-browser E2E & geometry checks (no router recording or
-rootfs required):
-
-```sh
-./dev/verify.sh
-node dev/e2e/run.js
-```
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) has the setup and the checks to run,
 [`docs/SPEC.md`](docs/SPEC.md) describes the product, and
