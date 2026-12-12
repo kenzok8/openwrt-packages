@@ -154,6 +154,7 @@ return baseclass.extend({
 		chan = num(chan);
 		if (!own(BANDS, band) || !chan) return null;
 		if (band === '2g') return chan === 14 ? 2484 : 2407 + 5 * chan;
+		if (band === '6g' && chan === 2) return 5935;
 		if (band === '60g') return 56160 + 2160 * chan;
 		return BANDS[band].base + 5 * chan;
 	},
@@ -164,9 +165,13 @@ return baseclass.extend({
 	spectrum: function(band, chan, centerChan, width) {
 		if (!own(BANDS, band)) return null;
 		var b = BANDS[band];
-		var c = this.chanFreq(band, centerChan) || this.chanFreq(band, chan);
-		width = num(width) || 20;
-		if (!c) return null;
+		/* The primary is the centre only for a 20 MHz channel. A driver
+		   without wide-channel information cannot locate a bonded block. */
+		var primary = this.chanFreq(band, chan);
+		var c = width === 20 ? primary : this.chanFreq(band, centerChan);
+		if (!primary || !c || !(width > 0) || c < b.lo || c > b.hi) return null;
+		var offset = Math.abs(primary - c);
+		if (width > 20 && (offset >= width / 2 || offset % 20 !== 10)) return null;
 		var lo = c - width / 2, hi = c + width / 2, span = b.hi - b.lo;
 		var clamp = function(v) { return Math.max(0, Math.min(1, v)); };
 		return { from: clamp((lo - b.lo) / span), to: clamp((hi - b.lo) / span), lo: lo, hi: hi, centre: c, bandLo: b.lo, bandHi: b.hi };

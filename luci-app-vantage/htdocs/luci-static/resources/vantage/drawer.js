@@ -53,13 +53,14 @@ var METHODS = {
 	},
 
 	openDrawer: function(kind, id) {
-		var el = this.el;
+		var el = this.el, switching = this.ui.drawer && !el.drawer.hidden;
+		if (this.drawerHide) { window.clearTimeout(this.drawerHide); this.drawerHide = null; }
 		this.ui.drawer = { kind: kind, id: id };
 		this.ui.editing = null;
 		/* the address names what is shown, also when the open drawer
 		   moves on (from a radio to one of its clients) */
 		try { history.replaceState(null, '', '#' + kind + (kind === 'uplink' && !id ? '' : '=' + encodeURIComponent(id))); } catch (e) {}
-		if (!el.drawer.hidden) { this.paintDrawer(); this.paintClients(); return; }
+		if (switching) { this.paintDrawer(); this.paintClients(); return; }
 		/* what gets the focus back (closeDrawer): the control that
 		   opened this, or, once a poll has built another in its place,
 		   its tile's control for the same client */
@@ -70,16 +71,27 @@ var METHODS = {
 		el.drawerBack.hidden = false;
 		this.paintDrawer();
 		this.paintClients();
-		window.requestAnimationFrame(function() { el.root.classList.add('vt-drawer-open'); el.drawerClose.focus(); });
+		var self = this;
+		if (this.drawerFrame) { window.cancelAnimationFrame(this.drawerFrame); this.drawerFrame = null; }
+		this.drawerFrame = window.requestAnimationFrame(function() {
+			self.drawerFrame = null;
+			if (!self.ui.drawer) return;
+			el.root.classList.add('vt-drawer-open');
+			el.drawerClose.focus();
+		});
 	},
 
 	closeDrawer: function() {
 		var el = this.el, self = this;
-		if (el.drawer.hidden) return;
+		if (el.drawer.hidden || !this.ui.drawer) return;
+		if (this.drawerFrame) { window.cancelAnimationFrame(this.drawerFrame); this.drawerFrame = null; }
 		this.ui.drawer = null;
 		this.ui.editing = null;
 		el.root.classList.remove('vt-drawer-open');
-		window.setTimeout(function() { if (!self.ui.drawer) { el.drawer.hidden = true; el.drawerBack.hidden = true; } }, reducedMotion() ? 0 : 260);
+		this.drawerHide = window.setTimeout(function() {
+			self.drawerHide = null;
+			if (!self.ui.drawer) { el.drawer.hidden = true; el.drawerBack.hidden = true; }
+		}, reducedMotion() ? 0 : 260);
 		try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
 		this.paintClients();
 		var back = this.lastFocus, mac = this.lastFocusMac;
@@ -270,9 +282,9 @@ var METHODS = {
 			this.el.renameSlot = E('div', { 'class': 'vt-rename-slot' }),
 			quietRow,
 			c.gone ? '' : E('div', { 'class': 'vt-expcard vt-expcard-' + exp.level }, [
-				E('div', { 'class': 'vt-ring vt-tn' }, [ this.ring(exp.score), E('span', { 'class': 'vt-ring-n' }, [ String(exp.score) ]) ]),
+				exp.score == null ? '' : E('div', { 'class': 'vt-ring vt-tn' }, [ this.ring(exp.score), E('span', { 'class': 'vt-ring-n' }, [ String(exp.score) ]) ]),
 				E('div', { 'class': 'vt-expcard-text' }, [
-					E('div', { 'class': 'vt-expcard-grade' }, [ _('%s experience').format(exp.grade) ]),
+					E('div', { 'class': 'vt-expcard-grade' }, [ exp.score == null ? exp.grade : _('%s experience').format(exp.grade) ]),
 					E('div', { 'class': 'vt-expcard-reason' }, [ exp.reason ]),
 					exp.factors.length > 1 ? E('ul', { 'class': 'vt-factors' }, exp.factors.filter(function(f) { return f.cost > 0; }).map(function(f) {
 						return E('li', {}, [ E('span', { 'class': 'vt-tn' }, [ '−' + f.cost ]), E('span', {}, [ f.text ]) ]);

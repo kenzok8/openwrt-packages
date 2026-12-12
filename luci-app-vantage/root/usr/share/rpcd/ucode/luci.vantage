@@ -886,7 +886,7 @@ function bridge_table() {
 	}
 
 	if (FDB_LIMIT * FDB_ENTRY - left > FDB_PARSE * FDB_ENTRY)
-		return { sig: null, ages, multi };
+		return { sig: null, ages, multi, bridges: length(tables) };
 
 	for (let t in tables) {
 		let n = t[0], b = t[1];
@@ -910,7 +910,7 @@ function bridge_table() {
 		}
 	}
 
-	return { sig, ages, multi };
+	return { sig, ages, multi, bridges: length(tables) };
 }
 
 // [ { mac, port, bridge, vlan, seen } ] in dump order, at most MAX_HOSTS
@@ -919,11 +919,16 @@ function bridge_table() {
 // copies (self, no master) and group addresses. seen: seconds since the
 // bridge last heard from the host (the kernel counts in 1/100 s), null
 // for a static entry. null when a bridge is crowded.
-function wired() {
+function wired(reply) {
 	let tb = bridge_table();
 
 	if (tb == null)
 		return null;
+
+	if (!tb.bridges) {
+		fdb_last = null;
+		return [];
+	}
 
 	let now = clock(true)?.[0] ?? 0;
 
@@ -933,26 +938,40 @@ function wired() {
 	// last dump's too, as it was, so that a host making up a few hundred
 	// addresses cannot make every call dump the table in rpcd, which on a
 	// DSA switch reads the chip's own table as well, under the kernel's lock
-	if (fdb_last && !tb.multi && fdb_last.sig === tb.sig && now - fdb_last.at < FDB_DUMP_S)
+	if (fdb_last && !tb.multi && fdb_last.sig === tb.sig && now - fdb_last.at < FDB_DUMP_S) {
+		if (fdb_last.truncated)
+			reply.truncated = true;
+
 		return map(fdb_last.hosts, h => {
 			let a = (h.seen != null && fdb_le != null) ? tb.ages[h.bridge + '|' + h.mac] : null;
 
 			return { mac: h.mac, port: h.port, bridge: h.bridge, vlan: h.vlan, seen: a ? int(a[fdb_le ? 0 : 1] / 100) : h.seen };
 		});
+	}
 
 	let fdb = rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_BRIDGE });
 	let out = [], per = {};
 
-	for (let n in ((type(fdb) == 'array') ? fdb : [])) {
-		if (length(out) >= MAX_HOSTS)
-			break;
+	if (type(fdb) != 'array') {
+		fdb_last = null;
+		reply.unavailable = true;
+		return out;
+	}
 
+	for (let n in fdb) {
 		let mac = (type(n) == 'object') ? norm_mac(n.lladdr) : null;
 
 		if (!mac || is_multicast(mac) || type(n.state) != 'int' || (n.state & rtnl.const.NUD_PERMANENT) ||
-		    (type(n.flags) == 'int' && (n.flags & rtnl.const.NTF_SELF)) || !netdev(n.master) || !netdev(n.dev) ||
-		    (per[n.dev] ?? 0) >= MAX_PER_PORT)
+		    (type(n.flags) == 'int' && (n.flags & rtnl.const.NTF_SELF)) || !netdev(n.master) || !netdev(n.dev))
 			continue;
+
+		// Only a learned host left out makes the list incomplete.
+		if (length(out) >= MAX_HOSTS || (per[n.dev] ?? 0) >= MAX_PER_PORT) {
+			reply.truncated = true;
+			if (length(out) >= MAX_HOSTS)
+				break;
+			continue;
+		}
 
 		per[n.dev] = (per[n.dev] ?? 0) + 1;
 
@@ -977,7 +996,7 @@ function wired() {
 		}
 	}
 
-	fdb_last = (type(fdb) == 'array') ? { at: now, sig: tb.sig, hosts: out } : null;
+	fdb_last = { at: now, sig: tb.sig, hosts: out, truncated: reply.truncated };
 
 	return out;
 }
@@ -1340,8 +1359,10 @@ const methods = {
 
 	wired: {
 		call: function() {
-			let hosts = wired(), sw = switches(), nb = neighbours();
-			let reply = (hosts == null) ? { hosts: [], crowded: true } : { hosts };
+			let reply = {}, hosts = wired(reply), sw = switches(), nb = neighbours();
+			reply.hosts = hosts ?? [];
+			if (hosts == null)
+				reply.crowded = true;
 
 			if (length(sw))
 				reply.switches = sw;

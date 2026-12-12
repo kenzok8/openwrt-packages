@@ -77,6 +77,10 @@ msgctxt "vantage"
 msgid "%d h ago"
 msgstr "vor %d h"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "%d local Wi-Fi clients"
+msgstr "%d lokale WLAN-Geräte"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d measured client is above %s"
 msgid_plural "%d measured clients are above %s"
@@ -474,6 +478,7 @@ msgstr "%s: kein Link-Signal"
 msgid "(configured %d dBm, limited by regulatory rules)"
 msgstr "(konfiguriert: %d dBm, durch gesetzliche Vorgaben begrenzt)"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "(hidden)"
@@ -500,6 +505,10 @@ msgstr "1 verbunden"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "1 device"
 msgstr "1 Gerät"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "1 local Wi-Fi client"
+msgstr "1 lokales WLAN-Gerät"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "1 older device (Wi-Fi 4 or earlier) slows airtime"
@@ -545,6 +554,7 @@ msgstr "60 GHz"
 msgid "A device leaves this list about five minutes after it was last heard"
 msgstr "Etwa fünf Minuten nachdem ein Gerät zuletzt erkannt wurde, verschwindet es aus dieser Liste"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Access point"
 msgstr "Zugangspunkt"
@@ -678,6 +688,7 @@ msgstr "Link-Signal"
 msgid "Centre frequency"
 msgstr "Mittenfrequenz"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Ch %d"
 msgstr "Kanal %d"
@@ -700,6 +711,12 @@ msgstr "Kanal —"
 msgctxt "vantage"
 msgid "Clear filter"
 msgstr "Filter löschen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "Client list incomplete"
+msgstr "Geräteliste unvollständig"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
@@ -1541,6 +1558,10 @@ msgstr "Keine Clients in dieser Ansicht"
 msgid "No clients match “%s”"
 msgstr "Keine Clients entsprechen „%s“"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "No current report from this access point"
+msgstr "Kein aktueller Bericht von diesem Zugangspunkt"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgctxt "vantage"
 msgid "No default route"
@@ -1604,6 +1625,10 @@ msgstr "Keine Regel oder Portweiterleitung gibt Zugriffe frei; die Warnungen obe
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "No signal"
 msgstr "Kein Signal"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "No signal, link rate or delivery measurements"
+msgstr "Keine Messwerte zu Signal, Verbindungsrate oder Zustellung"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No stations are associated right now"
@@ -1684,6 +1709,10 @@ msgstr "An einem gemeinsam genutzten Port wird der Datenverkehr nicht pro Gerät
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Not counted: traffic with devices on the same network"
 msgstr "Nicht erfasst: Datenverkehr mit Geräten im selben Netzwerk"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Not enough data"
+msgstr "Zu wenig Daten"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Not in effect"
@@ -2098,6 +2127,11 @@ msgstr "Signal"
 msgid "Signal not reported"
 msgstr "Kein Signalwert gemeldet"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "Some devices may be missing"
+msgstr "Einige Geräte fehlen möglicherweise"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "Speed"
@@ -2272,6 +2306,10 @@ msgstr "Auf diesem Gerät sind bereits %d solcher Ausnahmen gespeichert. Deaktiv
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "This device already stores %d names; remove some first."
 msgstr "Auf diesem Gerät sind bereits %d Namen gespeichert. Entfernen Sie zuerst einige davon."
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "This device looks healthy"
+msgstr "Dieses Gerät funktioniert einwandfrei"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "This device reports no radios"

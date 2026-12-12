@@ -1772,6 +1772,7 @@ html[data-darkmode="true"] .vt-app {
 	background: color-mix(in oklab, var(--vt-xc) 8%, var(--vt-surface));
 	border: 1px solid color-mix(in oklab, var(--vt-xc) 25%, var(--vt-line));
 }
+.vt-app .vt-expcard-none { --vt-xc: var(--vt-text-3); }
 .vt-app .vt-expcard-warn { --vt-xc: var(--vt-warn); }
 .vt-app .vt-expcard-err { --vt-xc: var(--vt-err); }
 .vt-app .vt-ring { position: relative; width: 3.625rem; height: 3.625rem; flex: none; }
@@ -1946,6 +1947,13 @@ html[data-darkmode="true"] .vt-app {
 	/* firewall rows: where it goes sits under the description, whole */
 	.vt-app .vt-fg-row { flex-wrap: wrap; row-gap: .125rem; }
 	.vt-app .vt-fg-to { max-width: 100%; flex-basis: 100%; }
+}
+
+/* Make room for units and radio labels at larger text sizes. */
+@container vt (width < 20rem) {
+	.vt-app .vt-health { grid-template-columns: minmax(0, 1fr); }
+	.vt-app .vt-health .vt-chip-value { white-space: normal; overflow-wrap: anywhere; }
+	.vt-app .vt-chip-radios { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* clients as cards when the tile is too narrow for the table: one

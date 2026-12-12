@@ -62,6 +62,11 @@ var LOW_IDLE_POLL_MS = 30 * 1000;
    The noise floor, which moves, comes every poll from luci.vantage
    survey (1.5-2.5 ms a radio), its entry for the radio's channel */
 var IWINFO_MS = 30 * 1000;
+/* hostapd's get_clients gives what each station said when it joined (its
+   capabilities, WPS name, MFP, WMM), up to a kilobyte a station: asked
+   again when an interface's stations change, by the last poll's lists,
+   else after HAPD_MS; in between, its last answer */
+var HAPD_MS = 30 * 1000;
 /* luci-rpc getHostHints reads the DHCP leases and the ARP table: asked
    again after HINTS_MS, and on each of the HINTS_HOT polls after a
    station or wired host first appears, since its lease follows its
@@ -136,6 +141,7 @@ var SLOW_WAIT_MAX_MS = 4 * 60 * 1000;
    SLOW_WAIT_MAX_MS at most: a resolver that does not answer cannot keep
    the router busy for this tile. WG_RETRY_MS when the object went away
    under an open page */
+var WG_WAIT_MS = 2000;
 var WG_SLOW_MS = 1000;
 var WG_RETRY_MS = 60 * 1000;
 /* the answers that say the call is not there for this login: no such
@@ -176,24 +182,29 @@ var TILE_SLOW_MS = 500;
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
-var VERSION = '1.3.4';                /* this package's, as its Makefile has it (tests/version.test.js) */
+var VERSION = '1.3.5';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
 var HOSTAPD_OBJ = /^[A-Za-z0-9_.-]{1,64}$/;
+
+/* An expect default would turn a missing list into an answered empty one. */
+function listField(key) {
+	return function(v) { return record(v) && Array.isArray(v[key]) ? v[key] : null; };
+}
 
 var callBoard = rpc.declare({ object: 'system', method: 'board' });
 var callInfo = rpc.declare({ object: 'system', method: 'info' });
 var callRead = rpc.declare({ object: 'file', method: 'read', params: [ 'path' ], expect: { data: '' } });
-var callIfDump = rpc.declare({ object: 'network.interface', method: 'dump', expect: { 'interface': [] } });
-var callDevs = rpc.declare({ object: 'network.device', method: 'status', expect: { '': {} } });
+var callIfDump = rpc.declare({ object: 'network.interface', method: 'dump', reject: true, filter: listField('interface') });
+var callDevs = rpc.declare({ object: 'network.device', method: 'status', reject: true });
 var callDev = rpc.declare({ object: 'network.device', method: 'status', params: [ 'name' ], expect: { '': {} } });
 /* luci.vantage is the app's own rpcd ucode plugin: network.wireless status
    without keys or RADIUS secrets, and the validated alias write */
-var callWifi = rpc.declare({ object: 'luci.vantage', method: 'wireless', expect: { '': {} } });
-var callThermal = rpc.declare({ object: 'luci.vantage', method: 'thermal', expect: { zones: [] } });
+var callWifi = rpc.declare({ object: 'luci.vantage', method: 'wireless', reject: true });
+var callThermal = rpc.declare({ object: 'luci.vantage', method: 'thermal', reject: true, filter: listField('zones') });
 /* { hosts, crowded, switches, neighbours }: crowded when a bridge holds
    too many entries to list; switches, the swconfig switch ports behind a
    port; neighbours, the hosts on a network without a bridge (#178) */
-var callWired = rpc.declare({ object: 'luci.vantage', method: 'wired', expect: { '': {} } });
+var callWired = rpc.declare({ object: 'luci.vantage', method: 'wired', reject: true });
 /* the route the kernel takes to the internet: which one it kept of two
    with one metric; { routes: null } when it could not be asked */
 var callRoutes = rpc.declare({ object: 'luci.vantage', method: 'routes', expect: { '': {} } });
@@ -228,7 +239,7 @@ var callSwitchCounters = rpc.declare({ object: 'luci.vantage.ports', method: 'co
    the dashboard grants it: LuCI's group for it does, so only a login
    that holds that one is answered (askWireguard). A failed call is
    rejected: {} would read as no tunnels */
-var callWireguard = rpc.declare({ object: 'luci.wireguard', method: 'getWgInstances', expect: { '': {} }, reject: true });
+var callWireguard = rpc.declare({ object: 'luci.wireguard', method: 'getWgInstances', expect: { '': {} }, reject: true, nobatch: true });
 /* LuCI's own (luci-app-upnp's rpcd plugin, its status page's call): the
    port maps clients made through UPnP IGD and PCP/NAT-PMP; it takes no
    argument and writes nothing (delete_rule, which removes one, is not
@@ -242,9 +253,9 @@ var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: 
    result. The whole reply, and a failed call rejected: a default [] would
    read as every port down */
 var callSwitchPorts = rpc.declare({ object: 'luci', method: 'getSwconfigPortState', params: [ 'switch' ], expect: { '': {} }, reject: true });
-var callHints = rpc.declare({ object: 'luci-rpc', method: 'getHostHints', expect: { '': {} } });
+var callHints = rpc.declare({ object: 'luci-rpc', method: 'getHostHints', reject: true });
 var callIwInfo = rpc.declare({ object: 'iwinfo', method: 'info', params: [ 'device' ], expect: { '': {} } });
-var callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: [ 'device' ], expect: { results: [] } });
+var callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: [ 'device' ], reject: true, filter: listField('results') });
 /* the channels' survey: the noise floor of the radio's own (model.js
    surveyNoise); null when the call fails. The plugin's, read through
    nl80211, not iwinfo's: rpcd's iwinfo survey crashes rpcd on every
@@ -272,12 +283,19 @@ var callAccess = rpc.declare({ object: 'session', method: 'access', params: [ 's
    login may ask (tileIds), and for nothing else */
 var callAcls = rpc.declare({ object: 'session', method: 'access', expect: { '': {} } });
 
+function record(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+
 var hostapdCalls = {};
 function hostapd(ifname, method) {
 	var obj = 'hostapd.' + ifname, key = obj + ' ' + method;
 	if (!HOSTAPD_OBJ.test(obj)) return Promise.resolve(null);
-	if (!hostapdCalls[key]) hostapdCalls[key] = rpc.declare({ object: obj, method: method, expect: { '': {} } });
-	return L.resolveDefault(hostapdCalls[key](), null);
+	if (!hostapdCalls[key]) hostapdCalls[key] = rpc.declare({ object: obj, method: method, reject: true });
+	return hostapdCalls[key]().then(function(v) {
+		return record(v) && (method !== 'get_clients' || record(v.clients)) ? v : null;
+	}, function(e) {
+		/* A driver without this method need not be asked every five seconds. */
+		return method === 'get_clients' && WG_ABSENT.test(String(e && e.message)) ? { clients: {} } : null;
+	});
 }
 
 /* Qualcomm's qcawificfg80211 (QSDK firmware such as QWRT) answers no
@@ -589,6 +607,10 @@ function heldCpu(v, now) {
 function writeStore(v) {
 	try { window.sessionStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch (e) {}
 }
+/* the history is read only by the next page load (readStore), and is
+   tens of KB of JSON: written at the first answered poll, then at most
+   this often, and when the page is hidden or left (saveStore) */
+var STORE_SAVE_MS = 30 * 1000;
 
 /* "What's new", once after an upgrade: this browser keeps the dashboard's
    version as it last saw it (localStorage; a version number is nothing
@@ -604,7 +626,7 @@ function writeStore(v) {
    dotted numbers, this one and the kept one alike: anything else kept
    counts as nothing kept, and with a VERSION of another form there is
    no line. */
-var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.4/CHANGELOG.md';
+var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.5/CHANGELOG.md';
 var SEEN_KEY = 'vantage.seen.v1';
 var VERSION_FORM = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 
@@ -918,8 +940,33 @@ return view.extend(Object.assign({
 	   until the wait is over a poll gets the last answer */
 	askWireguard: function() {
 		var self = this, now = Date.now(), w = this.wgWait;
+		if (this.wgAnswered && this.layoutHides('wg')) {
+			this.wgLast = null;
+			this.wgWait = null;
+			return Promise.resolve(null);
+		}
+		if (this.wgCall) return Promise.resolve(this.wgLast || null);
 		if (this.wgOff) return Promise.resolve(null);
 		if (w && now >= w.from && now < w.until) return Promise.resolve(this.wgLast || null);
+		/* Keep at most one call in flight. Its late answer belongs to
+		   the next poll, even when rpcd is still resolving peer names. */
+		var call = this.wgCall = this.readWireguard();
+		return new Promise(function(resolve) {
+			var timer = setTimeout(function() { resolve(self.wgLast || null); }, WG_WAIT_MS);
+			call.then(function(v) {
+				clearTimeout(timer);
+				self.wgCall = null;
+				resolve(v);
+			}, function() {
+				clearTimeout(timer);
+				self.wgCall = null;
+				resolve(null);
+			});
+		});
+	},
+
+	readWireguard: function() {
+		var self = this;
 		if (!this.wgMay) this.wgMay = L.resolveDefault(callAccess('access-group', 'luci-proto-wireguard', 'read'), false);
 		return this.wgMay.then(function(may) {
 			if (may !== true) { self.wgOff = true; return null; }
@@ -967,6 +1014,11 @@ return view.extend(Object.assign({
 	askUpnp: function() {
 		var self = this, now = Date.now(), w = this.upnpWait;
 		if (this.upnpOff) return Promise.resolve(null);
+		if (this.upnpAnswered && this.layoutHides('upnp')) {
+			this.upnpLast = null;
+			this.upnpWait = null;
+			return Promise.resolve(null);
+		}
 		if (this.upnpCall || (w && now >= w.from && now < w.until)) return Promise.resolve(this.upnpHas());
 		if (!this.upnpMay) this.upnpMay = L.resolveDefault(ui.menu.load(), null).then(upnpPage);
 		return this.upnpMay.then(function(may) {
@@ -1076,7 +1128,11 @@ return view.extend(Object.assign({
 
 	/* a provider's tile hidden in the layout in use: nothing to show */
 	tileHidden: function(id) {
-		var l = this.lay, i = l ? layout.indexOf(l.list, 'x' + id) : -1;
+		return this.layoutHides('x' + id);
+	},
+
+	layoutHides: function(id) {
+		var l = this.lay, i = l && l.list ? layout.indexOf(l.list, id) : -1;
 		return i >= 0 && l.list[i].hide === true;
 	},
 
@@ -1102,6 +1158,11 @@ return view.extend(Object.assign({
 	takeTraffic: function(slow) {
 		var self = this, got = this.trafficGot, now = Date.now();
 		this.trafficGot = undefined;
+		if (this.m && !(this.m.wiredHosts || []).some(this.trafficApplies, this)) {
+			/* Don't average an idle interval into the first rate on return. */
+			if (this.st) this.st.traffic = this.st.trafficRates = this.st.trafficPrev = this.st.trafficAt = null;
+			return undefined;
+		}
 		if (slow && this.canTraffic && !this.trafficCall && !(now < this.trafficNext))
 			this.trafficCall = callTraffic().then(null, function(e) { return self.trafficFailed(e); }).then(function(v) { self.trafficGot = v; self.trafficCall = null; self.trafficCame(); });
 		return got;
@@ -1156,8 +1217,8 @@ return view.extend(Object.assign({
 			   when this call was (lost, below) */
 			L.resolveDefault(callInfo(), null),
 			L.resolveDefault(callRead('/proc/stat'), ''),
-			L.resolveDefault(callIfDump(), []),
-			L.resolveDefault(callDevs(), {}),
+			L.resolveDefault(callIfDump(), null),
+			L.resolveDefault(callDevs(), null),
 			/* null when the call fails: no answer is not "no radios" (nor
 			   no sensors or no wired hosts, which then read as none) */
 			slow ? L.resolveDefault(callWifi(), null) : Promise.resolve(kept.wifi),
@@ -1171,8 +1232,9 @@ return view.extend(Object.assign({
 			   reply without the uptime every answer carries */
 			var info = (r[0] && typeof r[0] === 'object' && !Array.isArray(r[0])) ? r[0] : {};
 			var lost = !(typeof info.uptime === 'number' && isFinite(info.uptime));
-			var wifiDevs = (r[4] && typeof r[4] === 'object') ? r[4] : null;
-			var wiredReply = (r[7] && typeof r[7] === 'object') ? r[7] : {};
+			var wifiDevs = record(r[4]) && Object.keys(r[4]).every(function(k) { return record(r[4][k]); }) ? r[4] : null;
+			var wiredReply = record(r[7]) ? r[7] : {};
+			var wiredRead = Array.isArray(wiredReply.hosts) && !wiredReply.unavailable;
 			var ifnames = [], radioFirst = Object.create(null), surveyFor = Object.create(null), fromConfig = Object.create(null);
 			Object.keys(wifiDevs || {}).forEach(function(rn) {
 				var ifs = (wifiDevs[rn] && Array.isArray(wifiDevs[rn].interfaces)) ? wifiDevs[rn].interfaces : [], first = true;
@@ -1199,7 +1261,7 @@ return view.extend(Object.assign({
 			var per = [];
 			/* a failed call keeps the last reply, is asked again next poll
 			   and spends none of the extra tries after a new device */
-			if (hintsDue && r[5] && typeof r[5] === 'object') {
+			if (hintsDue && record(r[5])) {
 				self.hintsCache = r[5];
 				self.hintsAt = started;
 				if (self.hintsHot > 0) self.hintsHot--;
@@ -1252,15 +1314,22 @@ return view.extend(Object.assign({
 			   every poll, as the network's own, and nothing else of it
 			   (1.2 ms each on a four-core access point) */
 			var vlans = model.wifiVlans(wifiDevs);
+			/* an interface's stations and its VLANs' (whose capabilities
+			   come from its answer), as the last poll listed them */
+			var hc = self.hapdAsk || (self.hapdAsk = Object.create(null)), staLast = self.staKeys || {};
+			function hapdDue(ifn) {
+				var e = hc[ifn], age = e ? started - e.at : -1;
+				return !e || e.key !== staLast[ifn] || !(age >= 0 && age < HAPD_MS);
+			}
 			Object.keys(vlans).forEach(function(of) {
-				vlans[of].forEach(function(ifn) { per.push(L.resolveDefault(callAssoc(ifn), []).then(function(v) { return [ 'assoc', ifn, v ]; })); });
+				vlans[of].forEach(function(ifn) { per.push(L.resolveDefault(callAssoc(ifn), null).then(function(v) { return [ 'assoc', ifn, v ]; })); });
 			});
 			ifnames.forEach(function(ifn) {
 				/* a radio read from the config may be Qualcomm's, whose
 				   stations iwinfo gives no traffic (stationCounters) */
-				per.push(L.resolveDefault(callAssoc(ifn), []).then(function(v) { return fromConfig[ifn] ? stationCounters(ifn, v) : v; })
+				per.push(L.resolveDefault(callAssoc(ifn), null).then(function(v) { return fromConfig[ifn] ? stationCounters(ifn, v) : v; })
 					.then(function(v) { return [ 'assoc', ifn, v ]; }));
-				if (slow) per.push(hostapd(ifn, 'get_clients').then(function(v) { return [ 'hapd', ifn, v ]; }));
+				if (slow && hapdDue(ifn)) per.push(hostapd(ifn, 'get_clients').then(function(v) { return [ 'hapd', ifn, v ]; }));
 				per.push(hostapd(ifn, 'get_status').then(function(v) { return [ 'hapdStatus', ifn, v ]; }));
 				if (slow && (radioFirst[ifn] || !hapdKnown[ifn]) && iwDue(ifn))
 					per.push(L.resolveDefault(callIwInfo(ifn), {}).then(function(v) { return [ 'iwinfo', ifn, v ]; }));
@@ -1268,11 +1337,14 @@ return view.extend(Object.assign({
 					per.push(L.resolveDefault(callSurvey(ifn), null).then(function(v) { return [ 'survey', ifn, v ]; }));
 			});
 			return Promise.all(per).then(function(parts) {
-				var assoc = Object.create(null), hapdStatus = Object.create(null);
+				var assoc = Object.create(null), hapdStatus = Object.create(null), wifiMissing = !wifiDevs;
 				var hapd = slow ? Object.create(null) : kept.hapd, iwinfo = slow ? Object.create(null) : kept.iwinfo;
 				var survey = slow ? Object.create(null) : (kept.survey || Object.create(null));
 				parts.forEach(function(p) {
-					if (p[0] === 'assoc') assoc[p[1]] = p[2];
+					if (p[0] === 'assoc') {
+						if (!Array.isArray(p[2])) wifiMissing = true;
+						assoc[p[1]] = Array.isArray(p[2]) ? p[2] : [];
+					}
 					else if (p[0] === 'hapd') hapd[p[1]] = p[2];
 					else if (p[0] === 'hapdStatus') hapdStatus[p[1]] = p[2];
 					else if (p[0] === 'survey') { if (Array.isArray(p[2])) survey[p[1]] = p[2]; }
@@ -1292,11 +1364,31 @@ return view.extend(Object.assign({
 					return ifnames.indexOf(ifn) >= 0 && (radioFirst[ifn] || !(h && typeof h.bssid === 'string' && h.bssid));
 				};
 				Object.keys(iwc).forEach(function(ifn) { if (!wantIw(ifn)) delete iwc[ifn]; });
+				/* get_clients: an answer kept with the stations it was asked
+				   beside (a failed one, null, is asked again at the next
+				   poll), the last answer for one not asked; an interface
+				   gone is forgotten */
+				var staKeys = Object.create(null);
+				ifnames.forEach(function(ifn) {
+					var macs = [];
+					[ ifn ].concat(vlans[ifn] || []).forEach(function(n) {
+						(Array.isArray(assoc[n]) ? assoc[n] : []).forEach(function(s) { if (s && typeof s.mac === 'string') macs.push(s.mac.toLowerCase()); });
+					});
+					staKeys[ifn] = macs.sort().join(' ');
+					if (!slow) return;
+					if (ifn in hapd) {
+						if (hapd[ifn] != null) hc[ifn] = { at: started, key: staKeys[ifn], reply: hapd[ifn] };
+						else delete hc[ifn];
+					}
+					else if (hc[ifn]) hapd[ifn] = hc[ifn].reply;
+				});
+				Object.keys(hc).forEach(function(ifn) { if (ifnames.indexOf(ifn) < 0) delete hc[ifn]; });
+				self.staKeys = staKeys;
 				if (slow) Object.keys(iwc).forEach(function(ifn) { if (!(ifn in iwinfo)) iwinfo[ifn] = iwc[ifn].reply; });
 				self.hapdLast = hapdStatus;
 				/* kept only when all three answered: a failure is asked again
 				   at the next poll, not shown for LOW_SLOW_MS */
-				if (slow && r[4] != null && r[6] != null && r[7] != null) {
+				if (slow && wifiDevs && Array.isArray(r[6]) && wiredRead) {
 					self.slowAt = started;
 					self.slowCache = { wifi: r[4], thermal: r[6], wired: r[7], hapd: hapd, iwinfo: iwinfo, survey: survey };
 				}
@@ -1317,7 +1409,9 @@ return view.extend(Object.assign({
 				});
 				var switchState = Object.create(null);
 				Object.keys(swState).forEach(function(n) { switchState[n] = swState[n].ports; });
-				var raw = { info: info, lost: lost, stat: r[1] || '', ifaces: r[2] || [], devs: r[3] || {}, wifi: wifiDevs, hints: r[5] || self.hintsCache || {}, thermal: r[6] || [],
+				var wiredPartial = !wiredRead || wiredReply.truncated === true || !Array.isArray(r[2]) || !record(r[3]);
+				var raw = { info: info, lost: lost, stat: r[1] || '', ifaces: r[2] || [], devs: r[3] || {}, wifi: wifiDevs, hints: self.hintsCache || {},
+					wifiMissing: wifiMissing, wiredPartial: wiredPartial, clientsPartial: wifiMissing || wiredPartial, thermal: r[6] || [],
 					fdb: Array.isArray(wiredReply.hosts) ? wiredReply.hosts : [], neigh: neigh, fdbCrowded: wiredReply.crowded === true, wiredOk: switches === wiredReply.switches, switches: switches, switchState: switchState,
 					/* no answer (an older plugin, a lookup not sent, a failed call)
 					   keeps the last one: no tunnel blinking off */
@@ -1565,6 +1659,10 @@ return view.extend(Object.assign({
 		/* presence: new since the page opened, recently gone */
 		var p = insight.presence(st.presence, m.clients, now, GONE_KEEP_MS,
 			m.accessPoints.filter(function(a) { return a.state === 'ok'; }).map(function(a) { return a.id; }));
+		/* A missing station list cannot establish departures or the initial baseline. */
+		if (raw.wifiMissing) p.gone = st.gone.filter(function(g) {
+			return now - g.at < GONE_KEEP_MS && !p.state.present[g.client.mac];
+		});
 		st.isNew = p.isNew;
 		st.gone = p.gone;
 		this.markOffline(m, raw, now);
@@ -1574,7 +1672,7 @@ return view.extend(Object.assign({
 		   did not answer (render; refresh takes in no such poll): that
 		   one lists nobody, which would drop every saved history, write
 		   that back, and make every client new at the first answer */
-		if (!raw.lost) this.keepSeen(m, p.state, at);
+		if (!raw.lost) this.keepSeen(m, p.state, at, raw.wifiMissing);
 
 		this.stickyGen(m);
 		m.clients.forEach(function(c) { c.exp = insight.experience(c); c.firstSeen = p.state.firstSeen[c.mac]; c.isNew = !!p.isNew[c.mac]; });
@@ -1592,24 +1690,45 @@ return view.extend(Object.assign({
 	   history as the next page load reads it, without a line gone for
 	   longer than the chart shows or a station neither here nor lately
 	   gone; per station 60 points, for 32 of them */
-	keepSeen: function(m, seen, at) {
+	keepSeen: function(m, seen, at, partial) {
 		var st = this.st, lineKeys = m.uplinks.map(lineKey);
-		st.presence = seen;
+		/* Keep the last complete baseline, but prune transient clients even
+		   when one interface stays unavailable for many polls. */
+		if (!partial) st.presence = seen;
+		var keep = function(mac) { return seen.firstSeen[mac] || (partial && st.presence && st.presence.firstSeen[mac]); };
 		Object.keys(st.hist.net).forEach(function(k) {
 			var h = st.hist.net[k];
 			if (/^up:/.test(k) && lineKeys.indexOf(k) < 0 && !(h.length && h[h.length - 1][0] > at - WINDOW_MS)) delete st.hist.net[k];
 		});
 		Object.keys(st.clientHist).forEach(function(mac) {
-			if (!seen.firstSeen[mac]) delete st.clientHist[mac];
+			if (!keep(mac)) delete st.clientHist[mac];
 		});
 		Object.keys(st.bestStd).forEach(function(mac) {
-			if (!seen.firstSeen[mac]) delete st.bestStd[mac];
+			if (!keep(mac)) delete st.bestStd[mac];
 		});
+		if (partial && !st.presence) return;
+		this.storeDirty = true;
+		this.saveStore(false);
+	},
+
+	/* the history kept for the next page load, with what came since its
+	   last write: when the page is hidden or left */
+	watchStore: function() {
+		var self = this;
+		window.addEventListener('pagehide', function() { self.saveStore(true); });
+		document.addEventListener('visibilitychange', function() { if (document.hidden) self.saveStore(true); });
+	},
+
+	saveStore: function(force) {
+		var st = this.st, now = Date.now(), d = now - (this.storeAt || 0);
+		if (!this.storeDirty || (!force && this.storeAt != null && d >= 0 && d < STORE_SAVE_MS)) return;
 		var keepClients = {};
 		Object.keys(st.clientHist).slice(0, 32).forEach(function(mac) {
 			keepClients[mac] = st.clientHist[mac].slice(-60).filter(function(p) { return p.every(function(v) { return isFinite(v); }); });
 		});
 		writeStore({ sid: storeOwner(), net: st.hist.net, cpu: st.hist.cpu, mem: st.hist.mem, clients: keepClients });
+		this.storeDirty = false;
+		this.storeAt = now;
 	},
 
 	/* Wired-only: the wireless status answered and lists no radios. A
@@ -1679,7 +1798,10 @@ return view.extend(Object.assign({
 			});
 			Object.keys(seen).forEach(function(mac) { if (!aliases[mac]) delete seen[mac]; });
 		}
-		if ((raw && raw.fdbCrowded) || m.neighFull) m.offline = [];
+		m.wifiMissing = !!(raw && raw.wifiMissing);
+		m.wiredPartial = !!((raw && (raw.wiredPartial || raw.fdbCrowded)) || m.neighFull);
+		m.clientsPartial = !!(m.wifiMissing || m.wiredPartial || (raw && raw.clientsPartial));
+		if (m.clientsPartial) m.offline = [];
 		m.offline.forEach(function(c) {
 			var s = seen[c.mac];
 			c.lastSeen = s ? s.at : null;
@@ -2156,7 +2278,7 @@ return view.extend(Object.assign({
 			E('div', { 'class': 'vt-body' }, [
 				this.buildNews(),
 				this.buildHead(),
-				this.el.health = E('div', { 'class': 'vt-health', 'role': 'list', 'aria-label': _('Health checks', 'vantage') }),
+				this.el.health = E('div', { 'class': 'vt-health', 'role': 'group', 'aria-label': _('Health checks', 'vantage') }),
 				this.buildEditBar(),
 				this.el.grid = E('div', { 'class': 'vt-grid vt-grid-wait' }, [].concat(this.buildTiles()))
 			]),
@@ -2209,6 +2331,7 @@ return view.extend(Object.assign({
 		this.focused = typeof document.hasFocus !== 'function' || document.hasFocus();
 		window.addEventListener('blur', function() { self.focused = false; self.paintLive(); });
 		window.addEventListener('focus', function() { self.focused = true; self.paintLive(); });
+		this.watchStore();
 		document.addEventListener('visibilitychange', function() {
 			/* the tab shown again: someone is looking */
 			if (!document.hidden) self.inputAt = Date.now();
@@ -2329,9 +2452,13 @@ return view.extend(Object.assign({
 		var needs = s.level === 'warn' || s.level === 'err';
 		document.documentElement.setAttribute('data-vt-alert', needs ? s.level : '');
 		document.documentElement.setAttribute('data-vt-alert-count', needs && s.count > 0 ? String(s.count) : '');
-		txt(this.el.headline, s.headline);
+		var headline = s.headline;
+		if (!needs && this.m.clientsPartial) headline = _('Client list incomplete');
+		else if (!needs && this.m.accessPoints && this.m.accessPoints.length) headline = _('This device looks healthy');
+		txt(this.el.headline, headline);
 		txt(this.el.subline, this.identity(this.m.device).concat(
-			this.m.wired ? [] : [ clients === 1 ? _('1 client') : _('%d clients').format(clients) ]).join('  ·  '));
+			this.m.clientsPartial ? [ _('Some devices may be missing') ] :
+			this.m.wired ? [] : [ clients === 1 ? _('1 local Wi-Fi client') : _('%d local Wi-Fi clients').format(clients) ]).join('  ·  '));
 	},
 
 	/* model and hostname, or the one of them that holds the other
@@ -2486,12 +2613,12 @@ return view.extend(Object.assign({
 						cell.title, cell.value ]), cell.reason, cell.viz ])
 				];
 				if (c.client || c.list)
-					cell.el = E('button', { 'type': 'button', 'class': 'vt-chip vt-chip-' + c.level + ' vt-chip-k-' + c.id, 'role': 'listitem',
+					cell.el = E('button', { 'type': 'button', 'class': 'vt-chip vt-chip-' + c.level + ' vt-chip-k-' + c.id,
 						'click': function() { self.openCheck(cell.check); } }, body);
 				else {
 					/* without its page (no block-mount), a check links to the status overview */
 					var to = hasPage(c.page) ? c.page : [ 'admin', 'status', 'overview' ];
-					cell.el = E('a', { 'class': 'vt-chip vt-chip-' + c.level + ' vt-chip-k-' + c.id, 'role': 'listitem', 'href': L.url.apply(L, to) }, body);
+					cell.el = E('a', { 'class': 'vt-chip vt-chip-' + c.level + ' vt-chip-k-' + c.id, 'href': L.url.apply(L, to) }, body);
 				}
 				return cell;
 			});
@@ -2768,7 +2895,7 @@ return view.extend(Object.assign({
 			return E('button', { 'type': 'button', 'class': 'vt-rsum', 'click': function() { self.openDrawer('radio', r.id); } }, [
 				E('span', { 'class': 'vt-status vt-status-' + (r.disabled ? 'off' : r.up ? 'ok' : 'err'), 'aria-hidden': 'true' }),
 				bandBadge(r.band),
-				E('span', { 'class': 'vt-rsum-main vt-tn' }, [ r.channel ? _('Ch %d · %d MHz').format(r.channel, r.width || 20) : fmt.DASH ]),
+				E('span', { 'class': 'vt-rsum-main vt-tn' }, [ r.channel ? (r.width ? _('Ch %d · %d MHz').format(r.channel, r.width) : _('Ch %d').format(r.channel)) : fmt.DASH ]),
 				E('span', { 'class': 'vt-rsum-sub vt-tn' }, [ r.clients === 1 ? _('1 client') : _('%d clients').format(r.clients) ]),
 				E('span', { 'class': 'vt-rsum-rate vt-tn' }, [ r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : rr ? '↓ ' + fmt.bits(rr.tx) : fmt.DASH ]),
 				icon('chevron', 'vt-ico-sm')
@@ -2897,13 +3024,18 @@ return view.extend(Object.assign({
 	   line's own network (a dumb access point's hosts reach the gateway
 	   past it, bridged, uncounted). null otherwise and without the package */
 	trafficRate: function(c) {
-		var t = this.st && this.st.trafficRates, m = this.m;
-		if (!t || !c.shared || c.ap || c.gateway || this.linePort(c.port, m)) return null;
+		var t = this.st && this.st.trafficRates;
+		return t && this.trafficApplies(c) ? t[c.mac] || null : null;
+	},
+
+	trafficApplies: function(c) {
+		var m = this.m;
+		if (!c.shared || this.theirs(c) || c.ap || c.gateway || this.linePort(c.port, m)) return false;
 		var onLine = ((m && m.uplinks) || []).some(function(x) {
 			var l3 = x && x.l3dev;
 			return !!l3 && !!c.bridge && (c.bridge === l3 || (c.vlan != null && c.bridge + '.' + c.vlan === l3));
 		});
-		return onLine ? null : t[c.mac] || null;
+		return !onLine;
 	},
 
 	/* what may make the rate through this router too low: lines for a
@@ -3582,7 +3714,7 @@ return view.extend(Object.assign({
 		give('radio', m.radios.map(function(r) {
 			return {
 				title: cut([ r.bandLabel, r.gen || r.id ], ' · ', 64),
-				detail: r.channel ? _('Ch %d · %d MHz').format(r.channel, r.width || 20) : '',
+				detail: r.channel ? (r.width ? _('Ch %d · %d MHz').format(r.channel, r.width) : _('Ch %d').format(r.channel)) : '',
 				words: cut([ r.id, r.htmode, r.channel ? _('Channel') + ' ' + r.channel : null ], ' ', 256),
 				run: function() { self.openDrawer('radio', r.id); }
 			};

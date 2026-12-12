@@ -77,6 +77,7 @@ var METHODS = {
 	},
 
 	paintChart: function() {
+		if (this.hiddenChart) return;
 		var el = this.el, net = this.st.hist.net, W = 600, H = 100, now = Date.now(), style = this.chartStyle;
 		var list = this.chartSeries();
 		/* sample times follow the device's clock (model.sampleClock) and

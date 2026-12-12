@@ -304,7 +304,7 @@ var METHODS = {
 					var sn = { id: s.id, data: s, tone: null, ico: null, name: E('span'), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: mesh ? span('vt-leaf-rows') : null };
 					sn.title = E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]);
 					sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid',
-						'click': function() { self.filterSsid(sn.data.ssid, sn.data.band); } }, [
+						'click': function() { self.filterSsid(sn.data.ssid, sn.data.band, sn.id); } }, [
 						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]) ].concat(sn.rows ? [ sn.rows ] : [])),
 						kindIcon('wifi')
 					]);
@@ -349,8 +349,8 @@ var METHODS = {
 			]);
 			var acol = E('div', { 'class': 'vt-branch-ssids' });
 			a.nodes.forEach(function(n) {
-				var sn = { id: 's:' + n.id, node: n.id, badge: span('vt-band'), name: E('span'), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: span('vt-leaf-rows') };
-				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showAp(a.id); } }, [
+				var sn = { id: 's:' + n.id, node: n.id, apNode: n, badge: span('vt-band'), name: E('span'), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: span('vt-leaf-rows') };
+				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.filterSsid(sn.apNode.ssid, sn.apNode.band, sn.node, a.id); } }, [
 					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.badge, ' ', sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]), sn.rows ]),
 					kindIcon('wifi')
 				]);
@@ -504,7 +504,7 @@ var METHODS = {
 			setClass(b.badge, 'vt-band vt-band-' + (r.band || 'x'));
 			txt(b.badge, wifi.bandLabel(r.band));
 			txt(b.gen, r.gen || '');
-			txt(b.title, r.channel ? _('Ch %d · %d MHz').format(r.channel, r.width || 20) : _('Channel —'));
+			txt(b.title, r.channel ? (r.width ? _('Ch %d · %d MHz').format(r.channel, r.width) : _('Ch %d').format(r.channel)) : _('Channel —'));
 			txt(b.sub, r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : rr ? fmt.rates(rr.tx, rr.rx) : fmt.DASH);
 			b.active = !!(rr && rr.rx + rr.tx > 50e3);
 			b.rate = rr ? rr.rx + rr.tx : 0;
@@ -633,6 +633,7 @@ var METHODS = {
 			}
 			var n = nodes[sn.node];
 			if (!n) return;
+			sn.apNode = n;
 			var heard = given.sta[a.id + ' ' + n.id] || [];
 			self.paintLeaf(sn.rows, heard.map(function(c) {
 				return { mac: c.mac, name: c.name, ips: c.ips, signal: c.signal, level: c.level.level, rate: c.ap.rate };

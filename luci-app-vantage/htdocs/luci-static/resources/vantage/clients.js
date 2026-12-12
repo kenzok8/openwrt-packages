@@ -32,8 +32,7 @@ var METHODS = {
 	showWired: function(port, ap) {
 		this.ui.kind = 'wired';
 		this.ui.chip = ap ? 'ap:' + ap : port ? 'port:' + port : 'all';
-		this.setFilter('');
-		this.el.clients.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+		this.visitClients();
 	},
 
 	/* a paired access point's branch: the Clients list on its stations,
@@ -48,6 +47,15 @@ var METHODS = {
 	showClients: function(chip) {
 		this.ui.kind = 'wifi';
 		this.ui.chip = chip;
+		this.visitClients();
+	},
+
+	visitClients: function() {
+		/* A path click may temporarily show the list. Never save the reveal. */
+		if (this.hiddenClients && !this.editing) {
+			this.revealClients = true;
+			this.doLayout();
+		}
 		this.setFilter('');
 		this.el.clients.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
 	},
@@ -134,11 +142,18 @@ var METHODS = {
 		this.scheduleLayout();
 	},
 
-	filterSsid: function(ssid, band) {
-		this.ui.kind = 'wifi';
-		this.ui.chip = 'all';
-		this.setFilter(ssid);
-		this.el.clients.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+	/* A branch has an interface identity. Aggregate cards use the exact
+	   SSID, while the text box still searches across fields. */
+	filterSsid: function(ssid, band, node, ap) {
+		this.ui.scope = { ssid: ssid, band: band, node: node, ap: ap };
+		this.showClients('ssid');
+	},
+
+	inScope: function(c) {
+		var s = this.ui.scope;
+		if (!s || c.gone || typeof c.port === 'string') return false;
+		if (s.ap) return !!c.ap && c.ap.id === s.ap && c.ap.node === s.node;
+		return s.node ? !c.ap && c.ssidId === s.node : c.ssid === s.ssid;
 	},
 
 	sortValue: function(c, key) {
@@ -209,6 +224,7 @@ var METHODS = {
 	   list as filtered */
 	matches: function(c) {
 		var chip = this.ui.chip, q = String(this.ui.filter || '').trim().toLowerCase(), hay;
+		if (chip === 'ssid' && !this.inScope(c)) return false;
 		if (typeof c.port === 'string') {
 			if (/^port:/.test(chip) && c.port !== chip.slice(5)) return false;
 			/* here: what this device lists, a host behind an access point too */
@@ -331,6 +347,7 @@ var METHODS = {
 	},
 
 	paintClients: function() {
+		if (this.hiddenClients) return;
 		var self = this, m = this.m, st = this.st, el = this.el, ui = this.ui;
 
 		/* Wi-Fi or wired: the switch shows where there are both; a device
@@ -338,8 +355,17 @@ var METHODS = {
 		/* a device without radios still lists a paired access point's
 		   stations */
 		var hosts = m.wiredHosts || [], wifiList = !m.wired || m.clients.length > 0, both = !!(hosts.length && wifiList);
-		if (!both) ui.kind = wifiList ? 'wifi' : 'wired';
+		var apId = /^ap:/.test(ui.chip) ? ui.chip.slice(3) : ui.chip === 'ssid' && ui.scope && ui.scope.ap;
+		var ap = apId && this.aps().filter(function(a) { return a.id === apId; })[0];
+		var scoped = ui.chip === 'ssid' && ui.scope;
+		if (!both && !scoped && !apId) ui.kind = wifiList ? 'wifi' : 'wired';
 		var defs = this.filterDefs();
+		if (scoped) {
+			var label = [ scoped.ssid || _('(hidden)'), scoped.band ? wifi.bandLabel(scoped.band) : '', ap ? ap.name : '' ].filter(Boolean).join(' · ');
+			defs.push([ 'ssid', label, m.clients.filter(function(c) { return self.inScope(c); }).length ]);
+		}
+		else if (apId && !defs.some(function(d) { return d[0] === ui.chip; }))
+			defs.push([ ui.chip, ap ? _('Via %s').format(ap.name) : _('Access point'), 0 ]);
 		if (!defs.some(function(d) { return d[0] === ui.chip; })) ui.chip = 'all';
 		/* Offline: the named devices that are in neither list, a list of
 		   its own (no Wi-Fi or wired count has them); a click on Wi-Fi or
@@ -406,6 +432,7 @@ var METHODS = {
 				if (!a.gone !== !b.gone) return a.gone ? 1 : -1;
 			}
 			var va = self.sortValue(a, so.key), vb = self.sortValue(b, so.key);
+			if (so.key === 'exp' && (va == null) !== (vb == null)) return va == null ? 1 : -1;
 			if (va < vb) return -so.dir;
 			if (va > vb) return so.dir;
 			if (groups) {
@@ -478,7 +505,13 @@ var METHODS = {
 
 		el.clientsEmpty.hidden = list.length + gone.length > 0;
 		if (!el.clientsEmpty.hidden) {
-			dom.content(el.clientsEmpty, total ? [
+			var tabPartial = wired ? m.wiredPartial : m.wifiMissing;
+			dom.content(el.clientsEmpty, apId && (!ap || ap.state !== 'ok') ? [
+				icon('info'), E('p', { 'class': 'vt-empty-title' }, [ _('No current report from this access point') ]),
+				E('button', { 'type': 'button', 'class': 'vt-btn', 'click': function() { ui.chip = 'all'; self.setFilter(''); } }, [ _('Show all clients') ])
+			] : !total && tabPartial && !(wired && this.lastRaw && this.lastRaw.fdbCrowded) ? [
+				icon('info'), E('p', { 'class': 'vt-empty-title' }, [ _('Client list incomplete') ])
+			] : total || scoped || apId ? [
 				icon('search'), E('p', { 'class': 'vt-empty-title' }, [ ui.filter ? _('No clients match “%s”').format(fmt.safeText(ui.filter, 40)) : _('No clients in this view') ]),
 				E('button', { 'type': 'button', 'class': 'vt-btn', 'click': function() { ui.chip = 'all'; self.setFilter(''); } }, [ _('Show all clients') ])
 			] : wired && this.lastRaw && this.lastRaw.fdbCrowded ? [
@@ -783,7 +816,8 @@ var METHODS = {
 			var exp = c.exp || { score: 0, level: 'muted', grade: fmt.DASH, reason: '' };
 			setTitle(h.expWrap, exp.reason);
 			setClass(h.expScore, 'vt-score vt-score-' + exp.level + ' vt-tn');
-			txt(h.expScore, String(exp.score));
+			h.expScore.hidden = exp.score == null;
+			txt(h.expScore, exp.score == null ? '' : String(exp.score));
 			txt(h.expGrade, exp.grade);
 			txt(h.expShort, exp.short || exp.reason);
 		}

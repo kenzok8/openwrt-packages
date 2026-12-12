@@ -116,7 +116,7 @@ var METHODS = {
 		/* --vt-gap in pixels: the grid's own row-gap is it, computed (app.css) */
 		var gap = parseFloat(window.getComputedStyle(grid).rowGap);
 		if (!(gap >= 0)) gap = 16 * unitPx();
-		var shown = list.filter(function(e) { return !e.hide; });
+		var shown = list.filter(function(e) { return !e.hide || (e.id === 'clients' && self.revealClients); });
 		var on = Object.create(null);
 		shown.forEach(function(e) { on[e.id] = true; });
 
@@ -137,6 +137,12 @@ var METHODS = {
 			t.style.setProperty('--w', Math.min(e.w, cols).toFixed(0));
 			t.style.minHeight = '';
 		});
+		/* Paint the latest sample before measuring a revealed tile. */
+		var clientsBack = this.hiddenClients && on.clients, chartBack = this.hiddenChart && on.chart;
+		this.hiddenClients = !on.clients;
+		this.hiddenChart = !on.chart;
+		if (clientsBack) this.paintClients();
+		if (chartBack) this.paintChart();
 		/* arranging: each tile's content starts below its handle bar */
 		if (this.editing) {
 			var bars = shown.map(function(e) { return self.ov[e.id].bar.offsetHeight; });
@@ -260,6 +266,7 @@ var METHODS = {
 	   failed save; Done tries again) */
 	setEditing: function(on, leave) {
 		if (!on && this.editing && !leave && this.saveView()) return;
+		this.revealClients = false;
 		this.editing = !!on;
 		this.el.root.classList.toggle('vt-editing', this.editing);
 		this.el.layoutBtn.setAttribute('aria-pressed', String(this.editing));

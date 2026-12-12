@@ -129,7 +129,9 @@ return baseclass.extend({
 		var counted = clients.filter(function(c) { return !quiet[c.mac]; });
 		var weak = links.filter(function(c) { return !quiet[c.mac] && c.signal != null && c.signal < WEAK_DBM; }).sort(function(a, b) { return a.signal - b.signal; });
 		var heard = counted.filter(function(c) { return c.signal != null; }).sort(function(a, b) { return a.signal - b.signal; });
-		if (!clients.length && !weak.length) out.push({ id: 'signal', level: 'info', title: _('Signal'), value: _('No clients'), reason: '', detail: _('No stations are associated right now'), page: PAGES.wireless });
+		if (model.wifiMissing && !weak.length) out.push({ id: 'signal', level: 'info', title: _('Signal'), value: fmt.DASH,
+			reason: _('Client list incomplete'), detail: _('Some devices may be missing'), page: PAGES.wireless });
+		else if (!clients.length && !weak.length) out.push({ id: 'signal', level: 'info', title: _('Signal'), value: _('No clients'), reason: '', detail: _('No stations are associated right now'), page: PAGES.wireless });
 		else if (weak.length) out.push({ id: 'signal', level: 'warn', title: _('Signal'), value: _('%d weak').format(weak.length),
 			/* the level stays in one piece when the line wraps */
 			reason: _('%s · %s').format(weak[0].name, fmt.dbm(weak[0].signal).replace(/ /g, '\u00a0')),
@@ -174,6 +176,8 @@ return baseclass.extend({
 		else if (s < -60) factors.push({ cost: 10, text: _('Good signal %s').format(fmt.dbm(s)), short: _('Good signal') });
 
 		var best = Math.max(c.rx && c.rx.rate || 0, c.tx && c.tx.rate || 0);
+		if (s == null && !best && !(num(c.txPackets) + num(c.txFailed)))
+			return { score: null, level: 'none', grade: _('Not enough data'), short: '', reason: _('No signal, link rate or delivery measurements'), factors: [] };
 		var active = c.inactive == null || c.inactive < 10000;
 		if (best > 0 && best < 20000 && active && s != null && s >= -70)
 			factors.push({ cost: 20, text: _('Low link rate %s despite good signal; interference or an old device').format(fmt.phyRate(best)), short: _('Low link rate for its signal') });

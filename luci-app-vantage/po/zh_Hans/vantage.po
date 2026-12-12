@@ -72,6 +72,10 @@ msgctxt "vantage"
 msgid "%d h ago"
 msgstr "%d 小时前"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "%d local Wi-Fi clients"
+msgstr "%d 个本机 Wi-Fi 客户端"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d measured client is above %s"
 msgid_plural "%d measured clients are above %s"
@@ -458,6 +462,7 @@ msgstr "%s：无载波"
 msgid "(configured %d dBm, limited by regulatory rules)"
 msgstr "（配置 %d dBm，受管制规则限制）"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "(hidden)"
@@ -484,6 +489,10 @@ msgstr "已连接 1 个"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "1 device"
 msgstr "1 台设备"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "1 local Wi-Fi client"
+msgstr "1 个本机 Wi-Fi 客户端"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "1 older device (Wi-Fi 4 or earlier) slows airtime"
@@ -529,6 +538,7 @@ msgstr "60 GHz"
 msgid "A device leaves this list about five minutes after it was last heard"
 msgstr "设备在最后活动约五分钟后，会从此列表中消失"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Access point"
 msgstr "接入点"
@@ -661,6 +671,7 @@ msgstr "链路状态"
 msgid "Centre frequency"
 msgstr "中心频率"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Ch %d"
 msgstr "信道 %d"
@@ -683,6 +694,12 @@ msgstr "信道 —"
 msgctxt "vantage"
 msgid "Clear filter"
 msgstr "清除筛选"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "Client list incomplete"
+msgstr "客户端列表不完整"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
@@ -1522,6 +1539,10 @@ msgstr "此视图中没有客户端"
 msgid "No clients match “%s”"
 msgstr "没有匹配“%s”的客户端"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "No current report from this access point"
+msgstr "此接入点暂无最新报告"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgctxt "vantage"
 msgid "No default route"
@@ -1585,6 +1606,10 @@ msgstr "没有规则或端口转发开放任何内容；上方的警告说明了
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "No signal"
 msgstr "无信号"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "No signal, link rate or delivery measurements"
+msgstr "暂无信号、连接速率或传输测量数据"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No stations are associated right now"
@@ -1665,6 +1690,10 @@ msgstr "共用端口不按设备统计"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Not counted: traffic with devices on the same network"
 msgstr "不统计：与同一网络中设备之间的流量"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Not enough data"
+msgstr "数据不足"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Not in effect"
@@ -2078,6 +2107,11 @@ msgstr "信号强度"
 msgid "Signal not reported"
 msgstr "未报告信号"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "Some devices may be missing"
+msgstr "部分设备可能未显示"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "Speed"
@@ -2251,6 +2285,10 @@ msgstr "此设备已保存 %d 项此类设置，请先关闭一些。"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "This device already stores %d names; remove some first."
 msgstr "此设备已存储 %d 个名称；请先移除部分。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "This device looks healthy"
+msgstr "本机运行正常"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "This device reports no radios"
