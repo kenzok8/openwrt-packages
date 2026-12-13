@@ -401,8 +401,9 @@ Browsers: Chrome or Edge 117+, Firefox 121+, Safari 16.2+ (modern CSS:
 
 Vantage is available in English, Simplified Chinese (dashboard
 translation by [@ntbowen](https://github.com/ntbowen)), Russian
-([@akorshun](https://github.com/akorshun)) and German
-([@bakaranadnan-a11y](https://github.com/bakaranadnan-a11y)). Each language
+([@akorshun](https://github.com/akorshun)), German
+([@bakaranadnan-a11y](https://github.com/bakaranadnan-a11y)) and Persian
+([@m38d1](https://github.com/m38d1)). Each language
 installs as its own packages (one per Vantage package you have), for example
 `apk add luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn` (and
 `luci-i18n-vantage-aps-<lang>`, `luci-i18n-vantage-traffic-<lang>`,

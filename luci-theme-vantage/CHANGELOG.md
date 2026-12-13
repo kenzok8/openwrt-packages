@@ -7,6 +7,30 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## 1.3.6 - 2026-12-12
+
+- **Radio spectrum on wide channels** (#259,
+  [@KonnoYuuki06](https://github.com/KonnoYuuki06)). On 802.11be MLO
+  links, vendor drivers and disabled radios where `iwinfo` omits
+  `center_chan1` (or reports the primary channel), wide 5 GHz, 6 GHz
+  and 2.4 GHz radio cards lost their channel blocks in 1.3.5 and left
+  empty bars behind. Vantage now resolves the standard IEEE 802.11
+  bonded channel block from the band, primary channel and configured
+  width whenever a valid `center_chan1` is not reported, and omits the
+  spectrum bar altogether when a radio's channel or width is genuinely
+  unknown.
+- **Disabled and down radios with incomplete-read tracking.** Failing
+  `iwinfo assoclist` calls on disabled, down, monitor or removed
+  dynamic-VLAN interfaces no longer mark the client list incomplete on
+  every poll or blank out the Signal card when active radios report
+  clients.
+- **Persian (`fa`) translations** (#215,
+  [@m38d1](https://github.com/m38d1)). Adds full Persian catalogues for
+  the theme, dashboard and all three add-ons
+  (`luci-i18n-vantage-fa`, `luci-i18n-vantage-theme-fa`,
+  `luci-i18n-vantage-aps-fa`, `luci-i18n-vantage-traffic-fa`,
+  `luci-i18n-vantage-tailscale-fa`).
+
 ## 1.3.5 - 2026-12-12
 
 - **Client presence.** An incomplete list now says so. Failed status
