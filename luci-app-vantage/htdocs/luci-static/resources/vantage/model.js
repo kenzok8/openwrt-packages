@@ -1469,7 +1469,7 @@ return baseclass.extend({
 				pending: r.pending === true,
 				channel: chan,
 				auto: cfg.channel === 'auto',
-				centre: num(info0.center_chan1) || null,
+				centre: num(info0.center_chan1 || rIw.center_chan1) || null,
 				freq: freq,
 				width: ht.width,
 				std: ht.std,
@@ -1487,7 +1487,7 @@ return baseclass.extend({
 				clients: 0,
 				legacy: 0
 			};
-			radio.spectrum = wifi.spectrum(band, chan, radio.centre, radio.width);
+			radio.spectrum = wifi.spectrum(band, chan, radio.centre, radio.width, radio.htmode);
 
 			ifs.forEach(function(i) {
 				var ic = obj(i.config), ifname = typeof i.ifname === 'string' ? i.ifname : null;

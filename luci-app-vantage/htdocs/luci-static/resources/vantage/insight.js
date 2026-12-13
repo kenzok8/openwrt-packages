@@ -129,7 +129,7 @@ return baseclass.extend({
 		var counted = clients.filter(function(c) { return !quiet[c.mac]; });
 		var weak = links.filter(function(c) { return !quiet[c.mac] && c.signal != null && c.signal < WEAK_DBM; }).sort(function(a, b) { return a.signal - b.signal; });
 		var heard = counted.filter(function(c) { return c.signal != null; }).sort(function(a, b) { return a.signal - b.signal; });
-		if (model.wifiMissing && !weak.length) out.push({ id: 'signal', level: 'info', title: _('Signal'), value: fmt.DASH,
+		if (model.wifiMissing && !clients.length && !weak.length) out.push({ id: 'signal', level: 'info', title: _('Signal'), value: fmt.DASH,
 			reason: _('Client list incomplete'), detail: _('Some devices may be missing'), page: PAGES.wireless });
 		else if (!clients.length && !weak.length) out.push({ id: 'signal', level: 'info', title: _('Signal'), value: _('No clients'), reason: '', detail: _('No stations are associated right now'), page: PAGES.wireless });
 		else if (weak.length) out.push({ id: 'signal', level: 'warn', title: _('Signal'), value: _('%d weak').format(weak.length),

@@ -182,7 +182,7 @@ var TILE_SLOW_MS = 500;
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
-var VERSION = '1.3.5';                /* this package's, as its Makefile has it (tests/version.test.js) */
+var VERSION = '1.3.6';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
 var HOSTAPD_OBJ = /^[A-Za-z0-9_.-]{1,64}$/;
 
@@ -626,7 +626,7 @@ var STORE_SAVE_MS = 30 * 1000;
    dotted numbers, this one and the kept one alike: anything else kept
    counts as nothing kept, and with a VERSION of another form there is
    no line. */
-var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.5/CHANGELOG.md';
+var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.6/CHANGELOG.md';
 var SEEN_KEY = 'vantage.seen.v1';
 var VERSION_FORM = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 
@@ -1235,18 +1235,25 @@ return view.extend(Object.assign({
 			var wifiDevs = record(r[4]) && Object.keys(r[4]).every(function(k) { return record(r[4][k]); }) ? r[4] : null;
 			var wiredReply = record(r[7]) ? r[7] : {};
 			var wiredRead = Array.isArray(wiredReply.hosts) && !wiredReply.unavailable;
-			var ifnames = [], radioFirst = Object.create(null), surveyFor = Object.create(null), fromConfig = Object.create(null);
+			var devsRec = record(r[3]) ? r[3] : null;
+			var ifnames = [], radioFirst = Object.create(null), surveyFor = Object.create(null), fromConfig = Object.create(null), assocWant = Object.create(null);
 			Object.keys(wifiDevs || {}).forEach(function(rn) {
-				var ifs = (wifiDevs[rn] && Array.isArray(wifiDevs[rn].interfaces)) ? wifiDevs[rn].interfaces : [], first = true;
+				var rd = wifiDevs[rn] || {}, rc = record(rd.config) ? rd.config : {};
+				var ifs = Array.isArray(rd.interfaces) ? rd.interfaces : [], first = true;
 				/* a radio read from the config has no run state: each of
 				   its interfaces' iwinfo says whether it is up (model.js) */
-				var cfg = wifiDevs[rn] && wifiDevs[rn].source === 'config';
+				var cfg = rd.source === 'config';
+				var rOff = rd.disabled === true || rc.disabled === true || rc.disabled === '1';
 				ifs.forEach(function(i) {
 					if (i && typeof i.ifname === 'string' && HOSTAPD_OBJ.test(i.ifname) && ifnames.indexOf(i.ifname) < 0) {
+						var ic = record(i.config) ? i.config : {};
+						var iOff = ic.disabled === true || ic.disabled === '1' || ic.mode === 'monitor';
+						var d = devsRec && record(devsRec[i.ifname]) ? devsRec[i.ifname] : null;
 						ifnames.push(i.ifname);
 						if (first || cfg) radioFirst[i.ifname] = true;
 						if (first) surveyFor[i.ifname] = true;
 						if (cfg) fromConfig[i.ifname] = true;
+						if (!rOff && !iOff && (cfg || rd.up === true) && (!d || d.up !== false)) assocWant[i.ifname] = true;
 						first = false;
 					}
 				});
@@ -1321,8 +1328,12 @@ return view.extend(Object.assign({
 				var e = hc[ifn], age = e ? started - e.at : -1;
 				return !e || e.key !== staLast[ifn] || !(age >= 0 && age < HAPD_MS);
 			}
+			var vlanOf = Object.create(null);
 			Object.keys(vlans).forEach(function(of) {
-				vlans[of].forEach(function(ifn) { per.push(L.resolveDefault(callAssoc(ifn), null).then(function(v) { return [ 'assoc', ifn, v ]; })); });
+				vlans[of].forEach(function(ifn) {
+					vlanOf[ifn] = of;
+					per.push(L.resolveDefault(callAssoc(ifn), null).then(function(v) { return [ 'assoc', ifn, v ]; }));
+				});
 			});
 			ifnames.forEach(function(ifn) {
 				/* a radio read from the config may be Qualcomm's, whose
@@ -1337,12 +1348,12 @@ return view.extend(Object.assign({
 					per.push(L.resolveDefault(callSurvey(ifn), null).then(function(v) { return [ 'survey', ifn, v ]; }));
 			});
 			return Promise.all(per).then(function(parts) {
-				var assoc = Object.create(null), hapdStatus = Object.create(null), wifiMissing = !wifiDevs;
+				var assoc = Object.create(null), assocFailed = [], hapdStatus = Object.create(null), wifiMissing = !wifiDevs;
 				var hapd = slow ? Object.create(null) : kept.hapd, iwinfo = slow ? Object.create(null) : kept.iwinfo;
 				var survey = slow ? Object.create(null) : (kept.survey || Object.create(null));
 				parts.forEach(function(p) {
 					if (p[0] === 'assoc') {
-						if (!Array.isArray(p[2])) wifiMissing = true;
+						if (!Array.isArray(p[2])) assocFailed.push(p[1]);
 						assoc[p[1]] = Array.isArray(p[2]) ? p[2] : [];
 					}
 					else if (p[0] === 'hapd') hapd[p[1]] = p[2];
@@ -1385,6 +1396,21 @@ return view.extend(Object.assign({
 				Object.keys(hc).forEach(function(ifn) { if (ifnames.indexOf(ifn) < 0) delete hc[ifn]; });
 				self.staKeys = staKeys;
 				if (slow) Object.keys(iwc).forEach(function(ifn) { if (!(ifn in iwinfo)) iwinfo[ifn] = iwc[ifn].reply; });
+				assocFailed.forEach(function(ifn) {
+					var parent = vlanOf[ifn];
+					if (parent) {
+						/* a dynamic VLAN interface removed by hostapd when its
+						   last station left is no longer in network.device status */
+						if (assocWant[parent] && (!devsRec || (record(devsRec[ifn]) && devsRec[ifn].up !== false))) wifiMissing = true;
+						return;
+					}
+					if (!assocWant[ifn]) return;
+					/* a config-only radio has no netifd up flag: an interface
+					   missing from network.device status (or down there) with no
+					   active iwinfo channel is not running, not a failed read */
+					if (fromConfig[ifn] && devsRec && !(record(devsRec[ifn]) && devsRec[ifn].up !== false) && !(iwinfo[ifn] && +iwinfo[ifn].channel > 0)) return;
+					wifiMissing = true;
+				});
 				self.hapdLast = hapdStatus;
 				/* kept only when all three answered: a failure is asked again
 				   at the next poll, not shown for LOW_SLOW_MS */
@@ -2907,8 +2933,9 @@ return view.extend(Object.assign({
 		}
 		patch(this.el.radioList, m.radios.map(function(r) {
 			var rr = st.radioRates[r.id], ins = st.radioInsights[r.id] || { notes: [] };
-			var sp = r.spectrum, spec = E('div', { 'class': 'vt-spectrum', 'title': sp ? _('%d–%d MHz of the %d–%d MHz band').format(sp.lo, sp.hi, sp.bandLo, sp.bandHi) : '' });
+			var sp = r.spectrum, spec = '';
 			if (sp) {
+				spec = E('div', { 'class': 'vt-spectrum', 'title': _('%d–%d MHz of the %d–%d MHz band').format(sp.lo, sp.hi, sp.bandLo, sp.bandHi) });
 				var blk = E('span', { 'class': 'vt-spectrum-blk' });
 				blk.style.left = (sp.from * 100).toFixed(2) + '%';
 				blk.style.width = Math.max(1.2, (sp.to - sp.from) * 100).toFixed(2) + '%';

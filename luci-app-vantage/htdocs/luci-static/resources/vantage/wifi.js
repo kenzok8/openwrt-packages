@@ -159,17 +159,67 @@ return baseclass.extend({
 		return BANDS[band].base + 5 * chan;
 	},
 
+	/* IEEE 802.11 bonded-channel centre channel when the driver omits
+	   center_chan1 (802.11be MLO links, vendor drivers, disabled radios).
+	   5 GHz and 6 GHz 40/80/160 MHz blocks are fixed by the standard;
+	   6 GHz 320 MHz defaults to 320-1 unless htmode names 320-2 or the
+	   channel sits above 189; 2.4 GHz 40 MHz honours HT40+/HT40- and
+	   otherwise uses OpenWrt's default side (+ for ch <= 7, - above). */
+	blockCenter: function(band, chan, width, htmode) {
+		chan = num(chan);
+		width = num(width);
+		if (!chan || chan !== Math.floor(chan)) return null;
+		var mode = String(htmode || '').toUpperCase();
+		if (band === '2g') {
+			if (width !== 40 || chan < 1 || chan > 13) return null;
+			if (/\+$/.test(mode)) return chan <= 9 ? chan + 2 : null;
+			if (/-$/.test(mode)) return chan >= 5 ? chan - 2 : null;
+			return chan <= 7 ? chan + 2 : chan - 2;
+		}
+		if (band === '5g') {
+			if (width !== 40 && width !== 80 && width !== 160) return null;
+			var start = chan >= 36 && chan <= 64 ? 36
+				: chan >= 100 && chan <= (width === 160 ? 128 : 144) ? 100
+				: chan >= 149 && chan <= 177 ? 149 : 0;
+			if (!start || (chan - start) % 4 !== 0) return null;
+			var step = width / 5;
+			return start + Math.floor((chan - start) / step) * step + step / 2 - 2;
+		}
+		if (band === '6g') {
+			if ((width !== 40 && width !== 80 && width !== 160 && width !== 320) || chan < 1 || (chan - 1) % 4 !== 0) return null;
+			if (width === 40 && chan > 229) return null;
+			if (width > 40 && chan > 221) return null;
+			if (width === 320) {
+				if (/-2$/.test(mode) && chan >= 33) return 33 + Math.floor((chan - 33) / 64) * 64 + 30;
+				if (chan >= 193) return 191;
+			}
+			var s6 = width / 5;
+			return 1 + Math.floor((chan - 1) / s6) * s6 + s6 / 2 - 2;
+		}
+		return null;
+	},
+
 	/* Where the occupied channel sits inside its band, as fractions 0..1
 	   of the band's span: { from, to, lo, hi, centre } or null. Uses the
-	   centre channel of wide channels (iwinfo center_chan1). */
-	spectrum: function(band, chan, centerChan, width) {
+	   driver's centre channel (iwinfo center_chan1) when valid, and falls
+	   back to the IEEE 802.11 bonded block for wide channels when omitted. */
+	spectrum: function(band, chan, centerChan, width, htmode) {
 		if (!own(BANDS, band)) return null;
 		var b = BANDS[band];
-		/* The primary is the centre only for a 20 MHz channel. A driver
-		   without wide-channel information cannot locate a bonded block. */
 		var primary = this.chanFreq(band, chan);
-		var c = width === 20 ? primary : this.chanFreq(band, centerChan);
-		if (!primary || !c || !(width > 0) || c < b.lo || c > b.hi) return null;
+		width = num(width);
+		if (!primary || !(width > 0) || primary < b.lo || primary > b.hi) return null;
+		var c = null;
+		if (width === 20) {
+			c = primary;
+		}
+		else {
+			var reported = this.chanFreq(band, centerChan);
+			var off = reported ? Math.abs(primary - reported) : -1;
+			if (reported && reported >= b.lo && reported <= b.hi && off < width / 2 && off % 20 === 10) c = reported;
+			else c = this.chanFreq(band, this.blockCenter(band, chan, width, htmode));
+		}
+		if (!c || c < b.lo || c > b.hi) return null;
 		var offset = Math.abs(primary - c);
 		if (width > 20 && (offset >= width / 2 || offset % 20 !== 10)) return null;
 		var lo = c - width / 2, hi = c + width / 2, span = b.hi - b.lo;
