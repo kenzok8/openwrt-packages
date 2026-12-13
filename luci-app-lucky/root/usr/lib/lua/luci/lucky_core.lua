@@ -175,6 +175,7 @@ local function unpack_core(work)
 end
 local function query(path, work, args)
  local limit = args[1] == "-info" and 16384 or 131072
+ local help = args[1] == "-help"
  -- Packed executables may write their unpacked image to a memfd. RLIMIT_FSIZE
  -- limits those internal writes too; cap only stdout, through a bounded pipe.
  local input, output = n.pipe()
@@ -188,7 +189,8 @@ local function query(path, work, args)
   output:close()
   local command = quote(path)
   for _, arg in ipairs(args) do command = command .. " " .. quote(arg) end
-  n.exec("/bin/sh", "-c", "umask 077; ulimit -c 0; cd " .. quote(work) .. " && exec " .. command .. " </dev/null 2>/dev/null")
+  n.exec("/bin/sh", "-c", "umask 077; ulimit -c 0; cd " .. quote(work) .. " && exec " .. command ..
+    (help and " </dev/null 2>&1" or " </dev/null 2>/dev/null"))
   os.exit(127)
  end
  output:close()
@@ -216,6 +218,7 @@ local function query(path, work, args)
  input:close()
  if not reaped then n.kill(-pid, 9); n.kill(pid, 9); n.waitpid(pid) end
  must(ok, err)
+ if help then return data end
  local value = json.parse(data)
  if not value and args[1] == "-baseConfInfo" then
   -- 2.x may print an initialization notice before the JSON object. Accept
@@ -285,33 +288,51 @@ local function base_directory()
  for _, system in ipairs({ "/proc", "/sys", "/dev", "/run" }) do
   must(dir ~= system and dir:sub(1, #system + 1) ~= system .. "/", "Lucky config directory is unsafe")
  end
- -- Read-only queries also support existing mount points and symlinked config
- -- directories. Destructive restore/clear operations retain their stricter checks.
+ -- A selected directory may be a mount point, never a redirected filesystem path.
+ local current = ""
+ for part in dir:gmatch("[^/]+") do
+  current = current .. "/" .. part
+  local s = fs.lstat(current)
+  must(not s or s.type == "dir", "Lucky config directory is unsafe")
+ end
  return dir
 end
 -- Access-setting writes modify files in place, so existing mount points and
--- symlinked directories remain valid. Directory replacement has its own policy.
+-- protected directories remain valid. Directory replacement has its own policy.
 M.config_directory = base_directory
+-- Keep the snapshot and the cache key paired: never combine an old
+-- administrator file with a new base configuration during an atomic save.
+local function base_file(dir, name, limit, optional)
+ local path = dir .. "/" .. name
+ local file, code = fs.lstat(path)
+ if optional and not file and code == 2 then return { key = "absent" } end
+ local stamp = info_key(file)
+ if not stamp or not root_managed(file) or file.nlink ~= 1 or file.size < 1 or file.size > limit or
+    (optional and file.modedec ~= 600) then return nil end
+ local data = read(path, limit + 1)
+ local after = fs.lstat(path)
+ if not data or #data ~= file.size or info_key(after) ~= stamp or after.nlink ~= 1 then return nil end
+ return { key = stamp .. ":" .. tostring(n.bin.crc32(data)), bytes = data }
+end
 local function base_key(st, dir)
- local core, path = info_key(st), dir .. "/lucky_base.lkcf"
- local file = fs.stat(path)
- local key = info_key(file)
- if not core or not key or file.size == 0 or file.size > 1024 * 1024 then return nil end
- local input = io.open(path, "rb")
- if not input then return nil end
- local crc, size = 0, 0
- while true do
-  local block = input:read(16384)
-  if not block then break end
-  size = size + #block
-  if size > 1024 * 1024 then input:close(); return nil end
-  crc = n.bin.crc32(block, crc)
- end
- input:close()
- if size ~= file.size or info_key(fs.stat(path)) ~= key then return nil end
- -- Old cores can rewrite in place within one timestamp tick. Hash only the
- -- small base configuration, never the large executable or the whole directory.
- return json.stringify({ core, dir, key, tostring(crc) }), crc
+ local core = info_key(st)
+ local directory = fs.lstat(dir)
+ if not core or not root_managed(directory) or directory.type ~= "dir" or fs.lstat(dir .. "/.admin.commit") then return nil end
+ local base = base_file(dir, "lucky_base.lkcf", 1024 * 1024)
+ local admin = base_file(dir, "admin.toml", 1024 * 1024, true)
+ if not base or not admin or fs.lstat(dir .. "/.admin.commit") then return nil end
+ if not admin.bytes and require("luci.lucky_archive").admin_recovery_pending(dir) then return nil end
+ return json.stringify({ core, dir, base.key, admin.key }), base.bytes, admin.bytes
+end
+local function protect_snapshot(path, data)
+ write(path, data)
+ must(fs.chmod(path, "600"), "Cannot protect configuration snapshot")
+end
+local function assert_admin_snapshot(binary, work, directory)
+ local status = query(binary, work, { "-adminCheck", "-cd", directory })
+ must(type(status) == "table" and status.valid == true and type(status.passwordLogin) == "boolean",
+      "The core cannot read this administrator configuration")
+ return status
 end
 local function base_fields(value)
  local conf = type(value) == "table" and value.BaseConfigure
@@ -321,7 +342,45 @@ local function base_fields(value)
  if not port or port ~= math.floor(port) or port < 1 or port > 65535 or type(safe) ~= "string" or #safe > 4096 then return nil end
  if conf.AllowInternetaccess ~= nil and type(conf.AllowInternetaccess) ~= "boolean" then return nil end
  -- Do not persist other fields returned by old cores (passwords, tokens, etc.).
- return { BaseConfigure = { AdminWebListenPort = port, SafeURL = safe, AllowInternetaccess = conf.AllowInternetaccess } }
+ local base = { BaseConfigure = { AdminWebListenPort = port, SafeURL = safe, AllowInternetaccess = conf.AllowInternetaccess } }
+ if type(value.passwordLogin) == "boolean" then base.passwordLogin = value.passwordLogin end
+ return base
+end
+
+-- Only a positively identified old binary and an intact old projection may
+-- use the legacy ZIP format. Never infer support from an unsuccessful probe.
+function M.verify_legacy_base(work, dir, remove)
+ local archive = require "luci.lucky_archive"
+ local rejected = "Cannot confirm a legacy configuration. Restore admin.toml or complete migration before continuing"
+ local binary = info_key(safe_target(true))
+ must(binary and not archive.admin_recovery_pending(dir, true) and not fs.lstat(dir .. "/admin.toml"), rejected)
+ local help = query(BIN, work, { "-help" })
+ must(type(help) == "string", rejected)
+ local options = {}
+ for line in help:gmatch("[^\r\n]+") do
+  local name = (line .. " "):match("^%s*%-([%w_]+)%s")
+  if name then options[name] = true end
+ end
+ must(options.baseConfInfo and options.setconf and not options.adminCheck and not options.adminBackupBase
+      and not options.adminExportLegacy and not options.adminHash and not options.rebuildAdminFile
+      and not options.rRestoreAdminFile, rejected)
+ local base = must(base_file(dir, "lucky_base.lkcf", 1024 * 1024), rejected)
+ local snapshot = work .. "/legacy-query"
+ must(fs.mkdir(snapshot, "700"), "Cannot create legacy configuration snapshot")
+ local ok, value = pcall(function()
+  protect_snapshot(snapshot .. "/lucky_base.lkcf", base.bytes)
+  local response = query(BIN, work, { "-baseConfInfo", "-cd", snapshot })
+  must(not fs.lstat(snapshot .. "/admin.toml") and not archive.admin_recovery_pending(snapshot, true), rejected)
+  return response
+ end)
+ remove(snapshot)
+ local conf = ok and base_fields(value) and value.BaseConfigure
+ must(conf and type(conf.AdminWebListenPort) == "number" and type(conf.SafeURL) == "string" and
+      type(conf.AllowInternetaccess) == "boolean", rejected)
+ local current = base_file(dir, "lucky_base.lkcf", 1024 * 1024)
+ must(current and current.bytes == base.bytes and current.key == base.key and not archive.admin_recovery_pending(dir, true)
+      and not fs.lstat(dir .. "/admin.toml") and info_key(safe_target(true)) == binary, rejected)
+ return base.bytes
 end
 local function cached_base(st)
  local value = read_cache(BASE_CACHE, base_key(st, base_directory()), 16384)
@@ -333,12 +392,48 @@ function M.invalidate_base()
  must(removed or code == 2, "Cannot invalidate base configuration cache")
  return {}
 end
+
+-- A normal status refresh only inspects metadata. Read the secret solely for
+-- the write-authorized, argument-free helper, never for a status cache.
+local function setup_source()
+ local dir = base_directory()
+ local parent = fs.lstat(dir)
+ local base = fs.lstat(dir .. "/lucky_base.lkcf")
+ if not root_managed(parent) or parent.type ~= "dir" or not info_key(base) or
+    not root_managed(base) or base.nlink ~= 1 or base.size < 128 then return nil end
+ for _, name in ipairs({"admin.toml", ".admin.boot", ".admin.commit", ".setup.restore"}) do
+  local marker, why = fs.lstat(dir .. "/" .. name)
+  if marker or why ~= 2 then return nil end
+ end
+ local code = fs.lstat(dir .. "/setup.txt")
+ if not info_key(code) or code.uid ~= 0 or code.nlink ~= 1 or code.modedec ~= 600 or
+    code.size < 32 or code.size > 2048 then return nil end
+ return dir, info_key(code)
+end
+
+function M.setup_code()
+ local unavailable = "Lucky setup code is unavailable"
+ local dir, key = setup_source()
+ must(dir, unavailable)
+ local snapshot = base_file(dir, "setup.txt", 2048, true)
+ local data = snapshot and snapshot.bytes
+ local header = "Lucky first-time setup\n\nSetup code: "
+ local footer = "\n\nEnter this one-time code only in your Lucky setup wizard.\nThe code changes after use or restart. Keep this file private.\n"
+ local code = data and data:sub(#header + 1, #header + 32)
+ must(code and #code == 32 and code:match("^[0-9a-f]+$") and data == header .. code .. footer, unavailable)
+ local current, after = setup_source()
+ must(current == dir and key == after, unavailable)
+ return { setupCode = code }
+end
+
 function M.status()
  local st = fs.lstat(BIN)
  local status = not st and "missing" or (st.type ~= "reg" and "unsafe" or (fs.access(BIN, "x") and "ready" or "permissions"))
  local ok, base
  if status == "ready" then ok, base = pcall(cached_base, st) end
- return { status = status, path = BIN, available_memory_kib = available_memory(), info = status == "ready" and cached_info(st) or nil, base = ok and base or nil }
+ local checked, pending = pcall(setup_source)
+ return { status = status, path = BIN, available_memory_kib = available_memory(), info = status == "ready" and cached_info(st) or nil,
+          base = ok and base or nil, setupPending = status == "ready" and checked and pending ~= nil }
 end
 function M.info(work)
  local st = safe_target(true)
@@ -357,9 +452,9 @@ function M.base(work, remove)
  local st = safe_target(true)
  must(st and fs.access(BIN, "x"), "Lucky core is missing or not executable")
  local dir = base_directory()
- local file = fs.stat(dir .. "/lucky_base.lkcf")
+ local file = fs.lstat(dir .. "/lucky_base.lkcf")
  must(file and file.type == "reg" and file.size > 0, "Base configuration is missing or empty; start Lucky to initialize it, then refresh")
- local key, crc = base_key(st, dir)
+ local key, data, admin = base_key(st, dir)
  must(key, "Cannot safely read base configuration; check its size and permissions, then refresh")
  local cache = read_cache(BASE_CACHE, key, 16384)
  local base = cache and base_fields(cache.base)
@@ -367,18 +462,23 @@ function M.base(work, remove)
  must(available_memory() >= 128 * 1024, "Not enough available memory to read base configuration; stop Lucky and retry")
  -- Some 2.x cores rewrite/re-encrypt the base file even on a read. Always
  -- query a private snapshot; viewing an empty directory must not initialize it.
- local data = read(dir .. "/lucky_base.lkcf", 1024 * 1024 + 1)
- must(data and #data > 0 and #data <= 1024 * 1024 and n.bin.crc32(data) == crc, "Configuration changed while reading; refresh and retry")
+ must(base_key(st, dir) == key, "Configuration changed while reading; refresh and retry")
  local snapshot = work .. "/base-query"
  remove(snapshot)
  must(fs.mkdir(snapshot, "700"), "Cannot create base query workspace")
+ local check
  local ok, value = pcall(function()
-  write(snapshot .. "/lucky_base.lkcf", data)
+  protect_snapshot(snapshot .. "/lucky_base.lkcf", data)
+  if admin then
+   protect_snapshot(snapshot .. "/admin.toml", admin)
+   check = assert_admin_snapshot(BIN, work, snapshot)
+  end
   return query(BIN, work, { "-baseConfInfo", "-cd", snapshot })
  end)
  remove(snapshot)
  must(ok, value)
  base = must(base_fields(value), "Invalid Lucky base configuration response")
+ base.passwordLogin = check and check.passwordLogin
  must(info_key(fs.lstat(BIN)) == info_key(st), "Core changed during configuration query; refresh and retry")
  -- A concurrent writer must not attach an old response to a new file.
  if base_directory() == dir and base_key(st, dir) == key then
@@ -431,6 +531,22 @@ function M.install(work, token, stop, start, running)
   safe_target(); must(not running(), "Lucky was started concurrently; replacement cancelled")
   -- One bounded probe, after stopping the old service, on the destination FS.
   version, date = probe(staged, work)
+  local dir = base_directory()
+  must(not require("luci.lucky_archive").admin_recovery_pending(dir, true),
+       "Restore the missing admin.toml before replacing the core")
+  if fs.lstat(dir .. "/admin.toml") then
+   local key, data, admin = base_key(st, dir)
+   must(key and admin, "Cannot verify the administrator configuration before replacing the core")
+   local snapshot = work .. "/upgrade-query"
+   must(fs.mkdir(snapshot, "700"), "Cannot create the upgrade test directory")
+   local checked, status = pcall(function()
+    protect_snapshot(snapshot .. "/lucky_base.lkcf", data)
+    protect_snapshot(snapshot .. "/admin.toml", admin)
+    assert_admin_snapshot(staged, work, snapshot)
+   end)
+   fs.unlink(snapshot .. "/lucky_base.lkcf"); fs.unlink(snapshot .. "/admin.toml"); fs.rmdir(snapshot)
+   must(checked, status)
+  end
   must(not running(), "Lucky was started concurrently; replacement cancelled")
   if original then must(fs.rename(BIN, old), "Cannot preserve old core"); moved = true end
   must(fs.rename(staged, BIN), "Cannot install new core"); installed = true

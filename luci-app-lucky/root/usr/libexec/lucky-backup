@@ -8,7 +8,7 @@ local ROOT = "/tmp/lucky-luci-backup"
 local LOCK = ROOT .. "/lock"
 local INIT = "/etc/init.d/lucky"
 local CONFIG_HELPER = "/usr/libexec/lucky-call"
-local config_operations = { ["set-port"] = 2, ["set-safe-url"] = 2, ["set-internet"] = 2, ["reset-auth"] = 1 }
+local config_operations = { ["set-port"] = 2, ["set-safe-url"] = 2, ["set-internet"] = 2, ["reset-auth"] = 1, ["enable-password"] = 1 }
 local locked, resume, stage, previous, target
 
 local function must(value, message)
@@ -112,10 +112,13 @@ local function scan(path, allow_empty, clearing)
 			must(archive.valid_path(relative), "Unsupported configuration filename")
 			local st = must(fs.lstat(dir .. "/" .. name), "Cannot read configuration file")
 			must(st.type == "reg" or st.type == "dir", "Configuration contains a link or special file: " .. relative)
-			count = count + 1
-			entries[#entries + 1] = { name = relative, directory = st.type == "dir", size = st.size, mtime = st.mtime, mode = tonumber(tostring(st.modedec), 8) % 512 }
-			if st.type == "reg" then size = size + st.size else walk(dir .. "/" .. name, relative .. "/") end
-			must(count <= archive.max_entries and (clearing or size <= archive.max_data), "Configuration exceeds 10000 entries or 64 MiB")
+			must(st.type ~= "reg" or st.nlink == 1, "Hard links are not allowed in the configuration")
+			if clearing or not archive.protected(relative, st.type == "dir") then
+				count = count + 1
+				entries[#entries + 1] = { name = relative, directory = st.type == "dir", size = st.size, mtime = st.mtime, mode = tonumber(tostring(st.modedec), 8) % 512 }
+				if st.type == "reg" then size = size + st.size else walk(dir .. "/" .. name, relative .. "/") end
+				must(count <= archive.max_entries and (clearing or size <= archive.max_data), "Configuration exceeds 10000 entries or 64 MiB")
+			end
 		end
 	end
 	walk(path, "")
@@ -166,6 +169,137 @@ local function validate(path)
 	archive.extract(path, info)
 	return info
 end
+local function migrated(path)
+	must(not fs.lstat(path .. "/.admin.commit"), "Finish the pending administrator update before continuing")
+	local admin, code = fs.lstat(path .. "/admin.toml")
+	if not admin then
+		must(code == 2, "Cannot inspect administrator configuration")
+		must(not archive.admin_recovery_pending(path, true), "Restore the missing admin.toml before backup or restore")
+		return false
+	end
+	must(admin.type == "reg" and admin.nlink == 1 and admin.uid == 0 and admin.modedec == 600, "Unsafe administrator configuration")
+	return true
+end
+
+local function safe_base(path)
+	local st = fs.lstat(path)
+	must(st and st.type == "reg" and st.nlink == 1 and st.uid == 0 and st.size > 0 and st.size <= 1024 * 1024, "Unsafe base configuration")
+	return st
+end
+
+local function backup_base(work, entries)
+	local source = work .. "/base-export"
+	local modern = migrated(target)
+	for _, entry in ipairs(entries) do
+		if entry.name == "lucky_base.lkcf" then
+			safe_base(target .. "/" .. entry.name)
+			entry.mode = 384 -- 0600 even for old cores
+			must(not fs.lstat(source), "Unexpected base export file")
+			if modern then
+				must(run({ "/usr/bin/lucky", "-cd", target, "-adminBackupBase", source }),
+					"Cannot export a protected base configuration. Check the core version and administrator configuration")
+			else
+				-- Only the exact bytes positively verified in the legacy snapshot
+				-- may be copied. Never fall through from a failed modern export.
+				write_file(source, require("luci.lucky_core").verify_legacy_base(work, target, remove))
+				must(fs.chmod(source, "600"), "Cannot protect legacy export")
+			end
+			local st = safe_base(source)
+			must(st.modedec == 600, "Cannot protect the exported configuration")
+			entry.source, entry.size = source, st.size
+			return source
+		end
+	end
+	must(not modern, "Missing base configuration")
+end
+
+-- Preserve local drafts, diagnostics and their ownership evidence. None of
+-- these may originate from the ZIP. Recheck after moving the old directory
+-- so an edit during restore is not silently discarded when the swap commits.
+local function recovery_files(original, staged, copy)
+	local names = {}
+	for _, name in ipairs({ "admin.toml.example", ".admin.example.owner",
+		"admin.toml.error.txt", ".admin.error.owner", ".admin.boot" }) do
+		local source, dest = original .. "/" .. name, staged .. "/" .. name
+		local st, code = fs.lstat(source)
+		local other, why = fs.lstat(dest)
+		if not st then
+			must(code == 2 and not other and why == 2, "Local recovery files changed during restore")
+		else
+			must(st.type == "reg" and st.uid == 0 and st.nlink == 1 and st.size <= 1024 * 1024,
+				"Unsafe local administrator recovery file")
+			if copy then
+				must(not other and why == 2 and run({ "/bin/cp", source, dest }) and fs.chmod(dest, "600"),
+					"Cannot preserve the local administrator recovery files")
+				other = fs.lstat(dest)
+			end
+			must(other and other.type == "reg" and other.uid == 0 and other.nlink == 1 and other.modedec == 600
+				and other.size == st.size and run({ "cmp", "-s", source, dest }), "Local recovery files changed during restore")
+			names[#names + 1] = name
+		end
+	end
+	return names
+end
+
+local function activate_restore(clearing)
+	must(fs.rename(target, previous), "Cannot move original configuration; original files are unchanged")
+	local names = {}
+	local ok, err = pcall(function()
+		if not clearing then
+			must(migrated(previous) == migrated(stage), "Administrator configuration changed during restore")
+			names = recovery_files(previous, stage, false)
+		end
+		must(fs.rename(stage, target), "Cannot install restored configuration")
+	end)
+	if not ok then
+		must(fs.rename(previous, target), "Restore rollback failed; original files are at " .. previous)
+		previous = nil
+		error(tostring(err) .. "; original files were restored", 0)
+	end
+	stage = nil
+	-- The committed directory already has private copies. Keep the originals
+	-- untouched until rollback is no longer needed, then retain their file
+	-- identity for ownership receipts. On conflict keep both directories.
+	if not clearing and not pcall(recovery_files, previous, target, false) then return false end
+	for _, name in ipairs(names) do
+		local original, copy = previous .. "/" .. name, target .. "/" .. name
+		if not fs.chmod(original, "600") or not fs.rename(original, copy) then return false end
+	end
+	return true
+end
+
+local function restore_base(work, stage)
+	local base = stage .. "/lucky_base.lkcf"
+	local incoming = fs.lstat(base)
+	if incoming then
+		safe_base(base)
+		must(fs.chmod(base, "600"), "Cannot protect the staged base configuration")
+	end
+	if not migrated(target) then
+		local core = require "luci.lucky_core"
+		if fs.lstat(target .. "/lucky_base.lkcf") then core.verify_legacy_base(work, target, remove) end
+		if incoming then core.verify_legacy_base(work, stage, remove) end
+		return
+	end
+	must(incoming, "A base configuration is required to restore this installation")
+	safe_base(target .. "/lucky_base.lkcf")
+	local source = work .. "/base-import"
+	must(not fs.lstat(source) and run({ "/bin/cp", base, source }) and fs.chmod(source, "600"),
+		"Cannot protect the incoming base configuration")
+	for _, name in ipairs({ "admin.toml", "lucky_base.lkcf" }) do
+		local path = stage .. "/" .. name
+		must(run({ "/bin/cp", target .. "/" .. name, path }) and fs.chmod(path, "600"),
+			"Cannot preserve the local administrator configuration")
+	end
+	-- Merge in the private stage. A failed import cannot damage the live pair.
+	local restored = run({ "/usr/bin/lucky", "-cd", stage, "-setconf", "-key", "RestoreBase", "-value", source })
+	must(fs.unlink(source), "Cannot remove the protected restore copy")
+	must(restored and migrated(stage) and run({ "/usr/bin/lucky", "-adminCheck", "-cd", stage }),
+		"Cannot restore while preserving local access. Check the administrator configuration and core version")
+	safe_base(base)
+	recovery_files(target, stage, true)
+end
+
 local function update_config()
 	local core = require "luci.lucky_core"
 	local output = ROOT .. "/config-output"
@@ -188,7 +322,9 @@ local function update_config()
 	must(directory and directory.type == "dir", "Configuration directory must exist")
 	must(fs.access("/usr/bin/lucky", "x"), "Lucky core is missing or not executable")
 	local online = false
-	if arg[1] ~= "reset-auth" and running() then
+	local credential_update = arg[1] == "reset-auth" or arg[1] == "enable-password"
+	if credential_update then table.insert(words, 1, "LUCKY_RESET_MANAGED=1") end
+	if not credential_update and running() then
 		local ok, info = pcall(core.info, ROOT)
 		online = ok and core.supports_local_control(info.Version)
 	end
@@ -212,6 +348,19 @@ local function update_config()
 	core.invalidate_base()
 	-- Invalidate even on partial failure. Once a local command is sent, never
 	-- retry via the offline writer: the running core may already have saved it.
+	if credential_update then
+		-- Keep the generated password in a private pipe, never in the shared
+		-- helper output files. Lua 5.1 does not expose a portable pclose status.
+		local pipe = must(io.popen(table.concat(words, " ") .. " 2>/dev/null && printf '\\nLUCKY-OK'", "r"),
+			"Cannot run administrator recovery")
+		local result = pipe:read(16384) or ""
+		pipe:close()
+		core.invalidate_base()
+		local text = result:match("^(.*)\nLUCKY%-OK$")
+		must(text, "Unable to change administrator access. Check the configuration and core version")
+		return { stdout = text, wasRunning = resume }
+	end
+	must(not fs.lstat(output) and not fs.lstat(errors), "Unexpected previous configuration output")
 	local code = os.execute(table.concat(words, " ") .. " >" .. quote(output) .. " 2>" .. quote(errors))
 	local file = io.open(output, "rb")
 	local text = file and file:read(16384) or ""
@@ -227,6 +376,11 @@ end
 local function main()
 	ensure_root()
 	local operation, token = arg[1], arg[2]
+	if operation == "setup-code" then
+		must(#arg == 1 and running(), "Lucky setup code is unavailable")
+		lock(false)
+		return require("luci.lucky_core").setup_code()
+	end
 	if operation == "configure" then
 		-- URI-encoded JSON is a single non-empty CGI argument even when a
 		-- setting value is empty. Only the existing setting commands are allowed.
@@ -335,8 +489,11 @@ local function main()
 		space(work, bytes + archive.max_entries * 512)
 		local output = work .. "/backup.zip"
 		must(not fs.lstat(output), "Backup already exists")
-		archive.write(target, output, entries)
-		fs.chmod(output, "600")
+		local source = backup_base(work, entries)
+		local written, err = pcall(archive.write, target, output, entries)
+		if source then must(fs.unlink(source), "Cannot remove the protected export copy") end
+		must(written, err)
+		must(fs.chmod(output, "600"), "Cannot protect the backup")
 		local info = validate(output)
 		return { count = info.count, bytes = info.bytes, filename = "lucky-luci-config-" .. os.date("%Y%m%d-%H%M%S") .. ".zip" }
 	end
@@ -362,18 +519,13 @@ local function main()
 		local st = fs.lstat(stage .. "/" .. entry.name)
 		must(st and st.type == (entry.directory and "dir" or "reg") and (entry.directory or st.size == entry.size), "Extracted files do not match the backup")
 	end
+	if not clearing then restore_base(work, stage) end
 	must(not running(), "Lucky was started by another operation; restore cancelled")
 	require("luci.lucky_core").invalidate_base()
-	must(fs.rename(target, previous), "Cannot move original configuration; original files are unchanged")
-	if not fs.rename(stage, target) then
-		must(fs.rename(previous, target), "Restore rollback failed; original files are at " .. previous)
-		previous = nil
-		error("Cannot install restored configuration; original files were restored", 0)
-	end
-	stage = nil
+	local retained = activate_restore(clearing)
 	-- Leave Lucky stopped so it cannot immediately recreate the cleared files.
 	if clearing then resume = false end
-	local removed = pcall(remove, previous)
+	local removed = retained and pcall(remove, previous)
 	return { count = info.count, bytes = info.bytes,
 		warning = not removed and ("Old configuration files remain at " .. previous) or nil }
 end

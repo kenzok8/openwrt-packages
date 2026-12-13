@@ -40,6 +40,9 @@
     },
     "write": {
       "file": {
+        "/usr/libexec/lucky-backup setup-code": [
+          "exec"
+        ],
         "/usr/libexec/lucky-backup configure *": [
           "exec"
         ],
@@ -56,6 +59,9 @@
           "exec"
         ],
         "/usr/libexec/lucky-backup set-internet false": [
+          "exec"
+        ],
+        "/usr/libexec/lucky-backup enable-password": [
           "exec"
         ],
         "/usr/libexec/lucky-backup reset-auth": [

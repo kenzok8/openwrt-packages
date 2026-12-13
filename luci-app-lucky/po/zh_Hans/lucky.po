@@ -118,8 +118,8 @@ msgstr "安装状态"
 msgid "Installed"
 msgstr "已安装"
 
-msgid "Internet access was disabled before the credentials were changed."
-msgstr "修改凭据前已自动关闭互联网访问。"
+msgid "Internet access is off. Two-factor authentication and the selected sign-in methods have been preserved."
+msgstr "已关闭公网访问，并保留两步验证和已选的登录方式。"
 
 msgid "Invalid response from %s."
 msgstr "%s 返回了无效响应。"
@@ -145,8 +145,6 @@ msgstr "Lucky 版本"
 msgid "New password:"
 msgstr "新密码："
 
-msgid "Not installed"
-msgstr "未安装"
 
 msgid "Package architecture"
 msgstr "软件包架构"
@@ -154,8 +152,8 @@ msgstr "软件包架构"
 msgid "Reset admin credentials"
 msgstr "重置管理账号密码"
 
-msgid "Reset the Lucky admin account and generate a new password?"
-msgstr "确定重置 Lucky 管理账号并生成新密码吗？"
+msgid "Reset the admin account and password and turn off Internet access? Two-factor authentication is preserved."
+msgstr "确定重置管理员账号、生成新密码并关闭公网访问吗？两步验证会保留。"
 
 msgid "Restart"
 msgstr "重启"
@@ -223,11 +221,11 @@ msgstr "仅在无法登录时重置管理账号密码。"
 msgid "Configuration backup and restore"
 msgstr "配置备份与还原"
 
-msgid "Back up every file in the saved configuration directory. Restore replaces the entire directory. Lucky is stopped during the operation and restarted only if it was running."
-msgstr "备份已保存配置路径下的全部文件，还原时完整替换目录。操作期间会停止 Lucky，原本运行时将在操作结束后自动启动。"
+msgid "Back up configuration files. On migrated systems, local admin access and credentials stay on this router. Temporary credentials are excluded. Lucky is stopped and only restarted if it was running."
+msgstr "备份配置文件。已迁移的系统会把本机管理入口和身份凭据保留在此路由器上。备份排除临时凭据。操作期间停止 Lucky，仅在原本运行时恢复服务。"
 
-msgid "Only LuCI full-directory ZIP backups are supported here, not backups exported by the Lucky admin panel. ZIP limit: 64 MiB; up to 10000 entries."
-msgstr "此处仅支持 LuCI 整目录 ZIP 备份，不支持 Lucky 管理后台导出的备份。ZIP 最大 64 MiB，最多 10000 个文件及目录。"
+msgid "Only LuCI configuration ZIP backups are supported here. ZIP limit: 64 MiB; up to 10000 entries."
+msgstr "此处仅支持 LuCI 配置 ZIP 备份。ZIP 最大 64 MiB，最多 10000 个文件和目录。"
 
 msgid "Download backup"
 msgstr "下载备份"
@@ -238,8 +236,8 @@ msgstr "还原备份"
 msgid "Backup operation failed."
 msgstr "备份还原操作失败。"
 
-msgid "Lucky will be stopped while creating the backup. Continue?"
-msgstr "创建备份期间会停止 Lucky，是否继续？"
+msgid "Lucky will stop during backup. Legacy backups may contain administrator credentials. Store the ZIP securely. Continue?"
+msgstr "备份期间会停止 Lucky。旧版备份可能包含管理员凭据，请妥善保管 ZIP 文件。是否继续？"
 
 msgid "Select a LuCI directory backup to restore."
 msgstr "请选择需要还原的 LuCI 整目录备份。"
@@ -253,8 +251,8 @@ msgstr "配置备份已下载。"
 msgid "Checking backup…"
 msgstr "正在校验备份…"
 
-msgid "This will stop Lucky and replace ALL files in the saved configuration directory. Files absent from the backup will be deleted. Continue?"
-msgstr "即将停止 Lucky 并完整替换已保存配置路径下的所有文件，备份中不存在的文件会被删除。是否继续？"
+msgid "Lucky will stop and replace the listed files. Unlisted business files will be deleted. Migrated systems retain local admin access and identity. Continue?"
+msgstr "将停止 Lucky 并替换清单内的文件，移除备份中没有的业务文件。已迁移的系统保留本机管理入口和身份。是否继续？"
 
 msgid "Stopping Lucky and restoring configuration…"
 msgstr "正在停止 Lucky 并还原配置…"
@@ -265,8 +263,8 @@ msgstr "配置已还原。"
 msgid "Configuration directory: %s"
 msgstr "配置目录：%s"
 
-msgid "Confirm full-directory restore"
-msgstr "确认整目录还原"
+msgid "Confirm configuration restore"
+msgstr "确认还原配置"
 
 msgid "Files to delete"
 msgstr "将删除的文件及目录"
@@ -403,14 +401,14 @@ msgstr "已保存。Lucky 会自动加载规则；旧核心清空 localips 后�
 msgid "Loaded from the saved configuration directory."
 msgstr "已从保存的配置目录读取。"
 
-msgid "Included in full-directory backups. One entry per line; limit 64 KiB. Load before editing."
-msgstr "随整目录备份与还原。每行一条，最大 64 KiB；请先读取再编辑。"
+msgid "Included in configuration backups. One entry per line; limit 64 KiB. Load before editing."
+msgstr "随配置备份与还原。每行一条，最大 64 KiB；请先读取再编辑。"
 
 msgid "Absolute IP allowlist, ahead of the global blacklist. Single IP addresses only; # starts a comment line. No CIDR, domains or ports. Only direct peers are matched; login and other protections remain active."
 msgstr "绝对白名单，优先于全局黑名单。仅接受单个 IP，可用 # 开头写整行注释；不支持网段、域名或端口。仅匹配实际连接对端，登录及其他防护仍有效。"
 
-msgid "Custom LAN IPs and CIDR networks replace built-in networks. Do not add public networks unless intended. Fill defaults to restore the standard LAN ranges."
-msgstr "自定义内网 IP 与 CIDR 网段会替代内置网段，请谨慎添加公网地址。可填入默认网段后保存，恢复标准内网范围。"
+msgid "Use one IPv4, IPv6 or CIDR per line. New cores accept # comments and @default to retain built-in LAN ranges. Only include trusted networks."
+msgstr "每行填写一个 IPv4、IPv6 地址或 CIDR 网段。新版核心支持用 # 添加注释，用 @default 保留内置网段。请仅添加可信网络。"
 
 msgid "Reading recent logs…"
 msgstr "正在读取最近日志…"
@@ -552,3 +550,36 @@ msgstr "配置与备份"
 
 msgid "Backups and rule files use the saved directory. Save and apply directory changes separately."
 msgstr "备份和规则文件使用已保存的配置目录。修改目录后，请单独保存并应用。"
+
+msgid "Enable password sign-in"
+msgstr "启用密码登录"
+
+msgid "Enable password sign-in for the admin panel? Existing access restrictions and two-factor authentication will remain in effect."
+msgstr "确定为管理后台启用密码登录吗？现有访问限制和两步验证会保留。"
+
+msgid "Password sign-in is disabled. After saving your password, close this dialog and choose Enable password sign-in if needed."
+msgstr "密码登录仍处于关闭状态。保存密码并关闭此窗口后，可按需选择“启用密码登录”。"
+
+msgid "Lucky was already stopped and will remain stopped."
+msgstr "Lucky 原本已停止，将保持停止。"
+
+msgid "Setup code"
+msgstr "初始化码"
+
+msgid "Show setup code"
+msgstr "查看初始化码"
+
+msgid "Paste this code into the Lucky setup wizard. This window closes in one minute."
+msgstr "请将初始化码粘贴到 Lucky 设置向导。此窗口会在一分钟后关闭。"
+
+msgid "Copy code"
+msgstr "复制初始化码"
+
+msgid "Setup code copied."
+msgstr "已复制初始化码。"
+
+msgid "Copy the selected code manually."
+msgstr "请手动复制已选中的初始化码。"
+
+msgid "Setup code unavailable. Refresh LuCI or open setup.txt in the Lucky configuration directory."
+msgstr "无法读取初始化码。请刷新 LuCI 或打开 Lucky 配置目录中的 setup.txt。"

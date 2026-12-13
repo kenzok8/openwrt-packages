@@ -23,7 +23,8 @@ function M.validate(content, allowlist)
  local count = 0
  for line in (content .. "\n"):gmatch("([^\n]*)\n") do
   count = count + 1; line = line:match("^%s*(.-)%s*$")
-  if line ~= "" and not (allowlist and line:sub(1, 1) == "#") then
+  if not allowlist then line = line:match("^[^#]*"):gsub("%s+$", "") end
+  if line ~= "" and not (allowlist and line:sub(1, 1) == "#") and not (not allowlist and line == "@default") then
    local address, prefix = line:match("^([^/]+)/(%d+)$")
    address = address or line
    local parsed = not address:find("[%%/%s]", 1) and ip.new(address)
@@ -34,7 +35,9 @@ function M.validate(content, allowlist)
     end
    end
    if allowlist and prefix then valid = false end
-   if prefix and tonumber(prefix) > (address:find(":", 1, true) and 128 or 32) then valid = false end
+   if prefix and (#prefix > 3 or prefix:match("^0%d") or
+       tonumber(prefix) > (address:find(":", 1, true) and 128 or 32)) then valid = false end
+   if prefix and parsed and parsed:is6mapped4() then valid = false end
    must(valid, "Invalid IP or network at line " .. count)
   end
  end

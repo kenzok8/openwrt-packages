@@ -35,9 +35,10 @@ end
 local rpc_operations = {
 	["/usr/libexec/lucky-call"] = { info = 1, base = 1, status = 1, arch = 1,
 		service = 2, ["set-port"] = 2, ["set-safe-url"] = 2,
-		["set-internet"] = 2, ["reset-auth"] = 1 },
+		["set-internet"] = 2, ["reset-auth"] = 1, ["enable-password"] = 1 },
 	[HELPER] = { ["core-status"] = 1, ["core-info"] = 1, ["core-base"] = 1, ["base-invalidate"] = 1,
-		["set-port"] = 2, ["set-safe-url"] = 2, ["set-internet"] = 2, ["reset-auth"] = 1 },
+		["setup-code"] = 1,
+		["set-port"] = 2, ["set-safe-url"] = 2, ["set-internet"] = 2, ["reset-auth"] = 1, ["enable-password"] = 1 },
 	["/usr/libexec/lucky-watchdog"] = { status = 1, enable = 1, disable = 1 },
 	["/usr/libexec/lucky-diagnostics"] = { read = 1 }
 }

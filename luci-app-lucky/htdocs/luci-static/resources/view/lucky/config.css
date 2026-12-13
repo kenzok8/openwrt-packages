@@ -111,6 +111,7 @@
 	background: var(--lucky-soft);
 }
 
+.lucky-page #lucky-setup-code[hidden],
 .lucky-page [role="tabpanel"][hidden] {
 	display: none !important;
 }

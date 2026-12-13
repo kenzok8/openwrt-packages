@@ -17,6 +17,7 @@ var callHelper = rpc.declare({
 	nobatch: true
 });
 var resetInProgress = false;
+var setupReadInProgress = false;
 var actionInProgress = false;
 var refreshInProgress = false;
 var refreshGeneration = 0;
@@ -76,7 +77,7 @@ function refreshCachedMenu() {
 
 function helper(args, program) {
 	var command = program || HELPER;
-	var configUpdate = command === HELPER && [ 'set-port', 'set-safe-url', 'set-internet', 'reset-auth' ].indexOf(args[0]) !== -1;
+	var configUpdate = command === HELPER && [ 'set-port', 'set-safe-url', 'set-internet', 'reset-auth', 'enable-password' ].indexOf(args[0]) !== -1;
 	if (configUpdate) command = '/usr/libexec/lucky-backup';
 	// Stop/write/restart can exceed rpcd's file.exec deadline. Use the same
 	// long-running transport as backup/restore; encode one argv envelope to
@@ -105,6 +106,11 @@ function helper(args, program) {
 				credentials.restarted = false;
 				return JSON.stringify(credentials);
 			}
+			if (args[0] === 'reset-auth' && result.wasRunning === false) {
+				var stopped = parseJSON(result.stdout || '', 'lucky-call reset-auth');
+				stopped.wasRunning = false;
+				return JSON.stringify(stopped);
+			}
 			return (result.stdout || '').trim();
 		}
 		return output;
@@ -128,6 +134,7 @@ function applyBaseConfiguration(base) {
 	var config = base.BaseConfigure || {};
 	var port = Number(config.AdminWebListenPort);
 	state.configReady = true;
+	state.passwordLogin = base.passwordLogin;
 	state.port = Math.floor(port) === port && port >= 1 && port <= 65535 ? port : 16601;
 	state.safeURL = typeof config.SafeURL === 'string' ? config.SafeURL : '';
 	state.allowInternet = typeof config.AllowInternetaccess === 'boolean' ? config.AllowInternetaccess : null;
@@ -142,6 +149,7 @@ function loadState() {
 	state.loading = true;
 	state.error = null;
 	state.core = 'unknown';
+	state.setupPending = false;
 	state.runtimeReady = false;
 	state.configReady = false;
 	state.installed = false;
@@ -161,6 +169,7 @@ function loadState() {
 		if (!core || !core.ok || [ 'ready', 'missing', 'permissions', 'unsafe' ].indexOf(core.status) === -1)
 			throw new Error(core && core.error || _('Unable to inspect core.'));
 		state.core = core.status;
+		state.setupPending = core.setupPending === true;
 		state.installed = core.status === 'ready';
 		updateDashboard(false);
 		return core;
@@ -371,6 +380,12 @@ function updateRuntimeStatus() {
 	updateText('lucky-running', !state.runtimeReady ? (state.loading ? _('Collecting data…') : _('Unable to read service status.')) : (state.running ? _('Running') : _('Stopped')), state.runtimeReady && state.running ? 'success' : '');
 
 	var link = document.getElementById('lucky-admin-link');
+	var setup = document.getElementById('lucky-setup-code');
+	if (setup) {
+		setup.hidden = !(state.setupPending && state.runtimeReady && state.running) ||
+			(typeof L.hasViewPermission === 'function' && !L.hasViewPermission());
+		setup.disabled = setup.hidden || refreshInProgress || actionInProgress || setupReadInProgress || backupInProgress || resetInProgress;
+	}
 	var accessible = state.runtimeReady && state.running && state.configReady && !actionInProgress;
 	if (link) {
 		link.textContent = accessible ? _('Open admin panel') : (state.loading ? _('Collecting data…') : _('Available when the service is running'));
@@ -442,6 +457,11 @@ function updateDashboard(updateInputs) {
 	setDisabled('lucky-save-safe-url', !state.configReady || refreshInProgress);
 	setDisabled('lucky-save-internet', !state.configReady || refreshInProgress);
 	setDisabled('lucky-reset-auth', !state.configReady || refreshInProgress || resetInProgress);
+	var enable = document.getElementById('lucky-enable-password');
+	if (enable) {
+		enable.hidden = !state.configReady || state.passwordLogin !== false;
+		enable.disabled = enable.hidden || refreshInProgress || actionInProgress || resetInProgress || backupInProgress;
+	}
 	setDisabled('lucky-backup', !state.installed || refreshInProgress || resetInProgress || backupInProgress);
 	setDisabled('lucky-restore', !state.installed || refreshInProgress || resetInProgress || backupInProgress);
 	setDisabled('lucky-clear', !state.installed || refreshInProgress || resetInProgress || backupInProgress);
@@ -557,6 +577,7 @@ function coreMaintenance(upload) {
 				if (!core || !core.ok || [ 'ready', 'missing', 'permissions', 'unsafe' ].indexOf(core.status) === -1)
 					throw new Error(core && core.error || _('Unable to inspect core.'));
 				state.core = core.status;
+				state.setupPending = core.setupPending === true;
 				state.installed = core.status === 'ready';
 				if (!state.installed) unavailableCore();
 				else {
@@ -598,9 +619,9 @@ function confirmRestore(info, clearing) {
 				E('pre', { 'class': 'lucky-archive-list' }, names.length ? names.join('\n') : _('None'))
 			]);
 		}
-		ui.showModal(clearing ? _('Clear configuration') : _('Confirm full-directory restore'), [
+		ui.showModal(clearing ? _('Clear configuration') : _('Confirm configuration restore'), [
 			E('p', {}, _('Configuration directory: %s').format(info.directory)),
-			E('p', {}, clearing ? _('This permanently deletes ALL files, including hidden files and subdirectories. Back up first. Lucky will remain stopped after clearing; start it manually to create fresh configuration.') : _('This will stop Lucky and replace ALL files in the saved configuration directory. Files absent from the backup will be deleted. Continue?')),
+			E('p', {}, clearing ? _('This permanently deletes ALL files, including hidden files and subdirectories. Back up first. Lucky will remain stopped after clearing; start it manually to create fresh configuration.') : _('Lucky will stop and replace the listed files. Unlisted business files will be deleted. Migrated systems retain local admin access and identity. Continue?')),
 			files(_('Files to delete'), info.removed),
 			clearing ? '' : files(_('Files to replace'), info.replaced),
 			clearing ? '' : files(_('Files to create'), info.added),
@@ -617,7 +638,7 @@ function configurationArchive(restore) {
 	var clearing = restore === 'clear';
 	if (backupInProgress || refreshInProgress || resetInProgress)
 		return Promise.resolve();
-	if (!restore && !window.confirm(_('Lucky will be stopped while creating the backup. Continue?')))
+	if (!restore && !window.confirm(_('Lucky will stop during backup. Legacy backups may contain administrator credentials. Store the ZIP securely. Continue?')))
 		return Promise.resolve();
 	backupInProgress = true;
 	var token, savedButtons = [];
@@ -672,9 +693,65 @@ function configurationArchive(restore) {
 	});
 }
 
+function showSetupCode() {
+	var button = document.getElementById('lucky-setup-code');
+	if (!button || button.hidden || button.disabled || setupReadInProgress) return Promise.resolve();
+	setupReadInProgress = true;
+	updateRuntimeStatus();
+	// No credentials in the request, dashboard, notifications, URLs or caches.
+	// Both the modern write ACL and legacy root/CSRF endpoint check this call.
+	return callHelper('/usr/libexec/lucky-backup', [ 'setup-code' ]).then(function(response) {
+		if (!response || response.code !== 0) throw new Error();
+		var result = JSON.parse(response.stdout);
+		if (!result || !result.ok || typeof result.setupCode !== 'string' || !/^[0-9a-f]{32}$/.test(result.setupCode))
+			throw new Error();
+		if (button.hidden || !state.setupPending || !state.running) return;
+		var value = E('input', {
+			'id': 'lucky-setup-value', 'type': 'text', 'readonly': true, 'autocomplete': 'off',
+			'aria-label': _('Setup code'), 'class': 'cbi-input-text', 'size': 34
+		});
+		value.value = result.setupCode;
+		var feedback = E('p', { 'role': 'status' });
+		function select() {
+			if (!value.value) return;
+			value.focus();
+			value.select();
+			feedback.textContent = _('Copy the selected code manually.');
+		}
+		function copy() {
+			if (!value.value) return;
+			if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) return select();
+			return navigator.clipboard.writeText(value.value).then(function() {
+				feedback.textContent = _('Setup code copied.');
+			}).catch(select);
+		}
+		function dismiss() {
+			value.value = '';
+			if (document.getElementById('lucky-setup-value') === value) ui.hideModal();
+		}
+		ui.showModal(_('Setup code'), [
+			E('p', {}, _('Paste this code into the Lucky setup wizard. This window closes in one minute.')),
+			value, feedback,
+			E('div', { 'class': 'right' }, [
+				E('button', { 'type': 'button', 'class': 'btn cbi-button cbi-button-action', 'click': copy }, _('Copy code')),
+				E('button', { 'type': 'button', 'class': 'btn cbi-button', 'click': dismiss }, _('Close'))
+			])
+		]);
+		window.setTimeout(dismiss, 60000);
+	}).catch(function() {
+		notifyError(new Error(_('Setup code unavailable. Refresh LuCI or open setup.txt in the Lucky configuration directory.')));
+	}).then(function() {
+		setupReadInProgress = false;
+		updateRuntimeStatus();
+	});
+}
+
 function showResetCredentials(result) {
 	ui.showModal(_('Admin credentials reset'), [
-		E('p', {}, _('Internet access was disabled before the credentials were changed.')),
+		E('p', {}, _('Internet access is off. Two-factor authentication and the selected sign-in methods have been preserved.')),
+		result.passwordLogin === false ? E('p', { 'class': 'alert-message warning' },
+			_('Password sign-in is disabled. After saving your password, close this dialog and choose Enable password sign-in if needed.')) : '',
+		result.wasRunning === false ? E('p', {}, _('Lucky was already stopped and will remain stopped.')) :
 		result.restarted ? '' : E('p', { 'class': 'alert-message warning' },
 			_('Lucky could not restart automatically. Restart it manually after saving this password.')),
 		E('p', {}, [ E('strong', {}, _('Account:')), ' ' + result.account ]),
@@ -780,7 +857,7 @@ function ruleEditor(key, title, description, format) {
    E('button', {'type':'button','id':'lucky-rules-save-' + key,'class':'btn cbi-button cbi-button-save', 'click':function() { return rulesAction(key,true); }}, _('Save file')),
    E('button', {'type':'button','id':'lucky-rules-load-' + key,'class':'btn cbi-button', 'click':function() { return rulesAction(key,false); }}, _('Load / Reload')),
    key === 'localips' ? E('button', {'type':'button','id':'lucky-rules-defaults-' + key,'class':'btn cbi-button','click':function() {
-    document.getElementById('lucky-rules-text-localips').value = '10.0.0.0/8\n172.16.0.0/12\n169.254.0.0/16\n192.168.0.0/16\n'; ruleEditors.localips.dirty = true;
+    document.getElementById('lucky-rules-text-localips').value = '10.0.0.0/8\n172.16.0.0/12\n169.254.0.0/16\n192.168.0.0/16\nfc00::/7\nfe80::/10\n'; ruleEditors.localips.dirty = true;
    }}, _('Fill default networks')) : ''
   ]),
   E('p', {'id':'lucky-rules-status-' + key,'class':'lucky-hint','role':'status','aria-live':'polite'}),
@@ -961,6 +1038,10 @@ function renderPage(formNode) {
 				'tabindex': '-1'
 			}, _('Available when the service is running')),
 			E('div', { 'id': 'lucky-admin-address', 'class': 'lucky-value' }),
+			E('button', {
+				'class': 'btn cbi-button', 'id': 'lucky-setup-code', 'type': 'button',
+				'hidden': true, 'disabled': true, 'click': showSetupCode
+			}, _('Show setup code')),
 			E('details', { 'class': 'lucky-settings' }, [
 				E('summary', {}, _('Access settings')),
 				E('p', { 'class': 'lucky-hint', 'id': 'lucky-access-hint' }),
@@ -1020,10 +1101,20 @@ function renderPage(formNode) {
 						'id': 'lucky-reset-auth',
 						'type': 'button',
 						'click': function() {
-							if (window.confirm(_('Reset the Lucky admin account and generate a new password?')))
+							if (window.confirm(_('Reset the admin account and password and turn off Internet access? Two-factor authentication is preserved.')))
 								resetCredentials();
 						}
-					}, _('Reset admin credentials'))
+					}, _('Reset admin credentials')),
+					E('button', {
+						'class': 'btn cbi-button cbi-button-action',
+						'id': 'lucky-enable-password',
+						'type': 'button',
+						'hidden': true,
+						'click': function() {
+							if (state.passwordLogin === false && window.confirm(_('Enable password sign-in for the admin panel? Existing access restrictions and two-factor authentication will remain in effect.')))
+								action([ 'enable-password' ], _('Admin access policy saved.'));
+						}
+					}, _('Enable password sign-in'))
 				])
 			])
 		])
@@ -1031,10 +1122,10 @@ function renderPage(formNode) {
 		recoveryPanel()
 		]),
 		E('div', {'id':'lucky-tab-panel-rules','role':'tabpanel','aria-labelledby':'lucky-tab-rules','hidden':true}, [
-			E('p', {'class':'lucky-tab-description'}, _('Included in full-directory backups. One entry per line; limit 64 KiB. Load before editing.')),
+			E('p', {'class':'lucky-tab-description'}, _('Included in configuration backups. One entry per line; limit 64 KiB. Load before editing.')),
 			E('div', {'class':'lucky-rules-layout'}, [
 				ruleEditor('allowlist', _('Absolute IP allowlist'), _('Allow individual IPs before the global blacklist. Requires Lucky 3.1.0 or later.'), _('Absolute IP allowlist, ahead of the global blacklist. Single IP addresses only; # starts a comment line. No CIDR, domains or ports. Only direct peers are matched; login and other protections remain active.')),
-				ruleEditor('localips', _('LAN networks'), _('Define local IPs and networks. A non-empty file replaces the built-in networks.'), _('Custom LAN IPs and CIDR networks replace built-in networks. Do not add public networks unless intended. Fill defaults to restore the standard LAN ranges.'))
+				ruleEditor('localips', _('LAN networks'), _('Define local IPs and networks. A non-empty file replaces the built-in networks.'), _('Use one IPv4, IPv6 or CIDR per line. New cores accept # comments and @default to retain built-in LAN ranges. Only include trusted networks.'))
 			])
 		]),
 		E('div', {'id':'lucky-tab-panel-maintenance','role':'tabpanel','aria-labelledby':'lucky-tab-maintenance','hidden':true}, [
@@ -1050,7 +1141,7 @@ function renderPage(formNode) {
 		]),
 		E('section', { 'class': 'cbi-section lucky-panel lucky-backup-panel', 'aria-label': _('Configuration and backups') }, [
 			panelTitle(_('Configuration and backups')),
-			E('p', { 'class': 'lucky-hint' }, _('Back up every file in the saved configuration directory. Restore replaces the entire directory. Lucky is stopped during the operation and restarted only if it was running.')),
+			E('p', { 'class': 'lucky-hint' }, _('Back up configuration files. On migrated systems, local admin access and credentials stay on this router. Temporary credentials are excluded. Lucky is stopped and only restarted if it was running.')),
 			E('div', { 'class': 'lucky-actions' }, [
 				E('button', { 'type': 'button', 'id': 'lucky-backup', 'class': 'btn cbi-button cbi-button-action',
 					'click': function() { return configurationArchive(false); } }, _('Download backup')),
@@ -1059,7 +1150,7 @@ function renderPage(formNode) {
 			]),
 			E('details', { 'class': 'lucky-format-help' }, [
 				E('summary', {}, _('Backup format and restore requirements')),
-				E('p', { 'class': 'lucky-hint' }, _('Only LuCI full-directory ZIP backups are supported here, not backups exported by the Lucky admin panel. ZIP limit: 64 MiB; up to 10000 entries.')),
+				E('p', { 'class': 'lucky-hint' }, _('Only LuCI configuration ZIP backups are supported here. ZIP limit: 64 MiB; up to 10000 entries.')),
 				E('p', { 'class': 'lucky-hint' }, _('Restore is allowed only into an empty directory or one containing a regular .lkcf file at its root. You will review the file changes before confirming.'))
 			]),
 			E('details', { 'class': 'lucky-settings lucky-config' }, [

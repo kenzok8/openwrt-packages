@@ -35,6 +35,49 @@ function M.valid_path(name)
 	return true
 end
 
+-- Runtime state, recovery journals and raw administrator credentials never
+-- belong to a portable ZIP. Apply the same rule before reading any imported
+-- entry, even when its archive predates the current format.
+function M.protected(name, directory)
+	local path = name:lower():gsub("/$", "")
+	local first = path:match("^[^/]+") or ""
+	local file = path:match("[^/]+$") or ""
+	return (first:sub(1, 1) == "." and (directory or first ~= path)) or
+		file:match("^admin%.toml") or file:match("^%.admin") or file:match("^%.lucky") or
+		file:match("^setup%.txt") or file:match("^setup%-restore%.error%.txt") or file:match("^%.setup") or
+		file:match("^lucky_base%.lkcf[%.~%-]") or
+		file:match("%.token$") or file:match("%.sock$") or file:match("^account%-recovery") or file:match("%-account%-recovery%-authorization%.json$") or
+		file:match("^firewall%-recovery.*%.json$") or file:match("handoff.*%.json$") or file == "authorization.json" or
+		(file == "lucky_base.lkcf" and (name ~= "lucky_base.lkcf" or directory))
+end
+
+-- A missing live file is never evidence of a legacy installation. A draft,
+-- even an empty one, is local state and must never be parsed as live policy.
+function M.admin_recovery_pending(directory, inspect_all)
+	local fs = require "nixio.fs"
+	local live, code = fs.lstat(directory .. "/admin.toml")
+	if live then return false end
+	if code ~= 2 then return true end
+	for _, name in ipairs({ "admin.toml.example", ".admin.example.owner", ".admin.boot",
+		"admin.toml.error.txt", ".admin.error.owner", ".admin-security.state", ".admin.commit", ".admin.next",
+		".admin.base.next", ".admin.before-migration", ".admin.before-migration.owner" }) do
+		local marker, why = fs.lstat(directory .. "/" .. name)
+		if marker or why ~= 2 then return true end
+	end
+	if inspect_all then
+		-- Include renamed drafts and editor backups at archive/upgrade time.
+		-- Keep frequent cache lookups bounded to the well-known names above.
+		local st, why = fs.lstat(directory)
+		if not st then return why ~= 2 end -- first installation has no directory yet
+		if st.type ~= "dir" then return true end
+		for name in fs.dir(directory) do
+			local key = name:lower()
+			if key:match("^admin%.toml") or key:match("^%.admin[%.%-]") then return true end
+		end
+	end
+	return false
+end
+
 function M.inspect(path)
 	local f = assert(io.open(path, "rb"), "Cannot read archive")
 	local ok, result = pcall(function()
@@ -92,6 +135,7 @@ function M.inspect(path)
 				"Inconsistent ZIP headers")
 			next_local = offset + 30 + ln + lx + packed
 			assert(next_local <= central, "Overlapping ZIP entries")
+			assert(not M.protected(key, directory), "Archive contains local authentication or runtime state")
 			entries[#entries + 1] = { name = key, directory = directory, size = unpacked,
 				offset = offset + 30 + ln + lx, crc = uint(h, 17, 4), mode = mode % 512,
 				date = uint(h, 15, 2), time = uint(h, 13, 2) }
@@ -125,6 +169,8 @@ function M.write(directory, output, entries)
 	local ok, err = pcall(function()
 		local central = {}
 		for _, entry in ipairs(entries) do
+			assert(not M.protected(entry.name, entry.directory), "Refusing to archive protected local state")
+			assert(entry.name ~= "lucky_base.lkcf" or entry.source, "Base export must be verified first")
 			local name = entry.name .. (entry.directory and "/" or "")
 			local size = entry.directory and 0 or entry.size
 			local stamp = os.date("*t", entry.mtime)
@@ -135,7 +181,7 @@ function M.write(directory, output, entries)
 			assert(f:write("PK\3\4" .. common .. le(0, 4) .. le(size, 4) .. le(size, 4) .. le(#name, 2) .. le(0, 2) .. name))
 			local crc = 0
 			if not entry.directory then
-				local source = assert(io.open(directory .. "/" .. entry.name, "rb"))
+				local source = assert(io.open(entry.source or (directory .. "/" .. entry.name), "rb"))
 				local copied, failure = pcall(function()
 					local remaining = size
 					while remaining > 0 do
