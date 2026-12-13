@@ -1,0 +1,437 @@
+# Persian (fa) translations for the Vantage access points add-on.
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-vantage-aps\n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: fa\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d days ago"
+msgstr "%d روز پیش"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d h ago"
+msgstr "%d ساعت پیش"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d min ago"
+msgstr "%d دقیقه پیش"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d routers can already read this access point. Revoke one first."
+msgstr "%d روتر هم‌اکنون می‌توانند این نقطه‌ی دسترسی را بخوانند. نخست یکی را لغو کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d s ago"
+msgstr "%d ثانیه پیش"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%s will no longer be able to read this access point, from its next fetch on."
+msgstr "%s از دریافت بعدی‌اش به بعد دیگر نمی‌تواند این نقطه‌ی دسترسی را بخواند."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%s will no longer show on this dashboard. Its access point keeps this router's key until you revoke it there."
+msgstr "%s دیگر روی این داشبورد نمایش داده نمی‌شود. نقطه‌ی دسترسی آن تا وقتی کلید این روتر را آنجا لغو نکنید آن کلید را نگه می‌دارد."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%s, SSH port %d"
+msgstr "%s، پورت SSH %d"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "A Dropbear listener on this device runs a command of its own for every login (ForceCommand in /etc/config/dropbear). The routers below are still let in, and through that listener their keys run that command as root instead of the report. Remove the command, or revoke the routers."
+msgstr "یک شنونده‌ی Dropbear روی این دستگاه برای هر ورود فرمان خودش را اجرا می‌کند (ForceCommand در /etc/config/dropbear). روترهای زیر هنوز پذیرفته می‌شوند و از راه همان شنونده، کلیدهایشان به‌جای گزارش، آن فرمان را با دسترسی root اجرا می‌کند. فرمان را بردارید یا روترها را لغو کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "A router you let in can fetch this device's report (its Wi-Fi networks, clients and wired hosts) over SSH, and nothing else."
+msgstr "روتری که اجازه‌اش را بدهید می‌تواند گزارش این دستگاه (شبکه‌های Wi-Fi، کارخواهان و میزبان‌های سیمی آن) را از راه SSH بگیرد و نه چیز دیگری."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Access point %s, SSH port %d."
+msgstr "نقطه‌ی دسترسی %s، پورت SSH %d."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Access point %s."
+msgstr "نقطه‌ی دسترسی %s."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+#: luci-app-vantage-aps/root/usr/share/luci/menu.d/luci-app-vantage-aps.json
+msgid "Access points"
+msgstr "نقاط دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Access points on this dashboard"
+msgstr "نقاط دسترسی روی این داشبورد"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Add access point"
+msgstr "افزودن نقطه‌ی دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Add an access point"
+msgstr "افزودن یک نقطه‌ی دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Address of the access point"
+msgstr "نشانی نقطه‌ی دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "An access point's SSH must be on and reachable from this device; this page cannot pair one that is not."
+msgstr "SSH نقطه‌ی دسترسی باید روشن و از این دستگاه در دسترس باشد؛ این صفحه نمی‌تواند نقطه‌ای را که این‌گونه نیست جفت کند."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Cancel"
+msgstr "انصراف"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Check the address"
+msgstr "نشانی را بررسی کنید"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Check the reply and the address: the address must be an IPv4 or IPv6 address, without a port."
+msgstr "پاسخ و نشانی را بررسی کنید: نشانی باید یک نشانی IPv4 یا IPv6 باشد، بدون پورت."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Copied"
+msgstr "رونوشت شد"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Copy"
+msgstr "رونوشت"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Copy this access point's reply"
+msgstr "رونوشت پاسخ این نقطه‌ی دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Copy this router's code"
+msgstr "رونوشت کد این روتر"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Could not read the pairing state. Reload the page; if that does not help, reinstall luci-app-vantage-aps."
+msgstr "خواندن وضعیت جفت‌سازی ممکن نشد. صفحه را از نو بار کنید؛ اگر کمکی نکرد، luci-app-vantage-aps را دوباره نصب کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Done"
+msgstr "انجام شد"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Dropbear has no Ed25519 host key yet, so pairing is off. Restarting Dropbear creates one."
+msgstr "Dropbear هنوز کلید میزبان Ed25519 ندارد، پس جفت‌سازی خاموش است. راه‌اندازی دوباره‌ی Dropbear یکی می‌سازد."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Dropbear's settings on this device (root login off, a forced command or its own host key files) keep a router from reading it, so pairing is off."
+msgstr "تنظیمات Dropbear روی این دستگاه (ورود root خاموش، فرمان تحمیلی یا فایل‌های کلید میزبان خودش) مانع خواندنش به‌دست روتر می‌شود، پس جفت‌سازی خاموش است."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Dropbear, the SSH server routers read this device through, is not installed, so pairing is off."
+msgstr "Dropbear، کارساز SSHی که روترها این دستگاه را از راهش می‌خوانند، نصب نیست، پس جفت‌سازی خاموش است."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Dropbear, the SSH server, is not running, so pairing is off. Start it under System → Startup."
+msgstr "Dropbear، کارساز SSH، اجرا نمی‌شود، پس جفت‌سازی خاموش است. آن را از سامانه ← راه‌اندازی روشن کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "For a router you already let in: paste it there, under Add an access point."
+msgstr "برای روتری که پیش‌تر اجازه‌اش را داده‌اید: آن را همان‌جا، در «افزودن یک نقطه‌ی دسترسی» بچسبانید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Getting this router's code…"
+msgstr "در حال گرفتن کد این روتر…"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It answered with another SSH host key than the one paired. If it was reset or reinstalled, remove it and pair it again."
+msgstr "با کلید میزبان SSHی جز کلید جفت‌شده پاسخ داد. اگر بازنشانی یا دوباره نصب شده، برش دارید و دوباره جفتش کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It could not be read."
+msgstr "خوانده نشد."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It did not answer in time."
+msgstr "به‌موقع پاسخ نداد."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It refused this router's key: it was probably revoked there. Pair it again to read it."
+msgstr "کلید این روتر را رد کرد: احتمالاً آنجا لغو شده. برای خواندنش دوباره جفتش کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It sent a report this router cannot read. Update Vantage on it."
+msgstr "گزارشی فرستاد که این روتر نمی‌تواند بخواند. Vantage را روی آن به‌روز کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Its SSH key"
+msgstr "کلید SSH آن"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Let a router read this access point"
+msgstr "اجازه دادن به یک روتر برای خواندن این نقطه‌ی دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Let the router read"
+msgstr "اجازه دادن به روتر برای خواندن"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "No access points yet. Add one to see its clients on this dashboard."
+msgstr "هنوز نقطه‌ی دسترسی‌ای نیست. یکی بیفزایید تا کارخواهانش را روی این داشبورد ببینید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "No live state"
+msgstr "بی‌وضعیت زنده"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "No router can read this access point."
+msgstr "هیچ روتری نمی‌تواند این نقطه‌ی دسترسی را بخواند."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Not known while this device's SSH keys cannot be read."
+msgstr "تا وقتی کلیدهای SSH این دستگاه خوانده نشوند دانسته نیست."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Not known while this router's list of access points (/etc/vantage/aps.json) cannot be read."
+msgstr "تا وقتی فهرست نقاط دسترسی این روتر (/etc/vantage/aps.json) خوانده نشود دانسته نیست."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Not reporting"
+msgstr "گزارشی نمی‌فرستد"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Offline"
+msgstr "آفلاین"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Offline, last report %s"
+msgstr "آفلاین، آخرین گزارش %s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "On the access point, open Network → Access points and paste it under “Let a router read this access point”."
+msgstr "روی نقطه‌ی دسترسی، شبکه ← نقاط دسترسی را باز کنید و آن را زیر «اجازه دادن به یک روتر برای خواندن این نقطه‌ی دسترسی» بچسبانید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Pair access points with a router so its dashboard shows their Wi-Fi and wired clients. Both need Vantage; nothing is shared until a code is pasted on each."
+msgstr "نقاط دسترسی را با یک روتر جفت کنید تا داشبوردش کارخواهان Wi-Fi و سیمی آن‌ها را نشان دهد. هر دو باید Vantage داشته باشند؛ تا وقتی یک کد روی هرکدام چسبانده نشود چیزی به اشتراک گذاشته نمی‌شود."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Paired access points"
+msgstr "نقاط دسترسی جفت‌شده"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Paste it on the router, in the form that showed its code."
+msgstr "آن را روی روتر، در همان فرمی که کدش را نشان داد بچسبانید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Paste the access point's reply"
+msgstr "پاسخ نقطه‌ی دسترسی را بچسبانید"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Paste the router's code"
+msgstr "کد روتر را بچسبانید"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Remove"
+msgstr "برداشتن"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Remove %s"
+msgstr "برداشتن %s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Remove access point"
+msgstr "برداشتن نقطه‌ی دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Reporting"
+msgstr "در حال گزارش‌دهی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Reporting, %s"
+msgstr "در حال گزارش‌دهی، %s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Revoke"
+msgstr "ابطال"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Revoke %s"
+msgstr "ابطال %s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Revoke router"
+msgstr "ابطال روتر"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Router %s."
+msgstr "روتر %s."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Routers that can read this access point"
+msgstr "روترهایی که می‌توانند این نقطه‌ی دسترسی را بخوانند"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "SSH on this device is not ready for pairing."
+msgstr "SSH این دستگاه برای جفت‌سازی آماده نیست."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Select and copy it"
+msgstr "انتخابش کنید و رونوشت بگیرید"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Show this access point's reply again"
+msgstr "دوباره نشان دادن پاسخ این نقطه‌ی دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "That is not a router's code. Copy the whole line from the router, starting with vantage-router."
+msgstr "این کد یک روتر نیست. تمام خط را از روتر رونوشت کنید، همان که با vantage-router شروع می‌شود."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "That is not an access point's reply. Copy the whole line from the access point, starting with vantage-ap."
+msgstr "این پاسخ یک نقطه‌ی دسترسی نیست. تمام خط را از نقطه‌ی دسترسی رونوشت کنید، همان که با vantage-ap شروع می‌شود."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "That is this device's own reply. Paste the reply of the access point you want to add."
+msgstr "این پاسخ خودِ این دستگاه است. پاسخ نقطه‌ی دسترسی‌ای را که می‌خواهید بیفزایید بچسبانید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The access point could not be added."
+msgstr "نقطه‌ی دسترسی افزوده نشد."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The access point is removed, but this device could not shut down the service that read it. Try again."
+msgstr "نقطه‌ی دسترسی برداشته شد، اما این دستگاه نتوانست سرویسی را که آن را می‌خواند متوقف کند. دوباره تلاش کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The access point is saved, but this device could not set up the service that reads it. Try again."
+msgstr "نقطه‌ی دسترسی ذخیره شد، اما این دستگاه نتوانست سرویسی را که آن را می‌خواند برپا کند. دوباره تلاش کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The access point's reply"
+msgstr "پاسخ نقطه‌ی دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The device did not do it. Reload the page and try again."
+msgstr "دستگاه این کار را نکرد. صفحه را از نو بار کنید و دوباره تلاش کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The network it was paired on: this router looks for it there when its address changes"
+msgstr "شبکه‌ای که رویش جفت شده: این روتر وقتی نشانی‌اش عوض شود آنجا دنبالش می‌گردد"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The request failed: %s"
+msgstr "درخواست ناکام ماند: %s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The router could not be let in."
+msgstr "به روتر اجازه داده نشد."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The router shows it under Network → Access points → Add an access point."
+msgstr "روتر آن را زیر شبکه ← نقاط دسترسی ← افزودن یک نقطه‌ی دسترسی نشان می‌دهد."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The router's code"
+msgstr "کد روتر"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This access point is already on this dashboard."
+msgstr "این نقطه‌ی دسترسی هم‌اکنون روی این داشبورد است."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This access point's reply"
+msgstr "پاسخ این نقطه‌ی دسترسی"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This dashboard already reads %d access points. Remove one first."
+msgstr "این داشبورد هم‌اکنون %d نقطه‌ی دسترسی را می‌خواند. نخست یکی را بردارید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device could not make its SSH key. Try again."
+msgstr "این دستگاه نتوانست کلید SSHش را بسازد. دوباره تلاش کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device could not save the access point. Try again."
+msgstr "این دستگاه نتوانست نقطه‌ی دسترسی را ذخیره کند. دوباره تلاش کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device could not save the change. Try again."
+msgstr "این دستگاه نتوانست تغییر را ذخیره کند. دوباره تلاش کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device could not update its SSH keys. Try again."
+msgstr "این دستگاه نتوانست کلیدهای SSHش را به‌روز کند. دوباره تلاش کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device has no IPv4 address on its lan interface for a router to reach it at, so pairing is off."
+msgstr "این دستگاه روی واسط lan خود نشانی IPv4 ندارد تا روتری از آن راه به آن برسد، پس جفت‌سازی خاموش است."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device has no SSH client (dbclient), so it cannot read access points."
+msgstr "این دستگاه کارخواه SSH (dbclient) ندارد، پس نمی‌تواند نقاط دسترسی را بخواند."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device reads each access point over SSH and shows it on its dashboard."
+msgstr "این دستگاه هر نقطه‌ی دسترسی را از راه SSH می‌خواند و روی داشبوردش نشان می‌دهد."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device's Dropbear ignores key restrictions; letting a router in would give it full access, so pairing is off."
+msgstr "Dropbear این دستگاه محدودیت‌های کلید را نادیده می‌گیرد؛ اجازه دادن به روتر به آن دسترسی کامل می‌داد، پس جفت‌سازی خاموش است."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device's SSH keys (/etc/dropbear/authorized_keys) cannot be read, or are larger than 256 KiB. Which routers can read this device is not known, so pairing is off."
+msgstr "کلیدهای SSH این دستگاه (/etc/dropbear/authorized_keys) یا خوانده نمی‌شوند یا بزرگ‌تر از 256 KiB هستند. معلوم نیست کدام روترها می‌توانند این دستگاه را بخوانند، پس جفت‌سازی خاموش است."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This does not look like an access point's reply yet."
+msgstr "این هنوز شبیه پاسخ یک نقطه‌ی دسترسی نیست."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This is a router's code: paste it on the access point instead."
+msgstr "این کد یک روتر است: به‌جایش آن را روی نقطه‌ی دسترسی بچسبانید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This is an access point's reply: paste it on the router instead."
+msgstr "این پاسخ یک نقطه‌ی دسترسی است: به‌جایش آن را روی روتر بچسبانید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This router cannot connect to it. Check that it is on and that its SSH port is reachable from here."
+msgstr "این روتر نمی‌تواند به آن وصل شود. بررسی کنید که روشن است و پورت SSHش از اینجا در دسترس است."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This router has no key yet. Close this form and open it again to make one."
+msgstr "این روتر هنوز کلیدی ندارد. این فرم را ببندید و از نو باز کنید تا یکی ساخته شود."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This router's code"
+msgstr "کد این روتر"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This router's key is already in this device's SSH keys, added by hand. Remove it under System → Administration → SSH-Keys first."
+msgstr "کلید این روتر هم‌اکنون، دستی افزوده، در کلیدهای SSH این دستگاه هست. نخست آن را از سامانه ← مدیریت ← کلیدهای SSH بردارید."
+
+#: luci-app-vantage-aps/root/usr/share/rpcd/acl.d/luci-app-vantage-aps.json
+msgid "Vantage access points: pair this device with others over SSH (luci.vantage.pair). As a router: creates this device's own SSH key for reading access points, keeps the paired ones in /etc/vantage and starts the collector service. As an access point: adds or removes a router's key in /etc/dropbear/authorized_keys, limited to the read-only report command. Whoever holds this group can let a router read this device: give it to administrators only"
+msgstr "نقاط دسترسی Vantage: جفت کردن این دستگاه با دیگران از راه SSH (luci.vantage.pair). به‌عنوان روتر: کلید SSH خود این دستگاه را برای خواندن نقاط دسترسی می‌سازد، جفت‌شده‌ها را در /etc/vantage نگه می‌دارد و سرویس گردآورنده را شروع می‌کند. به‌عنوان نقطه‌ی دسترسی: کلید یک روتر را در /etc/dropbear/authorized_keys می‌افزاید یا برمی‌دارد، محدود به فرمان گزارشِ فقط‌خواندنی. هرکه این گروه را داشته باشد می‌تواند به روتری اجازه دهد این دستگاه را بخواند: تنها به مدیران بدهید"
+
+#: luci-app-vantage-aps/root/usr/share/rpcd/acl.d/luci-app-vantage-aps.json
+msgid "Vantage dashboard: the access points this router is paired with (vantage.collector report: their SSIDs, stations and wired hosts). Whoever holds this group sees the clients of those access points, and each call makes the router's collector log in to them over SSH for their read-only report. Not part of the dashboard's own group: grant it with luci-app-vantage to a login that may see the access points too"
+msgstr "داشبورد Vantage: نقاط دسترسی‌ای که این روتر با آن‌ها جفت شده است (vantage.collector report: SSIDها، ایستگاه‌ها و میزبان‌های سیمی آن‌ها). هرکه این گروه را داشته باشد کارخواهان آن نقاط دسترسی را می‌بیند و هر فراخوانی باعث می‌شود گردآورنده‌ی روتر از راه SSH در آن‌ها وارد شود و گزارش فقط‌خواندنی‌شان را بگیرد. بخشی از گروه خود داشبورد نیست: برای ورودی‌ای که مجاز است نقاط دسترسی را هم ببیند، آن را همراه luci-app-vantage بدهید"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Vantage's access point add-on is not installed on it. Install luci-app-vantage-aps there again."
+msgstr "افزونه‌ی نقاط دسترسی Vantage روی آن نصب نیست. luci-app-vantage-aps را دوباره آنجا نصب کنید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Waiting for its first report"
+msgstr "در انتظار نخستین گزارشش"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Where this router reaches it. Change it only if the access point's own address is not reachable from here."
+msgstr "جایی که این روتر به آن می‌رسد. فقط اگر نشانی خودِ نقطه‌ی دسترسی از اینجا در دسترس نیست تغییرش دهید."
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "network %s"
+msgstr "شبکه‌ی %s"
