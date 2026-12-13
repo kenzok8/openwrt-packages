@@ -31,7 +31,7 @@
 		if (!length(wallpapers) && wp_mode == 'custom' && match(wp_custom_url, /^https?:\/\//)) {
 			push(wallpapers, { url: wp_custom_url, title: '自定义壁纸', dynamic: true });
 		} else if (!length(wallpapers) && wp_mode != 'local') {
-			let raw_wp = fs.readfile('/tmp/maofan-wallpapers.json');
+			let raw_wp = fs.readfile('/tmp/maofan-wallpapers.json') ?? fs.readfile('/etc/maofan/wallpapers-cache.json');
 			if (raw_wp) {
 				try {
 					let parsed_wp = json(raw_wp);
@@ -68,7 +68,7 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-		<title>{{ brand_title }} - 登录</title>
+		<title>{{ entityencode(brand_title, true) }} - 登录</title>
 		<link rel="icon" href="{{ media }}/cat-logo.svg" type="image/svg+xml">
 		<script>
 			(function() {
@@ -79,7 +79,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="{{ media }}/login.css?v=1.2.0-1">
+		<link rel="stylesheet" href="{{ media }}/login.css?v=1.3.0-1">
 	</head>
 	<body class="mf-login-body" data-gradient="0">
 		<div class="mf-login-bg" aria-hidden="true">
@@ -95,14 +95,14 @@
 			<section class="mf-login-card" aria-label="路由器管理登录">
 				<header class="mf-login-head">
 					<div class="mf-login-brand">
-						<div class="mf-login-wordmark" title="{{ brand_title }} · 猫点饭主题">
-							<span class="mf-login-brand-name">{{ brand_title }}</span>
+						<div class="mf-login-wordmark" title="{{ entityencode(brand_title, true) }} · 猫点饭主题">
+							<span class="mf-login-brand-name">{{ entityencode(brand_title, true) }}</span>
 							<span class="mf-login-pill" aria-hidden="true">
 								<img class="mf-login-cat" src="{{ media }}/cat-logo.svg" alt="">
 							</span>
 						</div>
 						{% if (model): %}
-							<div class="mf-login-model">{{ model }}</div>
+							<div class="mf-login-model">{{ entityencode(model, true) }}</div>
 						{% endif %}
 					</div>
 					<div id="mf-login-mode" class="mf-mode-switch" role="group" aria-label="深浅模式切换">

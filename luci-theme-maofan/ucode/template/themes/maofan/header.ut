@@ -45,7 +45,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="{{ media }}/cascade.css?v=1.2.0-3">
+		<link rel="stylesheet" href="{{ media }}/cascade.css?v=1.3.0-1">
 		
 		<link rel="icon" href="{{ media }}/cat-logo.svg" type="image/svg+xml">
 		{% if (node?.css): %}
@@ -61,9 +61,9 @@
 	<body class="lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}">
 		{% if (!blank_page): %}
 		<header>
-			<a class="brand mf-brand-wordmark" href="{{ dispatcher.build_url('admin/dashboard') }}" title="{{ brand_title }} · 猫点饭主题">
+			<a class="brand mf-brand-wordmark" href="{{ dispatcher.build_url('admin/dashboard') }}" title="{{ entityencode(brand_title, true) }} · 猫点饭主题">
 				<span class="mf-brand-wrap">
-					<span class="mf-brand-name">{{ brand_title }}</span>
+					<span class="mf-brand-name">{{ entityencode(brand_title, true) }}</span>
 					<span class="mf-brand-pill" aria-hidden="true">
 						<img class="mf-brand-cat" src="{{ media }}/cat-logo.svg" alt="">
 					</span>
