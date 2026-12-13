@@ -51,9 +51,24 @@ if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) {
 	exit(0);
 }
 
+function utf8_truncate(s, max_chars) {
+	if (type(s) != 'string' || !length(s))
+		return '';
+	let len = length(s);
+	let i = 0, chars = 0;
+	while (i < len && chars < max_chars) {
+		let b = ord(s, i);
+		let step = (b & 0x80) == 0 ? 1 : ((b & 0xE0) == 0xC0 ? 2 : ((b & 0xF0) == 0xE0 ? 3 : ((b & 0xF8) == 0xF0 ? 4 : 1)));
+		if (i + step > len)
+			break;
+		i += step;
+		chars++;
+	}
+	return substr(s, 0, i);
+}
+
 let name = type(req.name) == 'string' ? trim(replace(req.name, /[[:cntrl:]]/g, '')) : '';
-if (length(name) > 48)
-	name = substr(name, 0, 48);
+name = utf8_truncate(name, 48);
 
 let icon = type(req.icon) == 'string' ? lc(trim(req.icon)) : 'auto';
 if (!ALLOWED_ICONS[icon])

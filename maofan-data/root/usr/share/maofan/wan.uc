@@ -233,6 +233,16 @@ function is_v6_companion(st, candidate_set, by_name) {
 	return false;
 }
 
+function has_no_device_error(st) {
+	if (!st || type(st.errors) != 'array')
+		return false;
+	for (let err in st.errors) {
+		if (err?.code == 'NO_DEVICE')
+			return true;
+	}
+	return false;
+}
+
 function is_aux_wan_member(st, active_uplinks) {
 	if (!st || !st.interface)
 		return false;
@@ -241,6 +251,15 @@ function is_aux_wan_member(st, active_uplinks) {
 	// Pure L2 / unmanaged interfaces (e.g. IPTV VLAN) are never Internet uplinks
 	if (proto == 'none')
 		return true;
+
+	// Hide unplugged hotplug/USB/cellular backup WANs (e.g. pre-configured usbwan with no usb0)
+	// when another real uplink exists; they reappear automatically once hardware is attached.
+	if (length(active_uplinks) > 0 && !st.up && (st.available === false || has_no_device_error(st))) {
+		for (let u in active_uplinks) {
+			if (u.interface != st.interface && (u.up || u.available !== false))
+				return true;
+		}
+	}
 
 	let has_def = has_default_route(st);
 	let is_dial = (proto == 'pppoe' || proto == 'wwan' || proto == 'qmi' || proto == 'mbim' || proto == 'ncm' || proto == '3g' || proto == 'lte');
@@ -343,13 +362,32 @@ function resolve_wans(cfg_wan, dump_list, fw_zones, opts) {
 	}
 
 	let raw_candidates = [];
+	let seen_cand = {};
 	for (let n in wan_zone_nets) {
-		if (!lan_nets[n] && by_name[n])
+		if (!lan_nets[n] && by_name[n] && !seen_cand[n]) {
+			seen_cand[n] = true;
 			push(raw_candidates, n);
+		}
+	}
+
+	// Always include any active non-LAN interface that owns a default route
+	// (e.g. USB tethering / cellular interfaces added outside the firewall 'wan' zone, #37).
+	for (let item in list) {
+		let name = item?.interface;
+		if (type(name) != 'string' || !length(name) || seen_cand[name])
+			continue;
+		if (name == 'loopback' || name == 'lan' || lan_nets[name])
+			continue;
+		let dev = lc(item.l3_device ?? item.device ?? '');
+		if (dev == 'lo' || match(dev, /^(br-|docker)/))
+			continue;
+		if (item.up == true && has_default_route(item)) {
+			seen_cand[name] = true;
+			push(raw_candidates, name);
+		}
 	}
 
 	if (!length(raw_candidates)) {
-		let seen_cand = {};
 		for (let item in list) {
 			let name = item?.interface;
 			if (type(name) != 'string' || !length(name))
@@ -408,6 +446,8 @@ function resolve_wans(cfg_wan, dump_list, fw_zones, opts) {
 	} else if (length(parsed.names) == 1 && parsed.names[0] == 'wan') {
 		// Seamless upgrade for legacy default option wan 'wan'
 		if (!by_name['wan']) {
+			selected_names = auto_names;
+		} else if (!by_name['wan'].up && length(auto_names) > 0) {
 			selected_names = auto_names;
 		} else if (length(auto_names) > 1 && ('wan' in auto_names)) {
 			selected_names = auto_names;

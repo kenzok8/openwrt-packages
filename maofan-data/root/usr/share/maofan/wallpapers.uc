@@ -3,6 +3,9 @@ import * as fs from 'fs';
 
 const OUT_PATH = '/tmp/maofan-wallpapers.json';
 const TMP_PATH = '/tmp/maofan-wallpapers.json.new';
+const FLASH_DIR = '/etc/maofan';
+const FLASH_PATH = '/etc/maofan/wallpapers-cache.json';
+const FLASH_TMP = '/etc/maofan/wallpapers-cache.json.new';
 const BING_API = 'https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN';
 
 function fetch_text(url) {
@@ -71,8 +74,27 @@ let payload = {
 	items: items
 };
 
-if (fs.writefile(TMP_PATH, sprintf('%J', payload))) {
+let json_body = sprintf('%J', payload);
+if (fs.writefile(TMP_PATH, json_body)) {
 	fs.rename(TMP_PATH, OUT_PATH);
+	// Persist a tiny fallback copy to flash only when the wallpaper URL list changes
+	// (at most ~1 write/day) so login wallpapers show immediately after a reboot (#29).
+	let prev_items_sig = '';
+	let prev_raw = fs.readfile(FLASH_PATH);
+	if (prev_raw) {
+		try {
+			let prev_parsed = json(prev_raw);
+			if (type(prev_parsed?.items) == 'array')
+				prev_items_sig = sprintf('%J', prev_parsed.items);
+		} catch (e) {}
+	}
+	let next_items_sig = sprintf('%J', items);
+	if (next_items_sig != prev_items_sig) {
+		if (!fs.access(FLASH_DIR))
+			fs.mkdir(FLASH_DIR, 0o755);
+		if (fs.writefile(FLASH_TMP, json_body))
+			fs.rename(FLASH_TMP, FLASH_PATH);
+	}
 	exit(0);
 }
 exit(1);

@@ -65,11 +65,20 @@ function canon_ip(raw) {
 	if (type(raw) != 'string')
 		return '';
 	let s = trim(raw);
-	if (!length(s))
+	let slen = length(s);
+	if (!slen)
 		return '';
-	if (index(s, ':') >= 0)
-		return expand_ipv6(s) ?? lc(s);
-	return s;
+	if (index(s, ':') < 0)
+		return s;
+	// Fast path for already-canonical 39-char expanded lowercase IPv6 (e.g. /proc/net/nf_conntrack)
+	if (slen == 39 &&
+		substr(s, 4, 1) == ':' && substr(s, 9, 1) == ':' &&
+		substr(s, 14, 1) == ':' && substr(s, 19, 1) == ':' &&
+		substr(s, 24, 1) == ':' && substr(s, 29, 1) == ':' &&
+		substr(s, 34, 1) == ':' &&
+		match(s, /^[0-9a-f]{4}(:[0-9a-f]{4}){7}$/))
+		return s;
+	return expand_ipv6(s) ?? lc(s);
 }
 
 function compress_ipv6(raw) {

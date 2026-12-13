@@ -23,6 +23,22 @@ try {
 if (type(req) != 'object')
 	reply({ ok: false, error: '请求参数无效' });
 
+function utf8_truncate(s, max_chars) {
+	if (type(s) != 'string' || !length(s))
+		return '';
+	let len = length(s);
+	let i = 0, chars = 0;
+	while (i < len && chars < max_chars) {
+		let b = ord(s, i);
+		let step = (b & 0x80) == 0 ? 1 : ((b & 0xE0) == 0xC0 ? 2 : ((b & 0xF0) == 0xE0 ? 3 : ((b & 0xF8) == 0xF0 ? 4 : 1)));
+		if (i + step > len)
+			break;
+		i += step;
+		chars++;
+	}
+	return substr(s, 0, i);
+}
+
 // Validate wan setting: 'auto' or comma/space-separated interface names
 let raw_wan = trim('' + (req.wan ?? 'auto'));
 let wan_val = 'auto';
@@ -33,7 +49,7 @@ if (length(raw_wan) && lc(raw_wan) != 'auto') {
 	for (let p in parts) {
 		if (!length(p))
 			continue;
-		if (!match(p, /^[A-Za-z0-9_]{1,32}$/))
+		if (!match(p, /^[A-Za-z0-9_-]{1,32}$/))
 			reply({ ok: false, error: '接口名称不合法：' + p });
 		if (!seen[p]) {
 			seen[p] = true;
@@ -56,11 +72,10 @@ let temp_layout = lc(trim('' + (req.temp_layout ?? 'grid')));
 if (temp_layout != 'stack')
 	temp_layout = 'grid';
 
-// Validate brand_title (plain text, max 32 chars, no control chars)
+// Validate brand_title (plain text, max 48 UTF-8 chars, no control chars or angle brackets)
 let raw_brand = trim('' + (req.brand_title ?? ''));
-raw_brand = replace(raw_brand, /[\r\n\t<>]/g, '');
-if (length(raw_brand) > 48)
-	raw_brand = substr(raw_brand, 0, 48);
+raw_brand = replace(raw_brand, /[[:cntrl:]<>]/g, '');
+raw_brand = utf8_truncate(raw_brand, 48);
 
 // Validate wallpaper_mode
 let wp_mode = lc(trim('' + (req.wallpaper_mode ?? 'bing')));
