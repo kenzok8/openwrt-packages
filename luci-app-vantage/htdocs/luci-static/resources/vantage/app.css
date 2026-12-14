@@ -592,14 +592,15 @@ html[data-darkmode="true"] .vt-app {
 	background: color-mix(in oklab, var(--vt-oc) 16%, transparent);
 }
 /* the ring always pulses, or it reads as stuck: slowly and softly while
-   all is fine, at the full rate when something needs attention */
+   all is fine, at the full rate when something needs attention. steps():
+   20 a second (a step every 50 ms), not a frame per display refresh */
 .vt-app .vt-orb::after {
 	content: ""; position: absolute; inset: 0; border-radius: 50%;
 	border: .125rem solid var(--vt-oc); opacity: .35;
-	animation: vt-ring-soft 5s ease-out infinite;
+	animation: vt-ring-soft 5s steps(100, jump-end) infinite;
 	will-change: transform, opacity;
 }
-.vt-app .vt-orb-warn::after, .vt-app .vt-orb-err::after { animation: vt-ring 2.6s ease-out infinite; }
+.vt-app .vt-orb-warn::after, .vt-app .vt-orb-err::after { animation: vt-ring 2.6s steps(52, jump-end) infinite; }
 /* paused, or another window has the focus (overview.js setMotion): the
    ring stands still */
 .vt-app.vt-still .vt-orb::after { animation: none; }
@@ -636,8 +637,10 @@ html[data-darkmode="true"] .vt-app {
 }
 .vt-app .vt-live-paused .vt-live-beat { --vt-beat-c: var(--vt-text-3); }
 .vt-app .vt-live-err .vt-live-beat { --vt-beat-c: var(--vt-warn); }
-.vt-app .vt-live-ok .vt-live-beat::after { animation: vt-beat-soft 5s ease-out infinite; }
-.vt-app .vt-live-err .vt-live-beat::after { animation: vt-beat 2s ease-out infinite; }
+/* CSS steps() applies per keyframe segment: vt-beat moves from 0% to 70%
+   and rests through 100%, so 70 and 28 steps keep 50 ms (20 Hz) per step */
+.vt-app .vt-live-ok .vt-live-beat::after { animation: vt-beat-soft 5s steps(70, jump-end) infinite; }
+.vt-app .vt-live-err .vt-live-beat::after { animation: vt-beat 2s steps(28, jump-end) infinite; }
 .vt-app.vt-still .vt-live-beat::after { animation: none; }
 /* the client drawer's "Don't warn about its signal" (#110) */
 .vt-app .vt-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 var(--vt-sp-3); font-size: var(--vt-fs-sm); color: var(--vt-text-2); }
@@ -787,9 +790,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-fwire { opacity: 0; transition: opacity .4s; }
 .vt-app .vt-fwire-on { opacity: .95; }
 /* a 1.5 px dash with round caps of the 2.4 px stroke, centred on its point */
-/* will-change: the dots and the pulses keep their compositor layers while
-   their animations stand paused between the clock's ticks (overview.js
-   stepMotion), so each tick is a transform update, not a repaint */
+/* will-change: the dot keeps its compositor layer, so each step of its
+   animation is a transform update, not a repaint */
 .vt-app .vt-fdot { position: absolute; left: -.121875rem; top: -.075rem; width: .24375rem; height: .15rem; border-radius: .075rem; background: var(--vt-accent-line); will-change: transform; }
 .vt-app .vt-fwire-3 .vt-fdot { left: -.140625rem; top: -.09375rem; width: .28125rem; height: .1875rem; border-radius: .09375rem; }
 

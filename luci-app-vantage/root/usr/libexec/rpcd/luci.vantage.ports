@@ -122,12 +122,19 @@ const RE_LINE = /^ +(.+): ([0-9]{1,18})$/;
 const RE_MIB = /^([A-Za-z0-9_]+) *: ([0-9]{1,18})( \(.*\))?$/;
 const RE_MIB_ERR = /^[A-Za-z0-9_]+ *: error$/;       // rtl8366_smi.c, for a counter it could not read this time
 
+// The four software counters Linux's DSA core (net/dsa/user.c) puts first
+// in ethtool -S output, before the switch driver's own hardware MIB counters.
+// Skipping them keeps a driver whose own TX counter is also named tx_bytes
+// (Qualcomm IPQ60xx / PPE, #266) from colliding with the core's.
+const DSA_CORE = [ 'tx_packets', 'tx_bytes', 'rx_packets', 'rx_bytes' ];
+
 // [ received, sent ]: the names switch drivers give their ports' byte
 // counters, as Linux 6.6 has them. Not the four the DSA core puts first
 // for every driver (rx_bytes, tx_bytes, ...): those are the kernel's own.
 const COUNTERS = [
 	[ 'RxBytes', 'TxBytes' ],             // mt7530: MT7530, MT7531, MT7988 (until Linux 6.16)
 	[ 'RxGoodByte', 'TxByte' ],           // qca8k: QCA8337, QCA8327
+	[ 'rx_good_bytes', 'tx_bytes' ],      // qca_ppe / ipq60xx: Qualcomm PPE (#266)
 	[ 'in_good_octets', 'out_octets' ],   // mv88e6xxx: Marvell
 	[ 'RxOctets', 'TxOctets' ],           // b53, bcm_sf2: Broadcom
 	[ 'RxGoodBytes', 'TxGoodBytes' ],     // lantiq_gswip
@@ -189,12 +196,28 @@ function pair(seen, table) {
 
 // one port's counters from what ethtool printed
 function parse(text) {
-	let lines = split(text, '\n'), seen = {};
+	let lines = split(text, '\n'), seen = {}, first = 1;
 
 	if (lines[0] != 'NIC statistics:')
 		return { error: 'failed' };
 
-	for (let i = 1; i < length(lines); i++) {
+	if (length(lines) >= 5) {
+		let core = true;
+
+		for (let i = 0; i < 4; i++) {
+			let m = match(lines[1 + i], RE_LINE);
+
+			if (!m || m[1] != DSA_CORE[i]) {
+				core = false;
+				break;
+			}
+		}
+
+		if (core)
+			first = 5;
+	}
+
+	for (let i = first; i < length(lines); i++) {
 		let m = match(lines[i], RE_LINE);
 
 		// a name printed twice is no counter

@@ -14,6 +14,15 @@
 
 var NETS_SHOWN = kit.NETS_SHOWN;
 var STEP_DOTS = kit.STEP_DOTS;
+/* a dot moves in steps this long (ms of wall time, at its wire's speed):
+   smooth, the browser would draw a frame for every display refresh, sixty
+   a second, however slow the dot; the pulses in app.css do the same */
+var DOT_STEP_MS = 50;
+
+/* a dot's easing: steps of DOT_STEP_MS of wall time, at its wire's rate */
+function dotEasing(dur, rate) {
+	return 'steps(' + Math.max(2, Math.round(dur / rate / DOT_STEP_MS)) + ', jump-end)';
+}
 var icon = kit.icon;
 var svgRoot = kit.svgRoot;
 var svgPath = kit.svgPath;
@@ -962,7 +971,14 @@ var METHODS = {
 		if (on) {
 			if (g.offTimer) { window.clearTimeout(g.offTimer); g.offTimer = null; }
 			if (g.dotsFor !== g.d) this.buildDots(g, speed);
-			else if (g.speed !== speed) g.anims.forEach(function(a) { a.playbackRate = wires.rate(speed); });
+			else if (g.speed !== speed) {
+				/* the steps follow the speed: one every DOT_STEP_MS of wall time */
+				var rate = wires.rate(speed), easing = dotEasing(wires.trip(g.len), rate);
+				g.anims.forEach(function(a) {
+					a.playbackRate = rate;
+					if (a.effect && typeof a.effect.updateTiming === 'function') a.effect.updateTiming({ easing: easing });
+				});
+			}
 			g.speed = speed;
 		}
 		else if (g.dots.length && !g.offTimer) {
@@ -984,15 +1000,35 @@ var METHODS = {
 			g.fw.appendChild(dot);
 			/* every dot takes the whole trip, started i/n of the way along;
 			   paused: the clock moves it (stepMotion), at the wire's rate */
-			var a = dot.animate(wires.keyframes(g.samples), { duration: dur, iterations: Infinity, easing: 'linear' });
+			var a = dot.animate(wires.keyframes(g.samples), { duration: dur, iterations: Infinity, easing: dotEasing(dur, rate) });
 			a.playbackRate = rate;
 			a.currentTime = dur * i / n;
 			if (STEP_DOTS) { a.pause(); g.steps.push({ a: a, dur: dur, at: dur * i / n }); }
-			else if (this.motionOn === false) a.pause();
+			else if (this.motionOn === false || this.pathSeen === false) a.pause();
 			g.dots.push(dot);
 			g.anims.push(a);
 		}
 		this.kickMotion();
+	},
+
+	/* the dots move while the page's motion is on and the path is in view:
+	   out of sight the browser stops drawing a dot but not ticking it */
+	syncDots: function() {
+		/* stepped dots are paused for good: the clock moves them */
+		if (STEP_DOTS) return;
+		var go = this.motionOn !== false && this.pathSeen !== false, map = this.wireMap || {};
+		Object.keys(map).forEach(function(k) { map[k].anims.forEach(function(a) { if (go) a.play(); else a.pause(); }); });
+	},
+
+	/* is the path in view (as the backdrop asks of its own box)? */
+	watchPath: function() {
+		var self = this;
+		if (typeof IntersectionObserver !== 'function' || !this.el || !this.el.path) return;
+		this.pathIo = new IntersectionObserver(function(es) {
+			self.pathSeen = !!es[es.length - 1].isIntersecting;
+			self.syncDots();
+		});
+		this.pathIo.observe(this.el.path);
 	},
 
 	clearDots: function(g) {
