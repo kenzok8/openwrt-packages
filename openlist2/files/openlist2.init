@@ -101,7 +101,7 @@ get_config() {
 	config_get mcp $1 mcp 0
 
 	# init jwt_secret
-	[ -z "$jwt_secret" ] && jwt_secret=$(tr -cd "a-zA-Z0-9" < "/dev/urandom" | head -c16)
+	[ -z "$jwt_secret" ] && jwt_secret=$(head -c256 /dev/urandom | tr -cd "a-zA-Z0-9" | head -c16)
 	uci -q set openlist2.@openlist2[0].jwt_secret="$jwt_secret"
 	uci commit openlist2
 }
