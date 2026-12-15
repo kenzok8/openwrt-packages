@@ -707,7 +707,7 @@ var METHODS = {
 				natText ? E('ul', { 'class': 'vt-notes' }, [ E('li', { 'class': 'vt-note vt-note-info' }, [ icon('info', 'vt-ico-sm'), E('span', {}, [ natText ]) ]) ]) : '',
 				this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
 					kv(_('Carrier'), up.carrier === false ? _('No link') : _('Up', 'vantage')),
-					kv(_('Speed', 'vantage'), model.speedLabel(up.speed)),
+					kv(_('Speed', 'vantage'), model.speedLabel(up.portLink ? up.portLink.speed : up.speed)),
 					kv(_('Protocol'), up.proto || fmt.DASH),
 					kv(_('Interface up for'), up.uptime != null ? fmt.duration(up.uptime) : fmt.DASH),
 					/* a full-tunnel VPN over this line: ordinary traffic goes through it */

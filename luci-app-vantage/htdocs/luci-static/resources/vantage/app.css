@@ -948,10 +948,13 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path-lines > .vt-link-label { grid-area: 2 / 2; }
 .vt-app .vt-path-lines > .vt-node-ap { grid-area: 2 / 3; }
 .vt-app .vt-path-lines > .vt-branches { grid-area: 1 / 4 / -1 / 5; }
-.vt-app .vt-lines { grid-area: 3 / 1; align-self: start; display: flex; flex-direction: column; gap: .75rem; padding: .875rem 0 .375rem; min-width: 0; }
+.vt-app .vt-lines {
+	grid-area: 3 / 1 / 4 / 3; align-self: start; display: grid;
+	grid-template-columns: minmax(9.375rem, 3fr) minmax(5.625rem, 2fr);
+	grid-template-columns: subgrid;
+	row-gap: .75rem; padding: .875rem 0 .375rem; min-width: 0;
+}
 .vt-app .vt-lines > .vt-node { align-self: stretch; }
-.vt-app .vt-node-rates { flex-wrap: wrap; column-gap: .3em; row-gap: 0; }
-.vt-app .vt-node-rates > span:empty { display: none; }
 /* a line's name ellipsized; the tag goes under it when they don't fit */
 .vt-app .vt-node-kicker-tag { flex-wrap: wrap; row-gap: .125rem; }
 .vt-app .vt-node-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -972,8 +975,12 @@ html[data-darkmode="true"] .vt-app {
    the container its rows ask how wide it is */
 .vt-app .vt-path-mesh .vt-branch-ssids .vt-node { width: 100%; max-width: 21.25rem; container: vtleaf / inline-size; }
 /* a narrow node (a phone, medium widths): the address goes and the other
-   columns take what their text needs, so the name keeps its room */
-@container vtleaf (width <= 27em) {
+   columns take what their text needs, so the name keeps its room. The
+   four fixed columns and their gaps take about 23em of a node, its padding
+   2em, and a name wants 14 characters (8em) beside them: the address goes
+   below 32em (at 27em a laptop's 1280 px node, 30em, had 7 of 11 names
+   cut to "doc-s...") */
+@container vtleaf (width <= 32em) {
 	.vt-app .vt-path-mesh .vt-leaf-rows { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 	.vt-app .vt-path-mesh .vt-leaf-ip { display: none; }
 }
@@ -1006,9 +1013,13 @@ html[data-darkmode="true"] .vt-app {
 
 /* paired access points (wide only): the gateway, link and device give up
    room to the branches; every branch's node column alike, and the nodes
-   at the ends fill what is left, so their rows line up and nothing is cut */
+   at the ends fill what is left, so their rows line up and nothing is cut.
+   They give up no more than their labels need: 12rem keeps an address
+   ("203.0.113.10") on one line beside its icon, 7rem the link's "eth1 · 2.5G FD",
+   14rem the device's "THIS ACCESS POINT" (they were 9.4, 5.6 and 11.5rem: at
+   1280 px the address broke in two and the other two ended in an ellipsis) */
 @container vthero (width > 63.75rem) {
-	.vt-app .vt-path-mesh { grid-template-columns: minmax(9.375rem, .7fr) minmax(5.625rem, .4fr) minmax(11.5rem, .85fr) minmax(0, 3.4fr); --vt-nest: 3rem; }
+	.vt-app .vt-path-mesh { grid-template-columns: minmax(12rem, .7fr) minmax(7rem, .4fr) minmax(14rem, .85fr) minmax(0, 3.4fr); --vt-nest: 3rem; }
 	.vt-app .vt-path-mesh .vt-branches { padding-left: clamp(2.5rem, 5cqi, 7.5rem); }
 	/* an access point's own page, the compact path: gateway, link and
 	   device at the top, so the gateway's wires to the other access
@@ -1057,8 +1068,9 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-path-lines { grid-template-rows: none; }
 	.vt-app .vt-path-lines > .vt-node-gw, .vt-app .vt-path-lines > .vt-link-label, .vt-app .vt-path-lines > .vt-node-ap,
 	.vt-app .vt-path-lines > .vt-branches, .vt-app .vt-lines { grid-area: auto; }
-	.vt-app .vt-lines { gap: .5rem; padding: 0 0 0 2.125rem; }
-	.vt-app .vt-lines > .vt-node { align-self: flex-start; min-width: min(12.5rem, 100%); max-width: 100%; }
+	.vt-app .vt-lines { grid-template-columns: minmax(0, 1fr); gap: .5rem; padding: 0 0 0 2.125rem; }
+	.vt-app .vt-lines > .vt-node { justify-self: start; min-width: min(12.5rem, 100%); max-width: 100%; }
+	.vt-app .vt-lines > .vt-link-label { padding-inline-start: .625rem; }
 	.vt-app .vt-path-mesh .vt-branch-ssids .vt-node { max-width: none; }
 }
 
@@ -1183,15 +1195,17 @@ html[data-darkmode="true"] .vt-app {
 @container vthero (width <= 63.75rem) {
 	.vt-app .vt-path.vt-path-compact { grid-template-columns: minmax(0, 1fr); gap: .75rem; min-height: 0; }
 	.vt-app .vt-path.vt-path-compact > .vt-node-gw, .vt-app .vt-path.vt-path-compact > .vt-node-ap { justify-self: start; min-width: min(13.75rem, 100%); max-width: 100%; }
-	.vt-app .vt-path.vt-path-compact > .vt-link-label { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; justify-content: flex-start; padding: 0 0 0 2.75rem; }
-	.vt-app .vt-path.vt-path-compact > .vt-link-label > * { align-self: center; }
+	.vt-app .vt-path.vt-path-compact .vt-link-label { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; justify-content: flex-start; padding: 0 0 0 2.75rem; }
+	.vt-app .vt-path.vt-path-compact .vt-link-label > * { align-self: center; }
 	.vt-app .vt-path.vt-path-compact > .vt-branches { padding-left: 2.125rem; }
 	.vt-app .vt-path.vt-path-compact.vt-path-lines { grid-template-rows: none; }
 	.vt-app .vt-path.vt-path-compact.vt-path-lines > .vt-node-gw, .vt-app .vt-path.vt-path-compact.vt-path-lines > .vt-link-label,
 	.vt-app .vt-path.vt-path-compact.vt-path-lines > .vt-node-ap, .vt-app .vt-path.vt-path-compact.vt-path-lines > .vt-branches,
 	.vt-app .vt-path.vt-path-compact .vt-lines { grid-area: auto; }
-	.vt-app .vt-path.vt-path-compact .vt-lines { gap: .5rem; padding: 0 0 0 2.125rem; }
-	.vt-app .vt-path.vt-path-compact .vt-lines > .vt-node { align-self: flex-start; min-width: min(12.5rem, 100%); max-width: 100%; }
+	.vt-app .vt-path.vt-path-compact .vt-lines { grid-template-columns: minmax(0, 1fr); gap: .5rem; padding: 0 0 0 2.125rem; }
+	.vt-app .vt-path.vt-path-compact .vt-lines > .vt-node { justify-self: start; min-width: min(12.5rem, 100%); max-width: 100%; }
+	/* The group already adds 2.125rem, so both rates start 2.75rem in. */
+	.vt-app .vt-path.vt-path-compact .vt-lines > .vt-link-label { padding-inline-start: .625rem; }
 }
 
 /* ------------------------------------------------------------ 6. system */
@@ -1513,7 +1527,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-ctable tr:last-child td { border-bottom: 0; }
 .vt-app .vt-row { cursor: pointer; transition: background .15s; }
 .vt-app .vt-row:hover td { background: var(--vt-hover); }
-.vt-app .vt-row:focus-visible { outline: none; }
+/* a ring as well as the tint: the tint is the selected row's too (.vt-row-sel), and is faint */
+.vt-app .vt-row:focus-visible { outline: .125rem solid var(--vt-focus); outline-offset: -.125rem; }
 .vt-app .vt-row:focus-visible td { background: var(--vt-accent-soft); }
 .vt-app .vt-row-sel td { background: var(--vt-accent-soft); }
 .vt-app .vt-row-sel td:first-child { box-shadow: inset .1875rem 0 0 var(--vt-accent-line); }
@@ -1791,7 +1806,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: .625rem; }
 .vt-app .vt-dcard { display: flex; flex-direction: column; gap: 1px; padding: .75rem; border-radius: var(--vt-r); background: var(--vt-surface-2); border: 1px solid var(--vt-line); min-width: 0; }
 .vt-app .vt-dcard-label { font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-semibold); text-transform: uppercase; letter-spacing: .08em; color: var(--vt-text-3); }
-.vt-app .vt-dcard-value { font-size: var(--vt-fs-xl); font-weight: var(--vt-fw-bold); letter-spacing: -.01em; white-space: nowrap; }
+/* a value too wide for its half of the grid (a rate at a large Text size on a narrow phone) breaks, not spills */
+.vt-app .vt-dcard-value { font-size: var(--vt-fs-xl); font-weight: var(--vt-fw-bold); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .vt-app .vt-dcard-sub { font-size: var(--vt-fs-micro); line-height: 1.35; color: var(--vt-text-3); min-height: 1rem; }
 .vt-app .vt-dcard .vt-sk { margin-top: auto; padding-top: 1.125rem; }
 .vt-app .vt-dcard .vt-sk-max { top: 1rem; }
@@ -2050,3 +2066,11 @@ html[data-darkmode="true"] .vt-app {
 .vt-app.vt-low .vt-flow-on { opacity: .8; }
 .vt-app.vt-low .vt-flow-3.vt-flow-on { stroke-width: 3; }
 .vt-app.vt-low .vt-flows { display: none; }
+
+/* Forced colours (Windows high contrast): the system drops box-shadow and keeps one border
+   colour, so the border-and-ring focus of these fields shows nothing; an outline stays */
+@media (forced-colors: active) {
+	.vt-app .vt-filter:focus-within, .vt-app .vt-select:focus, .vt-app .vt-rename .vt-rename-input:focus {
+		outline: .125rem solid CanvasText; outline-offset: .125rem;
+	}
+}

@@ -1287,22 +1287,33 @@ return view.extend(Object.assign({
 				if (e && e.key !== key && e.key.indexOf('\n') === e.key.length - 1 && e.key === key.slice(0, e.key.length)) e.key = key;
 				return !e || e.key !== key || !(iwAge >= 0 && iwAge < IWINFO_MS);
 			}
-			/* the link state of a switch with hosts behind it, every
+			/* the link state of a switch with hosts or an uplink, every
 			   SWITCH_MS: each answer runs swconfig on the device. Asked
 			   on the side, so a slow switch holds up no poll; the answer
 			   shows from the next one */
-			var switches = (wiredReply.switches && typeof wiredReply.switches === 'object' && !Array.isArray(wiredReply.switches)) ? wiredReply.switches : {};
+			var switches = record(wiredReply.switches) ? wiredReply.switches : {}, switchDevs = Object.keys(switches);
 			var swState = self.swState || (self.swState = Object.create(null));
-			/* the neighbours, and those the last model took for wired hosts
-			   (mine): only they ask for a switch's state or a name, not
-			   what answers upstream */
+			/* Keep the last routing reply when the call cannot answer. The
+			   initial switch read and the model use the same routes. */
+			var routes = r[8] && Array.isArray(r[8].routes) ? (self.kernelRoutes = r[8].routes) : (self.kernelRoutes || null);
+			/* Only our hosts and uplinks need a switch reading. Before the
+			   first model, use this poll's uplinks so the read can start now. */
 			var neigh = Array.isArray(wiredReply.neighbours) ? wiredReply.neighbours : [], own = (self.m && self.m.routedDevs) || [];
 			var mine = neigh.filter(function(h) { return h && own.indexOf(h.dev) >= 0; });
-			var hostPorts = (Array.isArray(wiredReply.hosts) ? wiredReply.hosts : []).map(function(h) { return h && h.port; }).concat(mine.map(function(h) { return h.dev; }));
+			var portDevs = (Array.isArray(wiredReply.hosts) ? wiredReply.hosts : []).map(function(h) { return h && h.port; }).concat(mine.map(function(h) { return h.dev; }));
+			var uplinks = (self.m && self.m.uplinks) || [];
+			if (!self.m && switchDevs.length) {
+				var main = model.resolveUplink(r[2], devsRec, ifnames, null, routes);
+				if (main)
+					uplinks = [ main ].concat(model.extraUplinks(r[2], devsRec, ifnames, main, null, routes).slice(0, model.MAX_LINES));
+			}
+			uplinks.forEach(function(line) {
+				portDevs.push(line.dev, line.statsDev);
+			});
 			var due = [], asked = Date.now();
-			Object.keys(switches).forEach(function(dev) {
+			switchDevs.forEach(function(dev) {
 				var n = switches[dev] && switches[dev].name;
-				if (typeof n === 'string' && /^[A-Za-z0-9_.-]{1,32}$/.test(n) && hostPorts.indexOf(dev) >= 0 && due.indexOf(n) < 0 &&
+				if (typeof n === 'string' && /^[A-Za-z0-9_.-]{1,32}$/.test(n) && portDevs.indexOf(dev) >= 0 && due.indexOf(n) < 0 &&
 				    !(swState[n] && asked - swState[n].at < SWITCH_MS)) due.push(n);
 			});
 			due.slice(0, 4).forEach(function(n) {
@@ -1435,9 +1446,7 @@ return view.extend(Object.assign({
 				var raw = { info: info, lost: lost, stat: r[1] || '', ifaces: r[2] || [], devs: r[3] || {}, wifi: wifiDevs, hints: self.hintsCache || {},
 					wifiMissing: wifiMissing, wiredPartial: wiredPartial, clientsPartial: wifiMissing || wiredPartial, thermal: r[6] || [],
 					fdb: Array.isArray(wiredReply.hosts) ? wiredReply.hosts : [], neigh: neigh, fdbCrowded: wiredReply.crowded === true, wiredOk: switches === wiredReply.switches, switches: switches, switchState: switchState,
-					/* no answer (an older plugin, a lookup not sent, a failed call)
-					   keeps the last one: no tunnel blinking off */
-					routes: r[8] && Array.isArray(r[8].routes) ? (self.kernelRoutes = r[8].routes) : (self.kernelRoutes || null),
+					routes: routes,
 					collector: null, wg: null, upnp: null, provided: null, traffic: traffic,
 					assoc: assoc, hapd: hapd, hapdStatus: hapdStatus, iwinfo: iwinfo, survey: survey, at: Date.now(), started: started };
 				return Promise.all([ collected, tunnels, provided, counted, mapped ]).then(function(x) { raw.collector = self.collectorAnswer(); raw.wg = x[1]; raw.provided = x[2]; raw.hw = x[3]; raw.upnp = self.upnpHas(); return raw; });
