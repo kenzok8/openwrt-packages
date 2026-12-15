@@ -13,8 +13,11 @@ var PAGES = {
 	wireless: [ 'admin', 'network', 'wireless' ],
 	processes: [ 'admin', 'status', 'processes' ],
 	mounts: [ 'admin', 'system', 'mounts' ],
-	realtime: [ 'admin', 'status', 'realtime' ]
+	realtime: [ 'admin', 'status', 'realtime' ],
+	syslog: [ 'admin', 'status', 'logs', 'syslog' ]
 };
+/* a restart after a crash stays a warning for a day of uptime */
+var RESTART_S = 86400;
 
 var WEAK_DBM = -75;
 
@@ -31,11 +34,13 @@ return baseclass.extend({
 	/* ------------------------------------------------------------ health */
 
 	/* model + { cpu: { pct, cores } | null, uplinkRate: { rx, tx } | null,
-	   temps: model.temps() | null }
+	   temps: model.temps() | null, crash: model.crash() | null }
 	   (model.wired: no Wi-Fi checks)
 	   -> [ { id, level, title, value, reason, detail, page } ]
 	   value and reason are short enough for a health chip; detail is the
-	   full sentence (tooltip / accessible description). */
+	   full sentence (tooltip / accessible description). sens: the part of
+	   the reason that names a client, sensTip: the detail names something
+	   (both for Hide details for screenshots) */
 	health: function(model, live) {
 		model = model || {};
 		live = live || {};
@@ -63,7 +68,7 @@ return baseclass.extend({
 				detail: (up.speed ? _('%s up at %s').format(up.dev, speedLong(up.speed.mbps)) : _('%s up').format(up.dev)) +
 					(up.gateway ? ', ' + _('gateway %s').format(up.gateway) : '') +
 					(rate ? '; ' + _('now %s down, %s up').format(fmt.bits(rate.rx), fmt.bits(rate.tx)) : ''),
-				page: PAGES.network });
+				page: PAGES.network, sensTip: !!up.gateway });
 		}
 
 		/* CPU */
@@ -98,7 +103,35 @@ return baseclass.extend({
 		if (root) out.push({ id: 'storage', level: root.usedPct >= 95 ? 'err' : root.usedPct >= 85 ? 'warn' : 'ok', title: _('Storage'), value: _('%s used').format(fmt.pct(root.usedPct)),
 			reason: _('%s free').format(fmt.bytes(root.free)), detail: _('%s free on the root filesystem (%s used)').format(fmt.bytes(root.free), fmt.pct(root.usedPct)), page: PAGES.mounts });
 
+		/* restarted by a crash (model.crash): only one in the hour before
+		   this boot, and only for its first day up */
+		var crash = live.crash, last = crash && crash.last;
+		if (last && crash.sinceBoot === true && finite(dev.uptime) && dev.uptime < RESTART_S)
+			out.push({ id: 'restart', level: 'warn', title: _('Restart'), value: _('After a crash'),
+				reason: last.fn ? _('%s in %s').format(this.crashKind(last.kind), last.fn) : this.crashKind(last.kind),
+				detail: _('Restarted after a crash: %s').format(this.crashText(last) + (last.reason ? ' (' + last.reason + ')' : '')), page: PAGES.syslog });
+
 		return out;
+	},
+
+	/* the words for a kind of crash (luci.vantage crash) */
+	crashKind: function(kind) {
+		return { panic: _('Kernel panic'), oops: _('Kernel oops'), bug: _('Kernel bug'), watchdog: _('Watchdog') }[kind] || _('Kernel panic');
+	},
+
+	/* when a crash was, to the minute: the device's local time, as the
+	   device drawer's Local time, or UTC where its time zone is not known */
+	crashWhen: function(last) {
+		if (!last || !finite(last.when)) return fmt.DASH;
+		var s = new Date(last.when * 1000).toISOString().slice(0, 16).replace('T', ' ');
+		return last.utc ? _('%s UTC').format(s) : s;
+	},
+
+	/* 'Kernel oops in fn [module]': a crash's kind and where it was */
+	crashText: function(last) {
+		if (!last) return '';
+		var where = last.fn ? last.fn + (last.module ? ' [' + last.module + ']' : '') : '';
+		return where ? _('%s in %s').format(this.crashKind(last.kind), where) : this.crashKind(last.kind);
 	},
 
 	/* the Wi-Fi and Signal checks, appended to out; an SSID without
@@ -138,7 +171,7 @@ return baseclass.extend({
 			detail: _('%s at %s; below %s roaming and throughput suffer').format(weak[0].name, fmt.dbm(weak[0].signal), fmt.dbm(WEAK_DBM)), page: PAGES.wireless,
 			/* one weak client opens its details, several the list of them
 			   (the weakest's details where the layout hides that list) */
-			client: weak[0].mac, list: weak.length > 1 ? 'weak' : null });
+			client: weak[0].mac, list: weak.length > 1 ? 'weak' : null, sens: weak[0].name, sensTip: true });
 		/* all fine: the weakest, which is how close the network is to a problem */
 		else if (!counted.length) out.push({ id: 'signal', level: 'ok', title: _('Signal'), value: fmt.DASH,
 			reason: _('No warnings asked for'), detail: _('Every client here is set not to warn about its signal'), page: PAGES.wireless });

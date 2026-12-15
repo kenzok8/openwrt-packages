@@ -221,6 +221,10 @@ msgstr "%s MHz"
 msgid "%s Mbit/s"
 msgstr "%s Mbit/s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s UTC"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "%s accepts every connection"
 msgstr "%s 接受所有连接"
@@ -280,6 +284,10 @@ msgstr "%s 无载波：网线未插或交换机端口关闭"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%s hidden"
 msgstr "%s 已隐藏"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s in %s"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "%s in · %s out"
@@ -559,6 +567,10 @@ msgstr "地址类型"
 msgid "Addresses"
 msgstr "地址"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "After a crash"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Airtime"
 msgstr "空口时间"
@@ -666,6 +678,10 @@ msgstr "能力"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Carrier"
 msgstr "链路状态"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Cause"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Centre frequency"
@@ -1144,6 +1160,14 @@ msgstr "隐藏"
 msgid "Hide %s"
 msgstr "隐藏 %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
+msgid "Hide details for screenshots"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
+msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Host key changed: pair again"
 msgstr "主机密钥已更改：请重新配对"
@@ -1171,6 +1195,11 @@ msgstr "%s 上的 IPv6 流量"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Identity"
 msgstr "身份"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "In"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "In no zone: the default policies apply."
@@ -1236,6 +1265,18 @@ msgstr "内核"
 msgid "Kernel %s"
 msgstr "内核 %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Kernel bug"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Kernel oops"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Kernel panic"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgctxt "vantage"
 msgid "KiB"
@@ -1254,6 +1295,14 @@ msgstr "最后活动"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Last address"
 msgstr "最后地址"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Last crash"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "Last crash: %s"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1660,6 +1709,7 @@ msgstr "噪声 / 信噪比"
 msgid "Noise floor"
 msgstr "底噪"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "None"
@@ -1698,6 +1748,10 @@ msgstr "数据不足"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Not in effect"
 msgstr "未生效"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Not kept on this device"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Not reachable over SSH"
@@ -1979,6 +2033,14 @@ msgstr "重命名"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Reset"
 msgstr "重置"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Restart"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Restarted after a crash: %s"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reverse DNS of its address"
@@ -2515,8 +2577,8 @@ msgid "Vantage dashboard: name stations and ports, and keep a station's weak sig
 msgstr "Vantage 仪表盘：命名站点和端口，并将站点的弱信号排除在警告之外（luci.vantage set_alias、set_port 和 set_quiet：仅将校验后的名称和静默 MAC 写入 /etc/config/vantage，至多 512 个站点名称、64 个端口名称和 512 个静默 MAC）"
 
 #: luci-app-vantage/root/usr/share/rpcd/acl.d/luci-app-vantage.json
-msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
-msgstr "Vantage 仪表盘：设备、上行链路、射频与站点的只读状态（经 luci.vantage wireless 读取无线配置，不含密钥），温度传感器（luci.vantage thermal），网桥已学习到的有线主机，以及在没有网桥的网络上内核邻居表中的主机（luci.vantage wired：MAC、端口或设备、最后一次收到的时间，以及某端口的 VLAN 包含哪些交换机端口），这些交换机端口的链路状态（luci getSwconfigPortState），内核去往互联网所走的默认路由（luci.vantage routes：协议族、设备和跃点数，不含网关），各射频的底噪（luci.vantage survey：经 nl80211 读取的信道勘测），在 Qualcomm qcawificfg80211 射频上各站点的字节和数据包计数器（luci.vantage stations：每个站点一次 nl80211 站点请求），以及交换芯片为其端口保存的字节计数器（luci.vantage.ports counters：在已安装 ethtool 时，对设备自身的每个 DSA 端口运行 ethtool -S，或运行 swconfig 读取旧式交换机 WAN 端口的计数器）"
+msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Vantage's access point add-on is not installed on it"
@@ -2651,6 +2713,10 @@ msgstr "警告"
 msgctxt "vantage"
 msgid "Warnings"
 msgstr "警告"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Watchdog"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "Weak"
@@ -3093,6 +3159,9 @@ msgstr "区域 %s 和 %s（若两者共用设备）"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "−%d min"
 msgstr "−%d 分钟"
+
+#~ msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+#~ msgstr "Vantage 仪表盘：设备、上行链路、射频与站点的只读状态（经 luci.vantage wireless 读取无线配置，不含密钥），温度传感器（luci.vantage thermal），网桥已学习到的有线主机，以及在没有网桥的网络上内核邻居表中的主机（luci.vantage wired：MAC、端口或设备、最后一次收到的时间，以及某端口的 VLAN 包含哪些交换机端口），这些交换机端口的链路状态（luci getSwconfigPortState），内核去往互联网所走的默认路由（luci.vantage routes：协议族、设备和跃点数，不含网关），各射频的底噪（luci.vantage survey：经 nl80211 读取的信道勘测），在 Qualcomm qcawificfg80211 射频上各站点的字节和数据包计数器（luci.vantage stations：每个站点一次 nl80211 站点请求），以及交换芯片为其端口保存的字节计数器（luci.vantage.ports counters：在已安装 ethtool 时，对设备自身的每个 DSA 端口运行 ethtool -S，或运行 swconfig 读取旧式交换机 WAN 端口的计数器）"
 
 #~ msgid "Vantage dashboard: name stations and keep a station's weak signal out of the warnings (luci.vantage set_alias and set_quiet: validated names and quiet MACs in /etc/config/vantage only, at most 512 each)"
 #~ msgstr "Vantage 仪表盘：命名站点，并将站点的弱信号排除在警告之外（luci.vantage set_alias 和 set_quiet：仅将校验后的名称和静默 MAC 写入 /etc/config/vantage，各至多 512 条）"

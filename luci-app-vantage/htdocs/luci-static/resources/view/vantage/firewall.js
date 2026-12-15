@@ -112,6 +112,14 @@ function target(i) {
 
 function zoneName(z) { return z === '*' ? _('any zone', 'vantage') : z; }
 
+/* Hide details for screenshots, as the dashboard turned it on in this
+   browser (vantage.kit's PRIVATE_KEY, which this view does not load):
+   the addresses here are covered (vt-sens, app.css) */
+function hidden() {
+	try { return window.localStorage.getItem('vantage.private.v1') === '1'; } catch (e) { return false; }
+}
+function appClass() { return 'vt-app vt-fg' + (hidden() ? ' vt-private' : ''); }
+
 function named(item) {
 	if (item.name) return item.name;
 	return item.kind === 'redirect' ? _('Unnamed port forward') : _('Unnamed rule', 'vantage');
@@ -181,11 +189,11 @@ return view.extend({
 
 	render: function(fw) {
 		if (fw.error)
-			return E('div', { 'class': 'vt-app vt-fg' }, [ E('div', { 'class': 'vt-body' }, [
+			return E('div', { 'class': appClass() }, [ E('div', { 'class': 'vt-body' }, [
 				this.head('err', _('Could not read the firewall configuration'),
 					_('This page cannot tell what is open. Reload it; if that does not help, check the firewall pages.'))
 			]) ]);
-		return E('div', { 'class': 'vt-app vt-fg' }, [
+		return E('div', { 'class': appClass() }, [
 			E('div', { 'class': 'vt-body' }, [
 				this.renderHead(fw),
 				fw.warnings.length ? E('div', { 'class': 'vt-fg-warns', 'role': 'list', 'aria-label': _('Warnings', 'vantage') }, fw.warnings.map(this.renderWarning)) : '',
@@ -283,7 +291,9 @@ return view.extend({
 		}
 		else if (w.code === 'admin-unsure') {
 			title = _('%s may open the router\'s admin').format(w.name || w.ports);
-			reason = _('It forwards %s from any address on the internet to %s. The interface list could not be read, so this page cannot tell whether that is the router itself.').format(adminServices(w.admin), w.host);
+			/* the host as a node of its own: Hide details covers it */
+			var p = _('It forwards %s from any address on the internet to %s. The interface list could not be read, so this page cannot tell whether that is the router itself.').split('%s');
+			reason = [ p[0], adminServices(w.admin), p[1], E('span', { 'class': 'vt-sens' }, [ w.host ]), p.slice(2).join('%s') ];
 			tab = 'forwards';
 		}
 		else {
@@ -295,7 +305,7 @@ return view.extend({
 			E('span', { 'class': 'vt-chip-ico' }, [ icon(w.level === 'err' ? 'err' : 'warn') ]),
 			E('span', { 'class': 'vt-chip-main' }, [
 				E('span', { 'class': 'vt-chip-title' }, [ title ]),
-				E('span', { 'class': 'vt-chip-reason' }, [ reason ])
+				E('span', { 'class': 'vt-chip-reason' }, [].concat(reason))
 			])
 		]);
 	},
@@ -325,14 +335,14 @@ return view.extend({
 			body.push(E('h4', { 'class': 'vt-fg-group' }, [ title ]));
 			body.push(E('div', { 'class': 'vt-fg-rows' }, items));
 		};
-		var to = function(text) {
-			return E('span', { 'class': 'vt-fg-to' }, [ icon('arrow'), E('span', { 'class': 'vt-mono' }, [ text ]) ]);
+		var to = function(text, sens) {
+			return E('span', { 'class': 'vt-fg-to' }, [ icon('arrow'), E('span', { 'class': 'vt-mono' + (sens ? ' vt-sens' : '') }, [ text ]) ]);
 		};
 		var item = function(i) {
 			var redirect = i.kind === 'redirect';
 			return self.row(page(redirect ? 'forwards' : 'rules'), named(i),
-				[ what(i), ' · ', E('span', { 'class': i.from.anywhere ? 'vt-fg-anywhere' : '' }, [ from(i) ]) ],
-				redirect ? to(target(i)) : i.dest ? to(zoneName(i.dest)) : null);
+				[ what(i), ' · ', E('span', { 'class': i.from.anywhere && !i.from.except.length ? 'vt-fg-anywhere' : i.from.anywhere ? 'vt-fg-anywhere vt-sens' : 'vt-sens' }, [ from(i) ]) ],
+				redirect ? to(target(i), !i.local) : i.dest ? to(zoneName(i.dest)) : null);
 		};
 		if (fw.open.length) group(_('On this router'), fw.open.map(item));
 		if (fw.forwards.length) group(_('Into your network'), fw.forwards.map(item));

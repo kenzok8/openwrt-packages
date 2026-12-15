@@ -199,6 +199,9 @@ var callDev = rpc.declare({ object: 'network.device', method: 'status', params: 
    without keys or RADIUS secrets, and the validated alias write */
 var callWifi = rpc.declare({ object: 'luci.vantage', method: 'wireless', reject: true });
 var callThermal = rpc.declare({ object: 'luci.vantage', method: 'thermal', reject: true, filter: listField('zones') });
+/* the crashes the kernel kept in pstore (kind, reason, function, never
+   the log): asked once a page, as they cannot change during one uptime */
+var callCrash = rpc.declare({ object: 'luci.vantage', method: 'crash', reject: true });
 /* { hosts, crowded, switches, neighbours }: crowded when a bridge holds
    too many entries to list; switches, the swconfig switch ports behind a
    port; neighbours, the hosts on a network without a bridge (#178) */
@@ -521,7 +524,7 @@ function tileList(x) {
 	return E('div', { 'class': 'vt-ext-item vt-ext-list' }, [
 		E('span', { 'class': 'vt-label' }, [ _(x.label) ]),
 		E('ul', { 'class': 'vt-ext-rows' }, x.rows.map(function(r) {
-			return E('li', { 'class': 'vt-ext-row' }, r.map(function(s, i) { return E('span', { 'class': i ? 'vt-ext-row-sub' : 'vt-ext-row-main' }, [ s ]); }));
+			return E('li', { 'class': 'vt-ext-row' }, r.map(function(s, i) { return E('span', { 'class': (i ? 'vt-ext-row-sub' : 'vt-ext-row-main') + ' vt-sens' }, [ s ]); }));
 		})),
 		x.more ? E('span', { 'class': 'vt-hint' }, [ _('+%d more').format(x.more) ]) : ''
 	]);
@@ -708,13 +711,14 @@ return view.extend(Object.assign({
 				self.fetch(),
 				/* reverse DNS is an optional grant: without it, skip it quietly */
 				L.resolveDefault(callAccess('access-group', 'luci-app-vantage-rdns', 'read'), false),
+				L.resolveDefault(callCrash(), null),
 				L.resolveDefault(ui.menu.load(), null),
 				/* per-device traffic is a package and a group of its own: without either, no call (takeTraffic) */
 				L.resolveDefault(callAccess('access-group', 'luci-app-vantage-traffic', 'read'), false)
 			]);
 		}).then(function(r) {
-			menuTree = r[7] || null;
-			return { board: r[1] || {}, canWrite: r[2] === true, mdns: r[4], raw: r[5], canRdns: r[6] === true, canTraffic: r[8] === true };
+			menuTree = r[8] || null;
+			return { board: r[1] || {}, canWrite: r[2] === true, mdns: r[4], raw: r[5], canRdns: r[6] === true, crash: r[7], canTraffic: r[9] === true };
 		});
 	},
 
@@ -1492,6 +1496,8 @@ return view.extend(Object.assign({
 			portsSeen: false,
 			traffic: null, trafficRates: null, trafficPrev: null, trafficSeen: 0, trafficNew: 0, trafficAt: null,
 			ext: Object.create(null),
+			/* read once, with the system info of the same moment (model.crash) */
+			crash: model.crash(data.crash, data.raw && data.raw.info),
 			/* the main line counted by its switch port's chip (ingest): { key, sw, num, dev, rate, since, map } */
 			chip: null,
 			lastOk: 0, lastErr: null, paused: false
@@ -1707,7 +1713,7 @@ return view.extend(Object.assign({
 
 		this.stickyGen(m);
 		m.clients.forEach(function(c) { c.exp = insight.experience(c); c.firstSeen = p.state.firstSeen[c.mac]; c.isNew = !!p.isNew[c.mac]; });
-		st.health = insight.health(m, { cpu: this.cpuShown(), uplinkRate: st.uplinkRate, temps: st.temps, quiet: this.quiet });
+		st.health = insight.health(m, { cpu: this.cpuShown(), uplinkRate: st.uplinkRate, temps: st.temps, crash: st.crash, quiet: this.quiet });
 		st.summary = insight.summary(st.health);
 		st.radioInsights = insight.radioInsights(m.radios, st.radioRates);
 		st.talkers = this.talkers(m);
@@ -2002,7 +2008,7 @@ return view.extend(Object.assign({
 	paintFast: function() {
 		var st = this.st;
 		if (!this.m || !this.el || !this.el.root) return;
-		st.health = insight.health(this.m, { cpu: this.cpuShown(), uplinkRate: st.uplinkRate, temps: st.temps, quiet: this.quiet });
+		st.health = insight.health(this.m, { cpu: this.cpuShown(), uplinkRate: st.uplinkRate, temps: st.temps, crash: st.crash, quiet: this.quiet });
 		st.summary = insight.summary(st.health);
 		this.paintHead();
 		this.paintHealth();
@@ -2219,7 +2225,7 @@ return view.extend(Object.assign({
 		this.stickyGen(m);
 		m.clients.forEach(function(c) { c.exp = insight.experience(c); c.firstSeen = st.presence && st.presence.firstSeen[c.mac]; c.isNew = !!st.isNew[c.mac]; });
 		st.talkers = this.talkers(m);
-		st.health = insight.health(m, { cpu: this.cpuShown(), uplinkRate: st.uplinkRate, temps: st.temps, quiet: this.quiet });
+		st.health = insight.health(m, { cpu: this.cpuShown(), uplinkRate: st.uplinkRate, temps: st.temps, crash: st.crash, quiet: this.quiet });
 		st.summary = insight.summary(st.health);
 		this.m = m;
 		this.paint();
@@ -2325,6 +2331,7 @@ return view.extend(Object.assign({
 		this.watchPath();
 
 		this.paint();
+		kit.applyPrivate(root, kit.readPrivate());
 
 		/* the fast lane first: a poll loop that starts here runs what it
 		   holds at once, and load() has just asked for everything the full
@@ -2454,6 +2461,7 @@ return view.extend(Object.assign({
 				E('span', { 'class': 'vt-live-beat' }),
 				el.liveText = E('span', { 'class': 'vt-live-text' })
 			]),
+			el.privateBtn = kit.privateButton(function() { return el.root; }),
 			el.layoutBtn = E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost vt-layout-btn', 'aria-pressed': 'false',
 				'title': _('Customize the dashboard'), 'click': L.bind(function() { this.setEditing(!this.editing, this.viewFailed); }, this) }, [
 				icon('layout'), E('span', {}, [ _('Customize') ])
@@ -2476,9 +2484,13 @@ return view.extend(Object.assign({
 		if (!needs && this.m.clientsPartial) headline = _('Client list incomplete');
 		else if (!needs && this.m.accessPoints && this.m.accessPoints.length) headline = _('This device looks healthy');
 		txt(this.el.headline, headline);
-		txt(this.el.subline, this.identity(this.m.device).concat(
+		/* the hostname is covered by Hide details for screenshots */
+		var d = this.m.device, parts = this.identity(d).concat(
 			this.m.clientsPartial ? [ _('Some devices may be missing') ] :
-			this.m.wired ? [] : [ clients === 1 ? _('1 local Wi-Fi client') : _('%d local Wi-Fi clients').format(clients) ]).join('  ·  '));
+			this.m.wired ? [] : [ clients === 1 ? _('1 local Wi-Fi client') : _('%d local Wi-Fi clients').format(clients) ]);
+		var host = d.hostname && d.hostname !== d.model ? parts.indexOf(d.hostname) : -1;
+		if (host < 0) txt(this.el.subline, parts.join('  ·  '));
+		else patch(this.el.subline, parts.reduce(function(out, p, i) { return out.concat(i ? [ '  ·  ' ] : [], [ i === host ? kit.sens(p) : p ]); }, []));
 	},
 
 	/* model and hostname, or the one of them that holds the other
@@ -2628,11 +2640,12 @@ return view.extend(Object.assign({
 			   whole to the next line, without its dot (app.css), so "1 Gbit/s
 			   link" never breaks after its "/" or inside a word (#122) */
 			var reason = c.reason == null ? '' : String(c.reason);
-			if (cell.reasonText !== reason) {
-				cell.reasonText = reason;
+			if (cell.reasonText !== reason + '\u0000' + c.sens) {
+				cell.reasonText = reason + '\u0000' + c.sens;
 				dom.content(cell.reason, reason === '' ? [] : E('span', { 'class': 'vt-parts' },
-					reason.split(' · ').map(function(p) { return E('span', { 'class': 'vt-part' }, [ p ]); })));
+					reason.split(' · ').map(function(p) { return E('span', { 'class': 'vt-part' + (c.sens != null && p === c.sens ? ' vt-sens' : '') }, [ p ]); })));
 			}
+			if (c.sensTip) cell.el.setAttribute('data-vt-tip', 'sens'); else cell.el.removeAttribute('data-vt-tip');
 			setTitle(cell.el, c.detail || c.reason);
 			patch(cell.viz, self.checkPicture(c));
 		});
@@ -2768,8 +2781,10 @@ return view.extend(Object.assign({
 		el.swap = E('div', { 'class': 'vt-swap' });
 		el.storage = E('div', { 'class': 'vt-storage' });
 		el.fw = E('div', { 'class': 'vt-fw' });
+		el.sysCrash = E('div', { 'class': 'vt-hint vt-sys-crash' });
 		return this.foldable('sys', E('section', { 'class': 'vt-tile vt-sys', 'aria-label': _('System') }, [
 			tileHead('cpu', _('System'), [ el.sysUptime, this.foldButton('sys', _('Show or hide system details')) ]),
+			el.sysCrash,
 			E('div', { 'class': 'vt-sys-cpu' }, [
 				E('div', { 'class': 'vt-sys-cpu-l' }, [
 					E('span', { 'class': 'vt-label' }, [ _('CPU', 'vantage') ]),
@@ -2791,9 +2806,21 @@ return view.extend(Object.assign({
 		]));
 	},
 
+	/* the System tile's line about the last crash kept (luci.vantage
+	   crash), its panic's reason as the tooltip; null without one */
+	crashHint: function() {
+		var last = this.st.crash && this.st.crash.last;
+		if (!last) return null;
+		return { text: _('Last crash: %s').format(insight.crashWhen(last)) + ' · ' + insight.crashText(last), title: last.reason || '' };
+	},
+
 	paintSystem: function() {
 		var el = this.el, d = this.m.device, cpu = this.cpuShown();
 		txt(el.sysUptime, d.uptime != null ? _('Up %s').format(fmt.duration(d.uptime)) : '');
+		var hint = this.crashHint();
+		el.sysCrash.hidden = !hint;
+		txt(el.sysCrash, hint ? hint.text : '');
+		setTitle(el.sysCrash, hint ? hint.title : '');
 		txt(el.cpuVal, cpu ? Math.round(cpu.pct) + '%' : fmt.DASH);
 		el.cpuVal.className = 'vt-big vt-tn' + (cpu && cpu.pct >= 90 ? ' vt-t-err' : cpu && cpu.pct >= 70 ? ' vt-t-warn' : '');
 		txt(el.cpuLoad, _('Load avg %s').format(d.load.map(fmt.load).join(' · ')));
@@ -3122,8 +3149,8 @@ return view.extend(Object.assign({
 				E('span', { 'class': 'vt-talk-rank vt-tn' }, [ String(i + 1) ]),
 				avatar(c, true),
 				E('span', { 'class': 'vt-talk-main' }, [
-					E('span', { 'class': 'vt-talk-top' }, [ E('span', { 'class': 'vt-talk-name', 'title': c.name }, [ c.name ]),
-						at ? E('span', { 'class': 'vt-talk-via' }, [ _('via %s').format(at.name) ]) : '' ]),
+					E('span', { 'class': 'vt-talk-top' }, [ E('span', { 'class': 'vt-talk-name vt-sens', 'title': c.name }, [ c.name ]),
+						at ? E('span', { 'class': 'vt-talk-via' }, kit.sensFmt(_('via %s'), [ kit.sens(at.name) ])) : '' ]),
 					E('span', { 'class': 'vt-talk-bar' }, [ fill ]),
 					E('span', { 'class': 'vt-talk-sub vt-tn', 'title': _('To device %s, from device %s').format(fmt.bits(x.down), fmt.bits(x.up)) }, [
 						E('b', {}, [ fmt.bits(x.total) ]), E('span', { 'class': 'vt-talk-share' }, [ fmt.pct(x.pct) ]), fmt.rates(x.down, x.up) ])
@@ -3216,10 +3243,10 @@ return view.extend(Object.assign({
 			var bands = g.bands.map(function(b) { return bandBadge(b); });
 			/* a lock, in amber, only where the security is open or weak */
 			var tone = g.security.tone === 'open' ? 'unlock' : g.security.tone === 'weak' ? 'lock' : null;
-			return E('button', { 'type': 'button', 'class': 'vt-ssid' + (g.clients ? '' : ' vt-ssid-idle'), 'title': _('Show the clients of %s').format(g.ssid),
+			return E('button', { 'type': 'button', 'class': 'vt-ssid' + (g.clients ? '' : ' vt-ssid-idle'), 'data-vt-tip': 'sens', 'title': _('Show the clients of %s').format(g.ssid),
 				'click': function() { self.filterSsid(g.ssid); } }, [
 				E('span', { 'class': 'vt-ssid-main' }, [
-					E('span', { 'class': 'vt-ssid-top' }, [ E('span', { 'class': 'vt-ssid-name' }, [ g.ssid || _('(hidden)') ]), g.hidden ? pill(_('Hidden', 'vantage'), 'muted') : '' ]),
+					E('span', { 'class': 'vt-ssid-top' }, [ E('span', { 'class': 'vt-ssid-name vt-sens' }, [ g.ssid || _('(hidden)') ]), g.hidden ? pill(_('Hidden', 'vantage'), 'muted') : '' ]),
 					E('span', { 'class': 'vt-ssid-meta' }, bands.concat([ E('span', { 'class': 'vt-sec' + (tone ? ' vt-t-warn' : ''), 'title': g.security.long }, [ tone ? icon(tone, 'vt-ico-sm') : '', g.security.short ]) ]))
 				]),
 				E('span', { 'class': 'vt-ssid-side' }, [
@@ -3270,13 +3297,13 @@ return view.extend(Object.assign({
 				]),
 				E('div', { 'class': 'vt-wg-peers' }, shown.map(function(p) {
 					var r = rates[t.name + ' ' + p.id], here = p.state === 'recent';
-					return E('div', { 'class': 'vt-wg-peer' + (here ? '' : ' vt-wg-away'),
+					return E('div', { 'class': 'vt-wg-peer' + (here ? '' : ' vt-wg-away'), 'data-vt-tip': 'sens',
 						'title': [ p.label, p.name ? _('Public key %s').format(p.key) : null, p.endpoint,
 							p.allowed.length ? _('Allowed IPs: %s').format(p.allowed.join(', ')) : null ].filter(Boolean).join('\n') }, [
 						E('span', { 'class': 'vt-status vt-status-' + (here ? 'ok' : 'off'), 'aria-hidden': 'true' }),
 						E('span', { 'class': 'vt-wg-main' }, [
-							E('span', { 'class': 'vt-wg-peer-name' }, [ p.label ]),
-							E('span', { 'class': 'vt-wg-ep vt-mono' }, [ p.endpoint || fmt.DASH ])
+							E('span', { 'class': 'vt-wg-peer-name vt-sens' }, [ p.label ]),
+							E('span', { 'class': 'vt-wg-ep vt-mono' + (p.endpoint ? ' vt-sens' : '') }, [ p.endpoint || fmt.DASH ])
 						]),
 						E('span', { 'class': 'vt-wg-side' }, [
 							E('span', { 'class': 'vt-wg-rate vt-tn', 'title': r ? _('Received %s, sent %s').format(fmt.bits(r.rx), fmt.bits(r.tx)) : '' }, [ r ? fmt.rates(r.rx, r.tx) : fmt.DASH ]),
@@ -3352,11 +3379,11 @@ return view.extend(Object.assign({
 			E('div', { 'class': 'vt-upnp-maps' }, (all ? u.maps : u.maps.slice(0, UPNP_ROWS)).map(function(x) {
 				var c = who[x.addr] || null, name = c ? c.name : x.hint || x.addr, at = x.addr + ':' + x.intport;
 				var left = x.expires != null ? Math.max(0, x.expires - age) : null;
-				return E('div', { 'class': 'vt-upnp-map', 'title': [ name, at, x.descr, _('External port %s').format(x.proto + ' ' + x.extport) ].filter(Boolean).join('\n') }, [
+				return E('div', { 'class': 'vt-upnp-map', 'data-vt-tip': 'sens', 'title': [ name, at, x.descr, _('External port %s').format(x.proto + ' ' + x.extport) ].filter(Boolean).join('\n') }, [
 					avatar(c || { icon: 'device', mac: x.addr }, true),
 					E('span', { 'class': 'vt-upnp-main' }, [
-						E('span', { 'class': 'vt-upnp-host' }, [ name ]),
-						E('span', { 'class': 'vt-upnp-desc' + (x.descr ? '' : ' vt-mono') }, [ x.descr || at ])
+						E('span', { 'class': 'vt-upnp-host vt-sens' }, [ name ]),
+						E('span', { 'class': 'vt-upnp-desc' + (x.descr ? '' : ' vt-mono vt-sens') }, [ x.descr || at ])
 					]),
 					E('span', { 'class': 'vt-upnp-side' }, [
 						E('span', { 'class': 'vt-upnp-port vt-tn' }, [ x.proto + ' ' + x.extport + (x.intport !== x.extport ? ' → ' + x.intport : '') ]),
@@ -3655,7 +3682,7 @@ return view.extend(Object.assign({
 	rehealth: function() {
 		var st = this.st;
 		if (!this.m || !st) return;
-		st.health = insight.health(this.m, { cpu: this.cpuShown(), uplinkRate: st.uplinkRate, temps: st.temps, quiet: this.quiet });
+		st.health = insight.health(this.m, { cpu: this.cpuShown(), uplinkRate: st.uplinkRate, temps: st.temps, crash: st.crash, quiet: this.quiet });
 		st.summary = insight.summary(st.health);
 		this.paint();
 	},

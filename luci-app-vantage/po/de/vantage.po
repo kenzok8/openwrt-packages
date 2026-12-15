@@ -233,6 +233,10 @@ msgstr "%s MHz"
 msgid "%s Mbit/s"
 msgstr "%s Mbit/s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s UTC"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "%s accepts every connection"
 msgstr "%s lässt jede Verbindung zu"
@@ -293,6 +297,10 @@ msgstr "%s hat kein Link-Signal: Kabel nicht angeschlossen oder Switch-Port auß
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%s hidden"
 msgstr "%s ausgeblendet"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s in %s"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "%s in · %s out"
@@ -575,6 +583,10 @@ msgstr "Adresstyp"
 msgid "Addresses"
 msgstr "Adressen"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "After a crash"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Airtime"
 msgstr "Sendezeit"
@@ -683,6 +695,10 @@ msgstr "Fähigkeiten"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Carrier"
 msgstr "Link-Signal"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Cause"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Centre frequency"
@@ -1161,6 +1177,14 @@ msgstr "Versteckt"
 msgid "Hide %s"
 msgstr "%s ausblenden"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
+msgid "Hide details for screenshots"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
+msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Host key changed: pair again"
 msgstr "Host-Schlüssel geändert: erneut koppeln"
@@ -1188,6 +1212,11 @@ msgstr "IPv6-Datenverkehr auf %s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Identity"
 msgstr "Identität"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "In"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "In no zone: the default policies apply."
@@ -1253,6 +1282,18 @@ msgstr "Kernel"
 msgid "Kernel %s"
 msgstr "Kernel %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Kernel bug"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Kernel oops"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Kernel panic"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgctxt "vantage"
 msgid "KiB"
@@ -1271,6 +1312,14 @@ msgstr "Letzte Aktivität"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Last address"
 msgstr "Letzte Adresse"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Last crash"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "Last crash: %s"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1679,6 +1728,7 @@ msgstr "Rauschen / SNR"
 msgid "Noise floor"
 msgstr "Rauschpegel"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "None"
@@ -1717,6 +1767,10 @@ msgstr "Zu wenig Daten"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Not in effect"
 msgstr "Nicht wirksam"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Not kept on this device"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Not reachable over SSH"
@@ -1999,6 +2053,14 @@ msgstr "Umbenennen"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Reset"
 msgstr "Zurücksetzen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Restart"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Restarted after a crash: %s"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reverse DNS of its address"
@@ -2536,8 +2598,8 @@ msgid "Vantage dashboard: name stations and ports, and keep a station's weak sig
 msgstr "Vantage-Dashboard: WLAN-Stationen und Ports benennen und Warnungen bei schwachem Signal einzelner Stationen ausblenden (luci.vantage set_alias, set_port und set_quiet: geprüfte Namen und MAC-Adressen mit deaktivierten Warnungen ausschließlich in /etc/config/vantage, höchstens 512 Stationsnamen, 64 Portnamen und 512 MAC-Adressen mit deaktivierten Warnungen)"
 
 #: luci-app-vantage/root/usr/share/rpcd/acl.d/luci-app-vantage.json
-msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
-msgstr "Vantage-Dashboard: Lesezugriff auf den Status von Gerät, Uplink, Funkmodulen und WLAN-Stationen (WLAN-Konfiguration ohne Schlüssel über luci.vantage wireless), auf die Temperatursensoren (luci.vantage thermal), auf die von den Bridges erfassten kabelgebundenen Geräte und, in einem Netzwerk ohne Bridge, auf die Geräte in der Nachbartabelle des Kernels (luci.vantage wired: MAC-Adresse, Port oder Gerät, Zeitpunkt der letzten Aktivität und Switch-Ports im VLAN des jeweiligen Ports), auf den Verbindungsstatus dieser Switch-Ports (luci getSwconfigPortState), auf die vom Kernel verwendete Standardroute ins Internet (luci.vantage routes: Adressfamilie, Gerät und Metrik, ohne Gateways), auf den Rauschpegel jedes Funkmoduls (luci.vantage survey: Kanalmesswerte über nl80211), bei Qualcomm-Funkmodulen des Typs qcawificfg80211 auf die Byte- und Paketzähler der Stationen (luci.vantage stations: eine nl80211-Stationsabfrage je Station) sowie auf die Bytezähler, die ein Switch-Chip für seine Ports führt (luci.vantage.ports counters: startet ethtool -S für jeden eigenen DSA-Port des Geräts, sofern ethtool installiert ist, oder swconfig, um die Zähler des WAN-Ports eines älteren Switches zu lesen)"
+msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Vantage's access point add-on is not installed on it"
@@ -2672,6 +2734,10 @@ msgstr "Warnung"
 msgctxt "vantage"
 msgid "Warnings"
 msgstr "Warnungen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Watchdog"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "Weak"
@@ -3115,6 +3181,9 @@ msgstr "Zonen %s und %s, wenn sie sich ein Gerät teilen"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "−%d min"
 msgstr "−%d min"
+
+#~ msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+#~ msgstr "Vantage-Dashboard: Lesezugriff auf den Status von Gerät, Uplink, Funkmodulen und WLAN-Stationen (WLAN-Konfiguration ohne Schlüssel über luci.vantage wireless), auf die Temperatursensoren (luci.vantage thermal), auf die von den Bridges erfassten kabelgebundenen Geräte und, in einem Netzwerk ohne Bridge, auf die Geräte in der Nachbartabelle des Kernels (luci.vantage wired: MAC-Adresse, Port oder Gerät, Zeitpunkt der letzten Aktivität und Switch-Ports im VLAN des jeweiligen Ports), auf den Verbindungsstatus dieser Switch-Ports (luci getSwconfigPortState), auf die vom Kernel verwendete Standardroute ins Internet (luci.vantage routes: Adressfamilie, Gerät und Metrik, ohne Gateways), auf den Rauschpegel jedes Funkmoduls (luci.vantage survey: Kanalmesswerte über nl80211), bei Qualcomm-Funkmodulen des Typs qcawificfg80211 auf die Byte- und Paketzähler der Stationen (luci.vantage stations: eine nl80211-Stationsabfrage je Station) sowie auf die Bytezähler, die ein Switch-Chip für seine Ports führt (luci.vantage.ports counters: startet ethtool -S für jeden eigenen DSA-Port des Geräts, sofern ethtool installiert ist, oder swconfig, um die Zähler des WAN-Ports eines älteren Switches zu lesen)"
 
 #~ msgid "Vantage dashboard: name stations and keep a station's weak signal out of the warnings (luci.vantage set_alias and set_quiet: validated names and quiet MACs in /etc/config/vantage only, at most 512 each)"
 #~ msgstr "Vantage-Dashboard: WLAN-Stationen benennen und Warnungen bei schwachem Signal einzelner Stationen ausblenden (luci.vantage set_alias und set_quiet: geprüfte Namen und MAC-Adressen mit deaktivierten Warnungen ausschließlich in /etc/config/vantage, jeweils höchstens 512)"

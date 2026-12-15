@@ -233,7 +233,7 @@ function fillBar(pct, level) {
 }
 
 /* each health check's own icon (insight.health ids) */
-var CHECK_ICONS = { uplink: 'port', cpu: 'cpu', memory: 'memory', radios: 'wifi', signal: 'signal', storage: 'disk' };
+var CHECK_ICONS = { uplink: 'port', cpu: 'cpu', memory: 'memory', radios: 'wifi', signal: 'signal', storage: 'disk', restart: 'warn' };
 
 /* -------------------------------------------------------------- helpers */
 
@@ -348,6 +348,8 @@ function pill(text, tone, title) {
 function apPill(text, title) {
 	var el = pill(text, 'muted', title);
 	el.classList.add('vt-pill-ap');
+	/* it names the access point (Hide details for screenshots) */
+	el.classList.add('vt-sens');
 	return el;
 }
 
@@ -394,7 +396,7 @@ function kv(label, value, mono) {
    ap.also and behind.also), for its details only: their names, as text */
 function alsoLine(x) {
 	var l = x && Array.isArray(x.also) ? x.also : [];
-	return l.length ? E('small', {}, [ _('Also reported by %s').format(l.map(function(a) { return a.name; }).join(', ')) ]) : '';
+	return l.length ? E('small', {}, sensFmt(_('Also reported by %s'), [ sens(l.map(function(a) { return a.name; }).join(', ')) ])) : '';
 }
 
 function tileHead(ic, title, extra) {
@@ -469,6 +471,82 @@ function readSorts() {
 
 function writeSorts(v) {
 	try { window.localStorage.setItem(SORT_KEY, JSON.stringify(v)); } catch (e) {}
+}
+
+/* Hide details for screenshots: per browser, off unless turned on. With
+   it on, the root has vt-private and app.css covers each vt-sens element
+   (a name, an address, a MAC, an SSID) with a solid block as wide as its
+   text: a blur of a short name can be read back. The firewall overview
+   honours the same key (view/vantage/firewall.js). */
+var PRIVATE_KEY = 'vantage.private.v1';
+
+function readPrivate() {
+	try { return window.localStorage.getItem(PRIVATE_KEY) === '1'; } catch (e) { return false; }
+}
+
+function writePrivate(on) {
+	try {
+		if (on) window.localStorage.setItem(PRIVATE_KEY, '1');
+		else window.localStorage.removeItem(PRIVATE_KEY);
+	} catch (e) {}
+}
+
+/* a value the setting covers, in a span of its own */
+function sens(v) { return E('span', { 'class': 'vt-sens' }, [ v ]); }
+
+/* a translated text with its %s and %d filled in, those given as a node
+   (sens()) kept as that node: [ text, node, text ] for E()'s children */
+function sensFmt(s, args) {
+	var out = [], i = 0;
+	String(s).split(/(%[sd%])/).forEach(function(p) {
+		if (p === '%%') out.push('%');
+		else if (p === '%s' || p === '%d') { var a = args[i++]; out.push(a != null && typeof a === 'object' ? a : p.format(a)); }
+		else if (p) out.push(p);
+	});
+	return out;
+}
+
+/* While the setting is on, the tooltips that name something (on a
+   vt-sens element, or one marked data-vt-tip="sens") are held in
+   data-vt-title and come back when it goes off. A poll writes them
+   again: an observer holds each one before the browser can show it. */
+function holdTips(root, on) {
+	Array.prototype.forEach.call(root.querySelectorAll(on ? '[title]' : '[data-vt-title]'), function(el) {
+		if (on) {
+			if (!el.classList.contains('vt-sens') && el.getAttribute('data-vt-tip') !== 'sens') return;
+			el.setAttribute('data-vt-title', el.getAttribute('title'));
+			el.removeAttribute('title');
+			return;
+		}
+		/* a tooltip a poll wrote meanwhile is the newer */
+		if (el.getAttribute('title') == null) el.setAttribute('title', el.getAttribute('data-vt-title'));
+		el.removeAttribute('data-vt-title');
+	});
+}
+
+function applyPrivate(root, on) {
+	if (!root) return;
+	root.classList.toggle('vt-private', on);
+	if (root.vtTipWatch) { root.vtTipWatch.disconnect(); root.vtTipWatch = null; }
+	holdTips(root, on);
+	if (on && window.MutationObserver) {
+		root.vtTipWatch = new window.MutationObserver(function() { holdTips(root, true); });
+		root.vtTipWatch.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: [ 'title' ] });
+	}
+}
+
+/* the switch for it, in a page's head: root() is the page's .vt-app */
+function privateButton(root) {
+	var btn = E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost vt-private-btn', 'aria-pressed': String(readPrivate()),
+		'aria-label': _('Hide details for screenshots'),
+		'title': _('Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search'),
+		'click': function() {
+			var on = btn.getAttribute('aria-pressed') !== 'true';
+			writePrivate(on);
+			btn.setAttribute('aria-pressed', String(on));
+			applyPrivate(root(), on);
+		} }, [ icon('hide') ]);
+	return btn;
 }
 
 /* What the Vantage theme's template hands over (data-vt-look-*): under it
@@ -703,6 +781,12 @@ return baseclass.extend({
 	writeFolds: writeFolds,
 	readSorts: readSorts,
 	writeSorts: writeSorts,
+	PRIVATE_KEY: PRIVATE_KEY,
+	readPrivate: readPrivate,
+	sens: sens,
+	sensFmt: sensFmt,
+	applyPrivate: applyPrivate,
+	privateButton: privateButton,
 	lookAttr: lookAttr,
 	lookSaves: lookSaves,
 	lookPick: lookPick,

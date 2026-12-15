@@ -16,6 +16,16 @@
 //   thermal    the temperature of each thermal zone in /sys/class/thermal
 //              (millidegrees Celsius) with its type; nothing else is read.
 //              Read group luci-app-vantage.
+//   crash      the last crashes the kernel kept in pstore
+//              (/sys/fs/pstore/dmesg-*, ramoops on most routers): of each
+//              record, its kind (panic, oops, bug, watchdog), the panic's
+//              reason, the function the program counter was in and its
+//              module, each only where it passes its rule, and the
+//              record's time (mtime); never the log itself, which holds
+//              addresses, MACs and SSIDs. At most MAX_RECORDS read,
+//              PSTORE_MAX bytes each; the newest MAX_CRASHES. With the
+//              device's UTC clock (now): the dashboard's localtime is
+//              the local one. Read group luci-app-vantage.
 //   wired      the hosts the Linux bridges have learned on their ports:
 //              MAC, port, bridge, VLAN and seconds since last heard, from a
 //              read-only netlink dump of the forwarding database; at most
@@ -108,7 +118,7 @@ import * as rtnl from 'rtnl';
 import * as nl80211 from 'nl80211';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
-import { access, lsdir, readfile } from 'fs';
+import { access, lsdir, readfile, stat } from 'fs';
 
 const CONFIG = 'vantage';
 // The same config by its path, as the names load it: libuci keeps no
@@ -142,6 +152,10 @@ const MAX_PORT_NAMES = 64;        // port sections, likewise; a board has far fe
 const ICONS = [ 'phone', 'laptop', 'tablet', 'desktop', 'tv', 'speaker', 'printer', 'camera', 'console', 'watch', 'iot', 'router', 'device' ];
 const THERMAL = '/sys/class/thermal';
 const MAX_ZONES = 16;
+const PSTORE = '/sys/fs/pstore';
+const PSTORE_MAX = 131072;        // bytes read of a record; its end says why it was written
+const MAX_RECORDS = 8;            // records read in one call
+const MAX_CRASHES = 4;            // in a reply, the newest
 const MAX_HOSTS = 512;            // wired hosts per reply
 const MAX_PER_PORT = 128;         // of them on one port (the uplink's would take them all)
 const PROBE4 = '198.51.100.1';    // routes: looked up, never sent to (documentation ranges)
@@ -183,6 +197,14 @@ const RE_HT = /^HT(20|40|80|160)$/;                 // qcawificfg80211's htmode,
 const RE_ZONE = /^thermal_zone[0-9]{1,3}$/;
 const RE_MILLIDEG = /^-?[0-9]{1,7}$/;
 const RE_ZONE_TYPE = /^[A-Za-z0-9_.-]{1,40}$/;
+const RE_RECORD = /^dmesg-[a-z0-9]{1,16}-[0-9]{1,3}$/;
+const RE_PANIC = /Kernel panic - not syncing: (.*)$/;
+const RE_PANIC_END = / \]---[ \t\r]*$/;
+const RE_REASON = /^[A-Za-z0-9 _.,:()\/'!=-]{1,120}$/;
+// the program counter: arm64 'pc : ', arm 'PC is at ', mips 'epc : <address> ', x86 'RIP: 0010:'
+const RE_PC = /(^|[ >])(pc : |PC is at |epc *: *[0-9a-f]+ |RIP: [0-9a-f]{4}:)([A-Za-z0-9_.]+)\+0x[0-9a-f]+\/0x[0-9a-f]+( \[([A-Za-z0-9_]+)\])?/;
+const RE_FN = /^[A-Za-z0-9_.]{1,64}$/;
+const RE_MODULE = /^[A-Za-z0-9_]{1,64}$/;
 const RE_NETDEV = /^[A-Za-z0-9_.-]{1,15}$/;
 const RE_SWITCH_PORT = /^([0-9]{1,2})([t*]?)$/;    // '5t'
 const RE_SWITCH = /^[A-Za-z0-9_.-]{1,32}$/;
@@ -838,6 +860,79 @@ function thermal() {
 	return out;
 }
 
+/* -------------------------------------------------------------- crash */
+
+// the kind a line of a crash's log tells, but a panic's: the last of
+// them in a record is what went wrong, the panic only its end
+function crash_kind(line) {
+	if (index(line, 'soft lockup') >= 0 || index(line, 'hard LOCKUP') >= 0 || index(line, 'hung_task') >= 0)
+		return 'watchdog';
+
+	if (index(line, 'Unable to handle kernel') >= 0 || index(line, 'Internal error:') >= 0)
+		return 'oops';
+
+	return (index(line, 'BUG:') >= 0) ? 'bug' : null;
+}
+
+// { kind, reason, fn, module } of one record, read from its end, or null
+// for a record without a crash's marker; each field only where it passes
+// its rule, '' otherwise, so nothing else of the record leaves here
+function crash_record(rec) {
+	let lines = split(rec, '\n');
+	let kind = null, panic = null, pc = null;
+
+	for (let i = length(lines) - 1; i >= 0 && (kind == null || panic == null || pc == null); i--) {
+		let l = lines[i];
+
+		if (panic == null) {
+			let m = match(l, RE_PANIC);
+			if (m) {
+				// the kernel's closing line repeats it: '---[ end Kernel panic - not syncing: ... ]---'
+				panic = trim(replace(m[1], RE_PANIC_END, ''));
+				continue;
+			}
+		}
+
+		if (pc == null)
+			pc = match(l, RE_PC);
+
+		if (kind == null)
+			kind = crash_kind(l);
+	}
+
+	if (kind == null && panic == null)
+		return null;
+
+	let fn = pc?.[3], mod = pc?.[5];
+	return { kind: kind ?? 'panic', reason: match(panic, RE_REASON) ? panic : '', fn: match(fn, RE_FN) ? fn : '', module: match(mod, RE_MODULE) ? mod : '' };
+}
+
+// { pstore, now, crashes: [ { name, at, kind, reason, fn, module } ] }:
+// whether pstore could be listed, the device's clock, and the newest
+// crashes first
+function crash() {
+	let names = lsdir(PSTORE);
+	let out = [];
+
+	for (let n in slice(sort(filter(names ?? [], n => match(n, RE_RECORD))), 0, MAX_RECORDS)) {
+		let rec = readfile(PSTORE + '/' + n, PSTORE_MAX);
+
+		if (rec == null)
+			continue;
+
+		let c = crash_record(rec);
+
+		if (c == null)
+			continue;
+
+		let at = stat(PSTORE + '/' + n)?.mtime;
+		push(out, { name: n, at: (type(at) == 'int') ? at : null, kind: c.kind, reason: c.reason, fn: c.fn, module: c.module });
+	}
+
+	sort(out, (a, b) => ((b.at ?? -1) - (a.at ?? -1)) || ((a.name < b.name) ? -1 : 1));
+	return { pstore: names != null, now: time(), crashes: slice(out, 0, MAX_CRASHES) };
+}
+
 /* -------------------------------------------------------------- wired */
 
 function netdev(v) {
@@ -1354,6 +1449,12 @@ const methods = {
 	thermal: {
 		call: function() {
 			return { zones: thermal() };
+		}
+	},
+
+	crash: {
+		call: function() {
+			return crash();
 		}
 	},
 

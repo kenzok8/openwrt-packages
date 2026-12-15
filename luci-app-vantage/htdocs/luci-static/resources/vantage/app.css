@@ -378,6 +378,25 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-layout-btn[aria-pressed="true"] { background: var(--vt-accent-soft); color: var(--vt-text); }
 @container vt (width < 43.75rem) { .vt-app .vt-layout-btn span { display: none; } }
 
+/* Hide details for screenshots (kit.applyPrivate): a solid block where
+   each name, address and SSID is, as wide as its text, so the layout
+   and a screenshot stay as they are. Not a blur: a short name can be
+   read back from one. The text stays out of a selection too. */
+.vt-app .vt-private-btn { flex: none; width: var(--vt-ctl); padding: 0; }
+.vt-app .vt-private-btn .vt-ico { width: 1rem; height: 1rem; }
+.vt-app .vt-private-btn[aria-pressed="true"] { background: var(--vt-accent-soft); color: var(--vt-text); }
+.vt-app.vt-private .vt-sens {
+	background: color-mix(in oklab, var(--vt-text-3) 34%, transparent);
+	border-radius: var(--vt-r-xs);
+	-webkit-box-decoration-break: clone; box-decoration-break: clone;
+	user-select: none;
+}
+.vt-app.vt-private .vt-sens, .vt-app.vt-private .vt-sens * {
+	color: transparent !important; -webkit-text-fill-color: transparent; text-shadow: none; text-decoration-color: transparent;
+}
+/* a field being typed in (a device's name): its text goes, the caret stays */
+.vt-app.vt-private input.vt-sens { caret-color: var(--vt-text); }
+
 .vt-app .vt-editbar {
 	position: sticky; top: calc(var(--v-stick-top, 3rem) + .5rem); z-index: var(--vt-z-float);
 	display: flex; flex-wrap: wrap; align-items: center; gap: .625rem 1rem;

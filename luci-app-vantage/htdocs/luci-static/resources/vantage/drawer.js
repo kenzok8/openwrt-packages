@@ -31,6 +31,8 @@ var switchLines = kit.switchLines;
 var bitsLabel = kit.bitsLabel;
 var rateCeil = kit.rateCeil;
 var reducedMotion = kit.reducedMotion;
+var sens = kit.sens;
+var sensFmt = kit.sensFmt;
 
 var METHODS = {
 	/* ----------------------------------------------------------- drawer */
@@ -184,7 +186,7 @@ var METHODS = {
 	   every poll, so what was copied and when is the view's
 	   (this.copied): a rebuilt button shows the same. */
 	copyLine: function(text, tail) {
-		var self = this, value = E('span', {}, [ text ]);
+		var self = this, value = E('span', { 'class': 'vt-sens' }, [ text ]);
 		var word = function(c) { return !c ? _('Copy') : c.ok ? _('Copied') : _('Not copied'); };
 		var now = this.copied && this.copied.text === text && Date.now() - this.copied.at < COPIED_MS ? this.copied : null;
 		var label = E('span', { 'class': 'vt-copy-label' }, [ word(now) ]);
@@ -227,10 +229,10 @@ var METHODS = {
 		return [
 			avatar(c),
 			E('div', { 'class': 'vt-drawer-titles' }, [
-				E('div', { 'class': 'vt-drawer-name', 'id': 'vt-drawer-name' }, [ made ? c.plainName : c.name ]),
-				E('div', { 'class': 'vt-drawer-sub' }, made ? [ E('span', { 'class': 'vt-mono' }, [ c.macLabel ]) ] : [
+				E('div', { 'class': 'vt-drawer-name vt-sens', 'id': 'vt-drawer-name' }, [ made ? c.plainName : c.name ]),
+				E('div', { 'class': 'vt-drawer-sub' }, made ? [ E('span', { 'class': 'vt-mono vt-sens' }, [ c.macLabel ]) ] : [
 					E('span', { 'class': 'vt-src vt-src-' + c.nameSource }, [ c.nameSourceLabel ]),
-					E('span', { 'class': 'vt-mono' }, [ c.secondary ])
+					E('span', { 'class': 'vt-mono vt-sens' }, [ c.secondary ])
 				])
 			])
 		];
@@ -247,7 +249,7 @@ var METHODS = {
 		if (!c) (this.m.offline || []).forEach(function(x) { if (x.mac === mac) c = x; });
 		if (c && c.offline) return this.drawerOffline(c);
 		if (!c) return {
-			title: [ E('span', { 'class': 'vt-drawer-name' }, [ names.normMac(mac) ? fmt.mac(mac) : _('Unknown device', 'vantage') ]) ],
+			title: [ E('span', { 'class': 'vt-drawer-name' + (names.normMac(mac) ? ' vt-sens' : '') }, [ names.normMac(mac) ? fmt.mac(mac) : _('Unknown device', 'vantage') ]) ],
 			body: [ E('div', { 'class': 'vt-empty' }, [ icon('wifi'), E('p', { 'class': 'vt-empty-title' }, [ _('Not connected') ]), E('p', {}, [ _('This station is not associated right now.') ]) ]) ]
 		};
 
@@ -276,7 +278,7 @@ var METHODS = {
 
 		var body = [
 			c.gone ? E('div', { 'class': 'vt-banner vt-banner-muted' }, [ icon('info'), E('span', {}, [ _('Disconnected %s; shown from the last sample.').format(fmt.ago(Date.now() - c.goneAt)) ]) ]) : ''
-		].concat(c.ap && !c.gone ? [ E('div', { 'class': 'vt-banner vt-banner-muted' }, [ icon('info'), E('span', {}, [ _('Connected to %s, a paired access point: signal, link rates and traffic as it reports them.').format(c.ap.name) ]) ]) ] : [], [
+		].concat(c.ap && !c.gone ? [ E('div', { 'class': 'vt-banner vt-banner-muted' }, [ icon('info'), E('span', {}, [].concat(sensFmt(_('Connected to %s, a paired access point: signal, link rates and traffic as it reports them.'), [ sens(c.ap.name) ]))) ]) ] : [], [
 			/* no link to the access point's own LuCI: its address is text only */
 			E('div', { 'class': 'vt-dactions' }, [ rename, c.ap ? '' : this.pageLink(insight.PAGES.wireless, _('Wireless settings')) ]),
 			this.el.renameSlot = E('div', { 'class': 'vt-rename-slot' }),
@@ -316,13 +318,13 @@ var METHODS = {
 				kv(_('Noise / SNR'), c.noise != null && c.signal != null ? fmt.dbm(c.noise) + ' · ' + (c.signal - c.noise) + ' dB' : E('span', { 'class': 'vt-muted' }, [ _('not reported by the driver') ]))
 			]) ]),
 			this.section(_('Connection'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('Network'), [ c.ssid, ' ', bandBadge(c.band) ]),
+				kv(_('Network'), [ sens(c.ssid), ' ', bandBadge(c.band) ]),
 				/* a channel that is not known is a dash, as on the tiles, and
 				   a width that is not known is left out: neither is made up */
-				c.ap ? kv(_('Access point'), [ c.ap.name, c.ap.addr ? E('small', {}, [ c.ap.addr ]) : '', alsoLine(c.ap) ]) :
+				c.ap ? kv(_('Access point'), [ sens(c.ap.name), c.ap.addr ? E('small', { 'class': 'vt-sens' }, [ c.ap.addr ]) : '', alsoLine(c.ap) ]) :
 					kv(_('Radio', 'vantage'), !radio ? c.radio : radio.channel && radio.width ? _('%s · channel %d · %d MHz').format(radio.id, radio.channel, radio.width)
 						: radio.id + ' · ' + (radio.channel ? _('channel %d').format(radio.channel) : fmt.DASH))
-			].concat(c.ap && c.ap.bssid ? [ kv(_('BSSID'), [ fmt.mac(c.ap.bssid), c.ap.channel ? E('small', {}, [ _('channel %d').format(c.ap.channel) ]) : '' ]) ] : [],
+			].concat(c.ap && c.ap.bssid ? [ kv(_('BSSID'), [ sens(fmt.mac(c.ap.bssid)), c.ap.channel ? E('small', {}, [ _('channel %d').format(c.ap.channel) ]) : '' ]) ] : [],
 				/* on the interface of one of the network's VLANs (#164) */
 				c.vlanIf ? [ kv(_('Interface'), c.vlanIf) ] : [], [
 				kv(_('Connected for'), c.gone ? fmt.DASH : fmt.duration(c.connected)),
@@ -339,7 +341,7 @@ var METHODS = {
 				kv(_('Address type'), c.isPrivate ? _('Private Wi-Fi address (randomised by the device)') : (c.vendor ? _('Globally unique · %s').format(c.vendor) : _('Globally unique'))),
 				kv(_('IP addresses'), c.ips && c.ips.length ? c.ips.map(this.addrLine, this) : E('span', { 'class': 'vt-muted' }, [ _('not known to this AP') ]), true),
 				madeName(c) ? '' : kv(_('Name from'), this.sourceText(c)),
-				c.wps && c.nameSource !== 'wps' ? kv(_('WPS device name'), c.wps) : ''
+				c.wps && c.nameSource !== 'wps' ? kv(_('WPS device name'), sens(c.wps)) : ''
 			]) ])
 		]);
 		return { title: title, body: body };
@@ -359,7 +361,7 @@ var METHODS = {
 			E('div', { 'class': 'vt-dactions' }, [ rename, c.ap ? '' : this.pageLink(insight.PAGES.network, _('Interfaces')) ]),
 			this.el.renameSlot = E('div', { 'class': 'vt-rename-slot' }),
 			c.ap ? this.section(_('Connection'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('Access point'), [ c.ap.name, c.ap.addr ? E('small', {}, [ c.ap.addr ]) : '', alsoLine(c.ap) ]),
+				kv(_('Access point'), [ sens(c.ap.name), c.ap.addr ? E('small', { 'class': 'vt-sens' }, [ c.ap.addr ]) : '', alsoLine(c.ap) ]),
 				kv(_('Port'), c.ap.port, true),
 				kv(_('Link', 'vantage'), c.ap.speed ? model.speedLabel(c.ap.speed) : fmt.DASH),
 				kv(_('Traffic'), r ? '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx) : E('span', { 'class': 'vt-muted' }, [ _('not reported') ]))
@@ -371,7 +373,7 @@ var METHODS = {
 				c.switch ? kv(_('Switch ports'), switchLines(c.switch).map(function(l) { return E('div', {}, [ l ]); })) : '',
 				kv(_('Traffic'), theirs ? [
 					'↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx),
-					E('small', {}, [ _('Counted by %s on its port %s').format(theirs.name, theirs.port) ]),
+					E('small', {}, [].concat(sensFmt(_('Counted by %s on its port %s'), [ sens(theirs.name), theirs.port ]))),
 					shared ? E('small', {}, [ _('the port in total: %s').format('↓ ' + fmt.bits(shared.tx) + ' · ↑ ' + fmt.bits(shared.rx)) ]) : ''
 				] : ours ? [
 					'↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx),
@@ -386,10 +388,10 @@ var METHODS = {
 				]) : r ?'↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx) : _('measuring')),
 				kv(_('Network'), [ c.network || c.bridge || fmt.DASH, c.vlan != null ? E('small', {}, [ _('VLAN %d').format(c.vlan) ]) : '' ]),
 				kv(_('Last heard'), c.seen == null ? _('static entry') : fmt.ago(c.seen * 1000))
-			].concat(c.behind ? [ kv(_('Access point'), [ c.behind.name, E('small', {}, [ _('its port %s').format(c.behind.port) ]), alsoLine(c.behind) ]) ] : [])) ]),
+			].concat(c.behind ? [ kv(_('Access point'), [ sens(c.behind.name), E('small', {}, [ _('its port %s').format(c.behind.port) ]), alsoLine(c.behind) ]) ] : [])) ]),
 			this.section(_('Identity'), [ E('dl', { 'class': 'vt-kvs' }, [
 				kv(_('MAC address'), this.copyLine(c.macLabel), true),
-				c.own ? kv(_('Access point'), [ c.own.name, E('small', {}, [ this.ownText(c.own) ]) ]) : '',
+				c.own ? kv(_('Access point'), [ sens(c.own.name), E('small', {}, [].concat(this.ownText(c.own, true))) ]) : '',
 				kv(_('Address type'), c.isPrivate ? _('Private address (randomised by the device)') : (c.vendor ? _('Globally unique · %s').format(c.vendor) : _('Globally unique'))),
 				kv(_('IP addresses'), c.ips && c.ips.length ? c.ips.map(this.addrLine, this) : E('span', { 'class': 'vt-muted' }, [ _('not known to this device') ]), true),
 				madeName(c) ? '' : kv(_('Name from'), this.sourceText(c))
@@ -410,9 +412,9 @@ var METHODS = {
 			E('div', { 'class': 'vt-dactions' }, [ rename ]),
 			this.el.renameSlot = E('div', { 'class': 'vt-rename-slot' }),
 			this.section(_('Identity'), [ E('dl', { 'class': 'vt-kvs' }, [
-				kv(_('MAC address'), c.macLabel, true),
+				kv(_('MAC address'), sens(c.macLabel), true),
 				kv(_('Address type'), c.isPrivate ? _('Private address (randomised by the device)') : (c.vendor ? _('Globally unique · %s').format(c.vendor) : _('Globally unique'))),
-				c.ips.length ? kv(_('Last address'), c.ips.join('\n'), true) : '',
+				c.ips.length ? kv(_('Last address'), sens(c.ips.join('\n')), true) : '',
 				c.lastSeen != null ? kv(_('Last seen'), [ fmt.ago(Date.now() - c.lastSeen), E('small', {}, [ new Date(c.lastSeen).toLocaleTimeString() ]) ]) : '',
 				kv(_('Name from'), this.sourceText(c))
 			]) ])
@@ -472,7 +474,7 @@ var METHODS = {
 		   or for this one again) */
 		var me = this.ui.editing = o.editing;
 		var err = E('p', { 'class': 'vt-form-err', 'role': 'alert', 'hidden': 'hidden' });
-		var input = E('input', { 'type': 'text', 'class': 'vt-rename-input', 'maxlength': String(names.NAME_MAX * 2), 'autocomplete': 'off',
+		var input = E('input', { 'type': 'text', 'class': 'vt-rename-input vt-sens', 'maxlength': String(names.NAME_MAX * 2), 'autocomplete': 'off',
 			'placeholder': o.placeholder, 'aria-label': o.label });
 		input.value = o.value;
 		var iconBtns = o.icons.map(function(ic) {
@@ -571,7 +573,7 @@ var METHODS = {
 				]) ]),
 				this.section(_('Clients on this radio'), clients.length ? [ E('div', { 'class': 'vt-dlist' }, clients.map(function(c) {
 					return E('button', { 'type': 'button', 'class': 'vt-dlist-row', 'data-mac': c.mac, 'click': function() { self.openDrawer('client', c.mac); } }, [
-						avatar(c, true), E('span', { 'class': 'vt-dlist-name' }, [ c.name ]),
+						avatar(c, true), E('span', { 'class': 'vt-dlist-name vt-sens' }, [ c.name ]),
 						E('span', { 'class': 'vt-signal' }, [ signalGlyph(c.level), E('span', { 'class': 'vt-tn' }, [ fmt.dbm(c.signal) ]) ])
 					]);
 				})) ] : [ E('p', { 'class': 'vt-empty-inline' }, [ _('No clients connected') ]) ])
@@ -656,7 +658,7 @@ var METHODS = {
 				]) ]),
 				counted.length ? this.section(_('Counters since boot'), counted.map(function(t) { return E('p', { 'class': 'vt-dline vt-tn' }, [ t ]); })) : '',
 				dev ? this.section(_('Devices on this port'), hosts.length ? [ E('div', { 'class': 'vt-dlist' }, hosts.slice(0, hosts.length - more).map(function(h) {
-					return E('button', { 'type': 'button', 'class': 'vt-dlist-row', 'data-mac': h.mac, 'click': function() { self.openDrawer('client', h.mac); } }, [ avatar(h, true), E('span', { 'class': 'vt-dlist-name' }, [ h.name ]) ]);
+					return E('button', { 'type': 'button', 'class': 'vt-dlist-row', 'data-mac': h.mac, 'click': function() { self.openDrawer('client', h.mac); } }, [ avatar(h, true), E('span', { 'class': 'vt-dlist-name vt-sens' }, [ h.name ]) ]);
 				})), ways.length ? E('div', { 'class': 'vt-dactions' }, ways) : '' ] : crowded ? [
 					E('p', { 'class': 'vt-empty-inline' }, [ _('Too many devices to list') ]),
 					E('p', { 'class': 'vt-empty-inline' }, [ _('The bridges have learned so many addresses that listing them here would strain this device.') ])
@@ -690,8 +692,8 @@ var METHODS = {
 		/* a router behind another NAT (model.lineNat): said here, plain,
 		   and in no health check: it is how the line is, not a fault */
 		var nat = model.lineNat(up);
-		var natText = nat === 'private' ? _('This line has a private address (%s): another router, or the provider, translates addresses in front of this one (double NAT). Port forwards can be reached from the internet only where that one passes them on.').format(lineAddr(up))
-			: nat === 'shared' ? _('This line has a shared address (%s): the provider translates addresses for many customers (carrier-grade NAT). Port forwards cannot be reached from the internet over IPv4.').format(lineAddr(up)) : null;
+		var natText = nat === 'private' ? sensFmt(_('This line has a private address (%s): another router, or the provider, translates addresses in front of this one (double NAT). Port forwards can be reached from the internet only where that one passes them on.'), [ sens(lineAddr(up)) ])
+			: nat === 'shared' ? sensFmt(_('This line has a shared address (%s): the provider translates addresses for many customers (carrier-grade NAT). Port forwards cannot be reached from the internet over IPv4.'), [ sens(lineAddr(up)) ]) : null;
 		return {
 			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('globe') ]), E('div', { 'class': 'vt-drawer-titles' }, [
 				E('div', { 'class': 'vt-drawer-name' }, [ _('Uplink · %s').format(up.iface) ]),
@@ -704,7 +706,7 @@ var METHODS = {
 					E('div', { 'class': 'vt-dcard' }, [ E('div', { 'class': 'vt-dcard-label' }, [ _('To network') ]), E('div', { 'class': 'vt-dcard-value' }, [ r ? fmt.bits(r.tx) : fmt.DASH ]), E('div', { 'class': 'vt-dcard-sub' }, [ _('sent on %s').format(up.dev) ]) ])
 				]),
 				E('div', { 'class': 'vt-dspark' }, [ sparkline(hist || [], [ 1, 2 ], 0, 'vt-spark-up', { min: 1000, scale: bitsLabel, ceil: rateCeil }) ]),
-				natText ? E('ul', { 'class': 'vt-notes' }, [ E('li', { 'class': 'vt-note vt-note-info' }, [ icon('info', 'vt-ico-sm'), E('span', {}, [ natText ]) ]) ]) : '',
+				natText ? E('ul', { 'class': 'vt-notes' }, [ E('li', { 'class': 'vt-note vt-note-info' }, [ icon('info', 'vt-ico-sm'), E('span', {}, [].concat(natText)) ]) ]) : '',
 				this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
 					kv(_('Carrier'), up.carrier === false ? _('No link') : _('Up', 'vantage')),
 					kv(_('Speed', 'vantage'), model.speedLabel(up.portLink ? up.portLink.speed : up.speed)),
@@ -718,7 +720,7 @@ var METHODS = {
 					kv(_('IPv4'), up.ipv4.length ? up.ipv4.map(this.addrLine, this) : fmt.DASH, true),
 					kv(_('IPv6'), up.ipv6.length ? up.ipv6.map(this.addrLine, this) : fmt.DASH, true),
 					/* the prefix the provider delegated, where there is one */
-					up.prefix6 && up.prefix6.length ? kv(_('IPv6 prefix'), up.prefix6.join('\n'), true) : '',
+					up.prefix6 && up.prefix6.length ? kv(_('IPv6 prefix'), sens(up.prefix6.join('\n')), true) : '',
 					kv(_('Gateway'), up.gateway ? this.addrLine(up.gateway) : fmt.DASH, true),
 					/* beside other lines, the metric says which one the kernel takes */
 					several ? kv(_('Route metric'), up.metric != null ? String(up.metric) : fmt.DASH, true) : '',
@@ -738,7 +740,7 @@ var METHODS = {
 		return {
 			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('ap') ]), E('div', { 'class': 'vt-drawer-titles' }, [
 				E('div', { 'class': 'vt-drawer-name' }, [ d.model ]),
-				E('div', { 'class': 'vt-drawer-sub' }, [ d.hostname || '' ])
+				E('div', { 'class': 'vt-drawer-sub vt-sens' }, [ d.hostname || '' ])
 			]) ],
 			body: [
 				E('div', { 'class': 'vt-dactions' }, [ this.pageLink([ 'admin', 'system', 'system' ], _('System settings')), this.pageLink(insight.PAGES.processes, _('Processes')) ]),
@@ -750,7 +752,7 @@ var METHODS = {
 					kv(_('Kernel'), d.kernel || fmt.DASH),
 					kv(_('Uptime'), d.uptime != null ? fmt.duration(d.uptime) : fmt.DASH),
 					kv(_('Local time'), d.localtime != null ? new Date(d.localtime * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, '') : fmt.DASH, true)
-				]) ]),
+				].concat(this.crashRows())) ]),
 				this.deviceNets(),
 				this.section(_('Load'), [ E('dl', { 'class': 'vt-kvs' }, [
 					kv(_('CPU', 'vantage'), cpu ? fmt.N_(cpu.cores.length || 1, '%s over %d core', '%s over %d cores').format(fmt.pct(cpu.pct), cpu.cores.length || 1) : fmt.DASH),
@@ -764,6 +766,19 @@ var METHODS = {
 				})) ], 'vt-dsec-temps') : ''
 			]
 		};
+	},
+
+	/* the last crash the kernel kept (luci.vantage crash): when, what and
+	   where; a device without pstore says so; none without an answer */
+	crashRows: function() {
+		var c = this.st.crash, last = c && c.last;
+		if (!c) return [];
+		if (!last) return [ kv(_('Last crash'), c.pstore ? _('None') : _('Not kept on this device')) ];
+		return [
+			kv(_('Last crash'), insight.crashWhen(last), true),
+			kv(_('Cause'), insight.crashKind(last.kind) + (last.reason ? ' · ' + last.reason : '')),
+			kv(_('In', 'vantage'), last.fn ? last.fn + (last.module ? ' [' + last.module + ']' : '') : fmt.DASH, true)
+		];
 	},
 
 	/* this device's own networks, each with the addresses it has there

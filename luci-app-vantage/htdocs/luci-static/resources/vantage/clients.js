@@ -212,7 +212,7 @@ var METHODS = {
 			h.metaSig = metaSig;
 			var kids = [ h.name ];
 			if (g.vlan != null) kids.push(pill(_('VLAN %d').format(g.vlan), 'muted'));
-			if (addr) kids.push(E('span', { 'class': 'vt-group-addr vt-mono' }, [ addr ]));
+			if (addr) kids.push(E('span', { 'class': 'vt-group-addr vt-mono vt-sens' }, [ addr ]));
 			kids.push(h.count);
 			dom.content(h.head, kids);
 		}
@@ -273,7 +273,7 @@ var METHODS = {
 			hosts.forEach(function(h) { if (!h.ap && ports.indexOf(h.port) < 0) ports.push(h.port); });
 			/* a named port's chip goes by its name (config port) */
 			if (ports.length > 1) ports.sort().forEach(function(p) { out.push([ 'port:' + p, (self.portName(p) || { name: p }).name, hosts.filter(function(h) { return h.port === p; }).length ]); });
-			var via = this.aps().map(function(a) { return [ 'ap:' + a.id, _('Via %s').format(a.name), hosts.filter(function(h) { return self.behindAp(h, a.id); }).length ]; })
+			var via = this.aps().map(function(a) { return [ 'ap:' + a.id, _('Via %s').format(a.name), hosts.filter(function(h) { return self.behindAp(h, a.id); }).length, false, true ]; })
 				.filter(function(d) { return d[2] > 0; });
 			if (via.length) out = out.concat([ [ 'here', _('This device'), hosts.filter(function(h) { return !h.ap; }).length ] ], via);
 			if (off) out.push([ 'offline', _('Offline'), off ]);
@@ -284,7 +284,7 @@ var METHODS = {
 		m.clients.forEach(function(c) { if (c.band && bands.indexOf(c.band) < 0) bands.push(c.band); });
 		bands.sort().forEach(function(b) { out.push([ 'band:' + b, wifi.bandLabel(b), m.clients.filter(function(c) { return c.band === b; }).length ]); });
 		/* where the stations are: this device or a paired access point */
-		var aps = this.aps().map(function(a) { return [ 'ap:' + a.id, _('Via %s').format(a.name), m.clients.filter(function(c) { return c.ap && c.ap.id === a.id; }).length ]; })
+		var aps = this.aps().map(function(a) { return [ 'ap:' + a.id, _('Via %s').format(a.name), m.clients.filter(function(c) { return c.ap && c.ap.id === a.id; }).length, false, true ]; })
 			.filter(function(d) { return d[2] > 0; });
 		if (aps.length) out = out.concat([ [ 'here', _('This device'), m.clients.filter(function(c) { return !c.ap; }).length ] ], aps);
 		out.push([ 'active', _('Active'), m.clients.filter(function(c) { var r = st.staRates[c.mac]; return r && r.rx + r.tx > 8000; }).length ]);
@@ -305,7 +305,7 @@ var METHODS = {
 		var tag = el.filterTag.hidden ? '' : on[1];
 		if (this.tagSig !== tag) {
 			this.tagSig = tag;
-			dom.content(el.filterTag, tag ? [ E('span', {}, [ tag ]), icon('close') ] : []);
+			dom.content(el.filterTag, tag ? [ E('span', { 'class': on[4] ? 'vt-sens' : '' }, [ tag ]), icon('close') ] : []);
 			el.filterTag.setAttribute('aria-label', tag ? _('Remove filter: %s').format(tag) : '');
 		}
 		/* new counts, and a name given to a port or an access point
@@ -327,7 +327,7 @@ var METHODS = {
 			return E('button', { 'type': 'button', 'role': 'menuitemradio', 'aria-checked': String(sel), 'class': 'vt-fmenu-item' + (d[3] && d[2] ? ' vt-fmenu-warn' : ''),
 				'click': function() { ui.chip = d[0]; self.filterMenu(false); self.pickClients(); el.filterBtn.focus(); } }, [
 				E('span', { 'class': 'vt-fmenu-check', 'aria-hidden': 'true' }, [ sel ? icon('check') : '' ]),
-				E('span', { 'class': 'vt-fmenu-label' }, [ d[1] ]),
+				E('span', { 'class': 'vt-fmenu-label' + (d[4] ? ' vt-sens' : '') }, [ d[1] ]),
 				E('span', { 'class': 'vt-fmenu-n vt-tn' }, [ String(d[2]) ])
 			]);
 		}));
@@ -362,10 +362,10 @@ var METHODS = {
 		var defs = this.filterDefs();
 		if (scoped) {
 			var label = [ scoped.ssid || _('(hidden)'), scoped.band ? wifi.bandLabel(scoped.band) : '', ap ? ap.name : '' ].filter(Boolean).join(' · ');
-			defs.push([ 'ssid', label, m.clients.filter(function(c) { return self.inScope(c); }).length ]);
+			defs.push([ 'ssid', label, m.clients.filter(function(c) { return self.inScope(c); }).length, false, true ]);
 		}
 		else if (apId && !defs.some(function(d) { return d[0] === ui.chip; }))
-			defs.push([ ui.chip, ap ? _('Via %s').format(ap.name) : _('Access point'), 0 ]);
+			defs.push([ ui.chip, ap ? _('Via %s').format(ap.name) : _('Access point'), 0, false, !!ap ]);
 		if (!defs.some(function(d) { return d[0] === ui.chip; })) ui.chip = 'all';
 		/* Offline: the named devices that are in neither list, a list of
 		   its own (no Wi-Fi or wired count has them); a click on Wi-Fi or
@@ -533,8 +533,8 @@ var METHODS = {
 	   drops the octets when the second line is the MAC */
 	makeWho: function() {
 		var av = E('span', { 'class': 'vt-av' });
-		var label = E('div', { 'class': 'vt-who-label' });
-		var id = E('span', { 'class': 'vt-mono vt-who-id' });
+		var label = E('div', { 'class': 'vt-who-label vt-sens' });
+		var id = E('span', { 'class': 'vt-mono vt-who-id vt-sens' });
 		var sub = E('div', { 'class': 'vt-who-sub' }, [ id ]);
 		var td = E('td', { 'class': 'vt-td-name', 'data-title': _('Device') }, [
 			E('div', { 'class': 'vt-who' }, [
@@ -589,7 +589,7 @@ var METHODS = {
 		var who = this.makeWho();
 		var linkVal = E('b');
 		var linkSub = E('div', { 'class': 'vt-phy vt-phy-up vt-tn' });
-		var linkTd = E('td', { 'class': 'vt-td-link', 'data-title': _('Link', 'vantage') }, [
+		var linkTd = E('td', { 'class': 'vt-td-link', 'data-vt-tip': 'sens', 'data-title': _('Link', 'vantage') }, [
 			E('div', { 'class': 'vt-phy vt-tn' }, [ linkVal ]),
 			linkSub
 		]);
@@ -597,7 +597,7 @@ var METHODS = {
 		var netTd = E('td', { 'class': 'vt-td-net', 'data-title': _('Network') }, [ E('div', { 'class': 'vt-net' }, [ netSsid ]) ]);
 		var liveMuted = E('span', { 'class': 'vt-muted', 'title': _('Not counted per device on a shared port') }, [ fmt.DASH ]);
 		/* no title (null: no attribute) on any other row */
-		var liveTotal = E('span', { 'class': 'vt-tn vt-live-total' });
+		var liveTotal = E('span', { 'class': 'vt-tn vt-live-total', 'data-vt-tip': 'sens' });
 		var liveBar = E('span', { 'class': 'vt-mini-fill' });
 		var liveSplit = E('span', { 'class': 'vt-live-split vt-tn' });
 		var liveCell = E('div', { 'class': 'vt-live-cell' }, [
@@ -635,7 +635,7 @@ var METHODS = {
 			setTitle(h.linkTd, _('Port %s of %s').format(c.ap.port, c.ap.name));
 			setClass(h.linkVal, '');
 			txt(h.linkVal, speed);
-			setClass(h.linkSub, 'vt-phy vt-phy-up vt-phy-ap vt-tn');
+			setClass(h.linkSub, 'vt-phy vt-phy-up vt-phy-ap vt-tn vt-sens');
 			txt(h.linkSub, c.ap.name + ' · ' + c.ap.port);
 		} else {
 			setTitle(h.linkTd, (c.shared ? (c.switch ? _('%s is shared by %d devices behind the switch').format(c.port, c.peers)
@@ -683,7 +683,7 @@ var METHODS = {
 		this.updateWho(h.who, c, []);
 		var hasIp = c.ips.length > 0, seen = c.lastSeen != null;
 		setClass(h.netTd, 'vt-td-net' + (hasIp ? '' : ' vt-td-none'));
-		setClass(h.netVal, hasIp ? 'vt-mono' : 'vt-muted');
+		setClass(h.netVal, hasIp ? 'vt-mono vt-sens' : 'vt-muted');
 		txt(h.netVal, hasIp ? c.ips[0] : fmt.DASH);
 		setClass(h.seenTd, 'vt-td-seen vt-tn' + (seen ? '' : ' vt-td-none'));
 		txt(h.seenTd, seen ? fmt.ago(Date.now() - c.lastSeen) : fmt.DASH);
@@ -700,8 +700,10 @@ var METHODS = {
 		return _('Behind %s, its port %s').format(b.name, b.port);
 	},
 
-	ownText: function(o) {
-		return _('%s reports these as addresses of its own too: %s').format(o.name, o.macs.join(', '));
+	/* nodes: as E() children, the name and the addresses covered by Hide details */
+	ownText: function(o, nodes) {
+		var s = _('%s reports these as addresses of its own too: %s'), v = [ o.name, o.macs.join(', ') ];
+		return nodes ? kit.sensFmt(s, v.map(kit.sens)) : s.format(v[0], v[1]);
 	},
 
 	makeClientRow: function(gone) {
@@ -721,11 +723,11 @@ var METHODS = {
 			sigTd = E('td', { 'class': 'vt-td-signal', 'data-title': _('Signal') }, [ sigWrap ]);
 		}
 		/* without a paired access point the cell is as it was: no node added */
-		var netSsid = E('span', { 'class': 'vt-net-ssid' });
+		var netSsid = E('span', { 'class': 'vt-net-ssid vt-sens' });
 		var netBand = E('span', { 'class': 'vt-band vt-band-x' });
 		var netBadges = E('span', { 'class': 'vt-net-badges' }, [ netBand ]);
 		var netGen = E('span', { 'class': 'vt-gen' });
-		var netVia = E('div', { 'class': 'vt-net-via vt-muted' });
+		var netVia = E('div', { 'class': 'vt-net-via vt-muted vt-sens' });
 		var netTd = E('td', { 'class': 'vt-td-net', 'data-title': _('Network') }, [
 			E('div', { 'class': 'vt-net' }, [ netSsid, netBadges ])
 		]);
