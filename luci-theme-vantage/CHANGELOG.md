@@ -7,6 +7,22 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## Unreleased
+
+- **Open the router from the home screen like an app.** The theme ships a
+  web app manifest (`luci-static/vantage/manifest.json`, the name
+  "OpenWrt", LuCI as the start page, standalone display) with icons drawn
+  from its logo (192 and 512 px, a maskable 512 px one, and a 180 px
+  `apple-touch-icon` for iOS), linked from every page. Added to a phone's
+  home screen or installed from a desktop browser, the router opens in a
+  window of its own; on a logged-in page iOS offers the router's hostname
+  as the icon's name. Such a window has no browser back button, so the
+  top bar gets one; the browser's bars take the page's colour, light or
+  dark as picked; the bars and the page keep clear of a phone's notch
+  (also in a normal tab on its side). Browsers offer to install only over
+  HTTPS (`docs/INSTALL.md`, Open from the home screen). No service worker:
+  nothing of the router is kept offline.
+
 ## 1.3.8 - 2026-12-13
 
 - **Wired-only devices with payload-free empty ubus replies** (#271,

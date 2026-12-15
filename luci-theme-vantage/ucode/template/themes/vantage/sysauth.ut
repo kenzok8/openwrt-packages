@@ -43,6 +43,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <meta name="robots" content="noindex">
+{#
+ Opened from the home screen: as header.ut, the same constants. The name
+ under the icon is the generic one here: the hostname is this page's
+ heading and nowhere else (no one is logged in).
+-#}
+<meta name="theme-color" content="#0d0e10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="OpenWrt">
+<link rel="manifest" href="{{ media }}/manifest.json">
+<link rel="apple-touch-icon" href="{{ media }}/apple-touch-icon.png">
 <title>{{ entityencode(_('Log in'), true) }} · LuCI</title>
 <script>
 (function (r) {
@@ -53,6 +65,9 @@
 	var dark = (p === 'dark') || (p !== 'light' && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
 	r.setAttribute('data-darkmode', dark ? 'true' : 'false');
 	r.setAttribute('data-theme', p);
+	/* the browser's own bars in the mode's --bg (vantage.css) */
+	var m = document.querySelector('meta[name="theme-color"]');
+	if (m) m.setAttribute('content', dark ? '#0d0e10' : '#e9ecef');
 	/* Text size, by the same order (vantage.css, html) */
 	v = [ null, r.getAttribute('data-vt-look-text'), null ]; ok = [ '100', '125', '150', '200' ]; p = '100';
 	try { v[0] = localStorage.getItem('vantage.text.own'); v[2] = localStorage.getItem('vantage.text'); } catch (e) {}

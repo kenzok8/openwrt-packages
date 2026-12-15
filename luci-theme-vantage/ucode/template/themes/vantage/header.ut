@@ -88,6 +88,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
+{#
+ Opened from the home screen like an app: the same static manifest, icon
+ and constant meta on every page, logged in or not (docs/SPEC.md, Home
+ screen). theme-color is the dark --bg until the script below sets the
+ mode's; the menu script follows the theme switch, and on logged-in pages
+ puts the hostname into the home screen's name.
+-#}
+<meta name="theme-color" content="#0d0e10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="OpenWrt">
+<link rel="manifest" href="{{ media }}/manifest.json">
+<link rel="apple-touch-icon" href="{{ media }}/apple-touch-icon.png">
 <title>{{ page_title ? entityencode(page_title, true) + ' · ' : '' }}LuCI</title>
 <script>
 (function (r) {
@@ -105,6 +119,9 @@
 	var dark = (p === 'dark') || (p !== 'light' && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
 	r.setAttribute('data-darkmode', dark ? 'true' : 'false');
 	r.setAttribute('data-theme', p);
+	/* the browser's own bars in the mode's --bg (vantage.css) */
+	var m = document.querySelector('meta[name="theme-color"]');
+	if (m) m.setAttribute('content', dark ? '#0d0e10' : '#e9ecef');
 	/* the dashboard's network path background, read by luci-app-vantage */
 	r.setAttribute('data-vt-backdrop', look('backdrop', 'vantage.backdrop.own', 'vantage.backdrop.v1', [ 'grid', 'stars', 'none' ]));
 	/* Low-power router: the dashboard asks for the slow parts less often and nothing moves */

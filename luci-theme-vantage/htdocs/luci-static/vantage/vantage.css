@@ -73,9 +73,9 @@
 	--r-lg: .5rem;
 	--r-xl: .75rem;
 
-	--rail-w: 3.5rem;
-	--rail-w-pinned: 14rem;
-	--top-h: 3.25rem;
+	--rail-w: calc(3.5rem + env(safe-area-inset-left, 0px));          /* the rail keeps clear of a notch (safe areas, last) */
+	--rail-w-pinned: calc(14rem + env(safe-area-inset-left, 0px));
+	--top-h: calc(3.25rem + env(safe-area-inset-top, 0px));          /* and the top bar of a status bar over the page */
 	--ctl-h: 2.25rem;              /* every control: inputs, selects, buttons, tabs, chips */
 	--label-w: 11.25rem;           /* form label column */
 	--field-max: 22.5rem;         /* widest single-line field */
@@ -3526,7 +3526,7 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	/* the bar is one of its links and that link's item's padding high
 	   (60 px at the default); the link is the finger's: 44 px at least,
 	   in a browser with small text of its own too */
-	:root { --top-h: 3.125rem; --bar-h: calc(max(44px, 3rem) + .75rem); }
+	:root { --top-h: calc(3.125rem + env(safe-area-inset-top, 0px)); --bar-h: calc(max(44px, 3rem) + .75rem); }
 
 	/* rail -> bottom bar; flyout -> bottom sheet */
 	.vt-rail, html[data-rail="pinned"] .vt-rail {
@@ -3857,4 +3857,25 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 @media print {
 	.vt-rail, .vt-flyout, .vt-topbar, .vt-tabs, .cbi-page-actions, .vt-foot, body.vt-auth .vt-shell::before { display: none !important; }
 	.vt-frame { margin: 0 !important; }
+}
+
+/* Forced colours (Windows high contrast): the system drops box-shadow and keeps one border
+   colour, so the border-and-ring focus of LuCI's fields shows nothing; an outline stays */
+@media (forced-colors: active) {
+	:is(input, select, textarea, .cbi-dropdown):focus-visible, .cbi-dropdown[open] { outline: .125rem solid CanvasText; outline-offset: .125rem; }
+}
+
+/* safe areas (the viewport asks for viewport-fit=cover): a phone's notch
+   on its side, or a status bar over an app opened from the home screen,
+   keeps clear of the bars and the page. Every inset is 0 elsewhere. The
+   rail's and the top bar's sizes count them (--rail-w, --top-h), so what
+   sits beside or sticks under them moves with them. Last, so these
+   longhands win over each width's padding. */
+.vt-topbar { padding-top: env(safe-area-inset-top, 0px); }
+.vt-brand { padding-top: env(safe-area-inset-top, 0px); }
+.vt-rail { padding-left: env(safe-area-inset-left, 0px); }
+.vt-frame { padding-right: env(safe-area-inset-right, 0px); }
+.vt-anon .vt-frame { padding-left: env(safe-area-inset-left, 0px); }
+@media (width > 720px) {
+	.vt-flyout:not(.is-switch) .vt-fly-head { padding-top: env(safe-area-inset-top, 0px); }
 }

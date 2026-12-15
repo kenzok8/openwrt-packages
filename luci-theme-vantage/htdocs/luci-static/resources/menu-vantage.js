@@ -161,6 +161,7 @@ const ICONS = {
 	generic: [ [ 'circle', { cx: '12', cy: '12', r: '8' } ], [ 'circle', { cx: '12', cy: '12', r: '2.2' } ] ],
 	page: [ [ 'path', { d: 'M7 3.5h6.5l4.5 4.5v12.5H7z' } ], [ 'path', { d: 'M13.5 3.5V8H18' } ] ],
 	caret: [ [ 'path', { d: 'm9 6 6 6-6 6' } ] ],
+	back: [ [ 'path', { d: 'm15 6-6 6 6 6' } ] ],
 	down: [ [ 'path', { d: 'm6 9 6 6 6-6' } ] ],
 	search: [ [ 'circle', { cx: '11', cy: '11', r: '6.5' } ], [ 'path', { d: 'm16 16 4.5 4.5' } ] ],
 	sun: [ [ 'circle', { cx: '12', cy: '12', r: '4' } ], [ 'path', { d: 'M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4' } ] ],
@@ -170,6 +171,14 @@ const ICONS = {
 	info: [ [ 'circle', { cx: '12', cy: '12', r: '8.5' } ], [ 'path', { d: 'M12 11v5.5' } ], [ 'circle', { cx: '12', cy: '7.75', r: '.6' } ] ],
 	more: [ [ 'circle', { cx: '5.5', cy: '12', r: '.9' } ], [ 'circle', { cx: '12', cy: '12', r: '.9' } ], [ 'circle', { cx: '18.5', cy: '12', r: '.9' } ] ]
 };
+
+/* opened from the home screen as an app (manifest.json: standalone; iOS
+   sets navigator.standalone): the window has no browser bar, so no back
+   button but the page's. minimal-ui keeps the browser's. */
+function isStandalone(win) {
+	const mode = q => !!(win.matchMedia && win.matchMedia(q).matches);
+	return mode('(display-mode: standalone)') || mode('(display-mode: fullscreen)') || win.navigator.standalone === true;
+}
 
 function iconFor(name) {
 	if (/overview|dashboard|home/.test(name)) return 'dashboard';
@@ -1149,6 +1158,7 @@ return baseclass.extend({
 		this.trail = { all: new Set(), page: new Set() };
 
 		this.setupTheme();
+		this.setupStandalone();
 		this.setupIndicators();
 		this.setupNumerals();
 		this.setupForms();
@@ -1914,6 +1924,11 @@ return baseclass.extend({
 		const dark = pref === 'dark' || (pref === 'auto' && sysDark);
 		this.root.setAttribute('data-darkmode', dark ? 'true' : 'false');
 		this.root.setAttribute('data-theme', pref);
+		/* the browser's own bars (an app window's title bar, Android's status
+		   bar) in the page's --bg, the pick's and not only the system's */
+		const bar = document.querySelector('meta[name="theme-color"]');
+		const bg = window.getComputedStyle(this.root).getPropertyValue('--bg').trim();
+		if (bar && bg && bar.getAttribute('content') !== bg) bar.setAttribute('content', bg);
 
 		/* the switch shows the pick (auto, sun, moon) and cycles: auto, the
 		   look the system doesn't have, the one it has, auto again, so the
@@ -2467,6 +2482,22 @@ return baseclass.extend({
 		if (refocus && btn.isConnected) btn.focus();
 	},
 
+	/* ------------------------------------------- home screen app */
+
+	/* An app window opened from the home screen has no back button of the
+	   browser's (iOS has no system one either): the top bar gets one, first,
+	   while there is a page to go back to. Up a level is the crumbs'. */
+	setupStandalone() {
+		if (!isStandalone(window)) return;
+		const bar = document.querySelector('.vt-topbar');
+		if (!bar) return;
+		const label = _('Back');
+		const btn = E('button', { 'type': 'button', 'class': 'vt-icon-btn vt-back', 'aria-label': label, 'title': label }, [ svg('back', 18) ]);
+		btn.hidden = window.history.length < 2;
+		btn.addEventListener('click', () => window.history.back());
+		bar.insertBefore(btn, bar.firstChild);
+	},
+
 	/* --------------------------------------------------- host chip */
 
 	loadHost() {
@@ -2478,6 +2509,10 @@ return baseclass.extend({
 			this.board = board;
 			this.updateTitle();
 			this.applyBrand();
+			/* the name iOS offers for the home screen: this router's, where a
+			   login may see it (the templates carry the generic one) */
+			const appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+			if (appTitle) appTitle.setAttribute('content', board.hostname);
 			if (!chip) return;
 			chip.textContent = '';
 			/* device strings go in as text nodes (E() would parse a string as HTML) */

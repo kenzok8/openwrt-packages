@@ -91,6 +91,10 @@ msgctxt "vantage-theme"
 msgid "Auto"
 msgstr "خودکار"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Back"
+msgstr ""
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Back to %s"
