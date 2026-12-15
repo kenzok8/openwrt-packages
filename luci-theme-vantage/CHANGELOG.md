@@ -9,6 +9,24 @@ packages are listed at
 
 ## Unreleased
 
+- **Hide details for screenshots.** A button beside Customize covers
+  client names, the hostname, MAC and IP addresses, SSIDs, access point
+  names and addresses, WireGuard peers and UPnP hosts with solid blocks
+  as wide as the text, so a screenshot of the dashboard can be shared
+  without them; their tooltips are held back while it is on. The
+  setting is kept in this browser, and the firewall overview honours it.
+  The theme's header and the command palette are not covered.
+- **Why did it restart?** When the kernel kept the end of its log from a
+  panic or an oops in pstore (`/sys/fs/pstore`, ramoops on most
+  routers), the System tile names the last crash ("Last crash: <date> ·
+  Kernel oops in <function> [<module>]"), the device's details show its
+  time, cause and function, and a Restart warning joins the health
+  cards for the first day after a crash restarted the router. The
+  dashboard's plugin has a new read method, `luci.vantage crash`, in the
+  read group `luci-app-vantage` (an ACL change): it reads the records on
+  the router and answers only the kind, the panic's reason, the function
+  and its module, each checked, and the record's time; never the log
+  itself, which holds addresses, MACs and SSIDs.
 - **Open the router from the home screen like an app.** The theme ships a
   web app manifest (`luci-static/vantage/manifest.json`, the name
   "OpenWrt", LuCI as the start page, standalone display) with icons drawn
