@@ -7,16 +7,12 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-adguardhome
 PKG_MAINTAINER:=kenzok8
-PKG_VERSION:=1.0
-PKG_RELEASE:=9
+PKG_VERSION:=1.1
+PKG_RELEASE:=2
 
 LUCI_TITLE:=LuCI app for AdGuardHome
 LUCI_PKGARCH:=all
-LUCI_DEPENDS:=+ca-certs +curl +wget-ssl +PACKAGE_$(PKG_NAME)_INCLUDE_binary:adguardhome
-# luci-compat only exists in ucode-based LuCI (24.10+)
-ifneq ($(wildcard $(TOPDIR)/feeds/luci/luci-compat/Makefile),)
-  LUCI_DEPENDS+= +luci-compat
-endif
+LUCI_DEPENDS:=+ca-certs +curl +wget-ssl +luci-compat +PACKAGE_$(PKG_NAME)_INCLUDE_binary:adguardhome
 LUCI_DESCRIPTION:=LuCI support for AdGuardHome
 
 define Package/$(PKG_NAME)/config
@@ -41,6 +37,7 @@ endef
 
 define Package/luci-app-adguardhome/postinst
 #!/bin/sh
+if [ -z "$${IPKG_INSTROOT}" ]; then
 	# Stop and disable the lowercase /etc/init.d/adguardhome that ships
 	# with the adguardhome binary package, so it can not race the LuCI
 	# app's /etc/init.d/AdGuardHome (issue #254).
@@ -53,6 +50,7 @@ define Package/luci-app-adguardhome/postinst
 	[ "$enable" = "1" ] && /etc/init.d/AdGuardHome reload >/dev/null 2>&1
 	rm -f /tmp/luci-indexcache
 	rm -f /tmp/luci-modulecache/* 2>/dev/null
+fi
 exit 0
 endef
 

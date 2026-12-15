@@ -15,42 +15,48 @@ local function service_running()
 end
 
 function index()
+	local acl = { "luci-app-adguardhome" }
+	local function reg(path, target, title, order)
+		local e = entry(path, target, title, order)
+		e.acl_depends = acl
+		return e
+	end
+
 	-- luci 23.05+ 已通过 menu.d JSON 注册菜单，无需重复注册
 	if not nixio.fs.access("/usr/share/luci/menu.d/luci-app-adguardhome.json") then
-		local page = entry({"admin", "services", "AdGuardHome"},
+		local page = reg({"admin", "services", "AdGuardHome"},
 			alias("admin", "services", "AdGuardHome", "overview"),
 			_("AdGuard Home"), 10)
 		page.dependent = true
-		page.acl_depends = { "luci-app-adguardhome" }
 
-		entry({"admin", "services", "AdGuardHome", "overview"},
+		reg({"admin", "services", "AdGuardHome", "overview"},
 			cbi("AdGuardHome/overview"), _("概览"), 1).leaf = true
-		entry({"admin", "services", "AdGuardHome", "base"},
+		reg({"admin", "services", "AdGuardHome", "base"},
 			cbi("AdGuardHome/base"), _("基础设置"), 2).leaf = true
-		entry({"admin", "services", "AdGuardHome", "tools"},
+		reg({"admin", "services", "AdGuardHome", "tools"},
 			cbi("AdGuardHome/tools"), _("运维"), 3).leaf = true
-		entry({"admin", "services", "AdGuardHome", "log"},
+		reg({"admin", "services", "AdGuardHome", "log"},
 			form("AdGuardHome/log"), _("日志"), 4).leaf = true
-		entry({"admin", "services", "AdGuardHome", "manual"},
+		reg({"admin", "services", "AdGuardHome", "manual"},
 			cbi("AdGuardHome/manual"), _("手动配置"), 5).leaf = true
 	end
 
-	-- API 路由在新旧版本均需注册
-	entry({"admin", "services", "AdGuardHome", "status"},
+	-- API 路由在新旧版本均需注册，全部要求 ACL
+	reg({"admin", "services", "AdGuardHome", "status"},
 		call("act_status"), nil).leaf = true
-	entry({"admin", "services", "AdGuardHome", "toggle"},
+	reg({"admin", "services", "AdGuardHome", "toggle"},
 		call("toggle_service"), nil).leaf = true
-	entry({"admin", "services", "AdGuardHome", "check"},
+	reg({"admin", "services", "AdGuardHome", "check"},
 		call("check_update"), nil)
-	entry({"admin", "services", "AdGuardHome", "doupdate"},
+	reg({"admin", "services", "AdGuardHome", "doupdate"},
 		call("do_update"), nil)
-	entry({"admin", "services", "AdGuardHome", "getlog"},
+	reg({"admin", "services", "AdGuardHome", "getlog"},
 		call("get_log"), nil)
-	entry({"admin", "services", "AdGuardHome", "dodellog"},
+	reg({"admin", "services", "AdGuardHome", "dodellog"},
 		call("do_dellog"), nil)
-	entry({"admin", "services", "AdGuardHome", "reloadconfig"},
+	reg({"admin", "services", "AdGuardHome", "reloadconfig"},
 		call("reload_config"), nil)
-	entry({"admin", "services", "AdGuardHome", "gettemplateconfig"},
+	reg({"admin", "services", "AdGuardHome", "gettemplateconfig"},
 		call("get_template_config"), nil)
 end
 

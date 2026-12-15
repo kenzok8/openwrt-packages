@@ -7,7 +7,9 @@
 			"path": "admin/services/AdGuardHome/overview"
 		},
 		"depends": {
-			"acl": [ "luci-app-adguardhome" ]
+			"acl": [
+				"luci-app-adguardhome"
+			]
 		}
 	},
 	"admin/services/AdGuardHome/overview": {
@@ -16,6 +18,11 @@
 		"action": {
 			"type": "cbi",
 			"path": "AdGuardHome/overview"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-adguardhome"
+			]
 		}
 	},
 	"admin/services/AdGuardHome/base": {
@@ -24,6 +31,11 @@
 		"action": {
 			"type": "cbi",
 			"path": "AdGuardHome/base"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-adguardhome"
+			]
 		}
 	},
 	"admin/services/AdGuardHome/tools": {
@@ -32,6 +44,11 @@
 		"action": {
 			"type": "cbi",
 			"path": "AdGuardHome/tools"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-adguardhome"
+			]
 		}
 	},
 	"admin/services/AdGuardHome/log": {
@@ -40,6 +57,11 @@
 		"action": {
 			"type": "form",
 			"path": "AdGuardHome/log"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-adguardhome"
+			]
 		}
 	},
 	"admin/services/AdGuardHome/manual": {
@@ -48,6 +70,11 @@
 		"action": {
 			"type": "cbi",
 			"path": "AdGuardHome/manual"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-adguardhome"
+			]
 		}
 	}
 }
