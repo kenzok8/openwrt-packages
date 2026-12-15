@@ -19,6 +19,8 @@
     font-family: 'TypoGraphica';
     src: local('TypoGraphica'),
         url('../fonts/TypoGraphica.woff2') format('woff2');
+    // TypoGraphica maps the hostname hyphen (U+002D) to a blank glyph.
+    unicode-range: U+0000-002C, U+002E-10FFFF;
     font-weight: normal;
     font-style: normal;
     font-display: swap;

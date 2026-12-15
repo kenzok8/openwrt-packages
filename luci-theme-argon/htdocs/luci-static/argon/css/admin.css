@@ -29,7 +29,7 @@
   display: block;
   margin: 0 2rem;
   font-size: 1.8rem;
-  font-family: "TypoGraphica";
+  font-family: var(--font-family-brand);
   color: var(--sidebar-brand-color);
   text-decoration: none;
   text-align: center;
@@ -343,7 +343,7 @@ header .fill .container .flex1 .brand {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 1.5rem;
-  font-family: "TypoGraphica";
+  font-family: var(--font-family-brand);
   color: var(--header-color);
   text-decoration: none;
   cursor: default;
@@ -5190,6 +5190,13 @@ pre.command-output {
 [data-page="admin-status-overview"] #view > div:first-child {
   gap: 0 !important;
 }
+@media screen and (max-width: 1152px) {
+  [data-page="admin-status"] .td:has(> .nss-pills),
+  [data-page="admin-status-overview"] .td:has(> .nss-pills) {
+    container: nss-readings / inline-size;
+    min-inline-size: min(100%, 12em);
+  }
+}
 [data-page="admin-status"] #view div:is(:has(> .ifacebox > .ifacebox-body > img[src*=\"/icons/port_\"]), .argon-port-grid),
 [data-page="admin-status-overview"] #view div:is(:has(> .ifacebox > .ifacebox-body > img[src*=\"/icons/port_\"]), .argon-port-grid) {
   display: grid !important;
@@ -5285,6 +5292,13 @@ pre.command-output {
   font-variant-numeric: tabular-nums;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+@container nss-readings (max-width: 24em) {
+  .nss-pills:has(> span + span) {
+    display: inline-grid;
+    grid-template-columns: minmax(0, auto) max-content;
+    max-inline-size: 100%;
+  }
 }
 [data-page="admin-status-realtime"] .cbi-section > div:has(> svg),
 [data-page="admin-status-realtime-load"] .cbi-section > div:has(> svg),

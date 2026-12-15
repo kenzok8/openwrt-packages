@@ -75,6 +75,14 @@
     gap: 0 !important;
   }
 
+  @media screen and (max-width: 1152px) {
+    // Measure the value column after the sidebar and reserve room for one pair.
+    .td:has(> .nss-pills) {
+      container: nss-readings / inline-size;
+      min-inline-size: ~"min(100%, 12em)";
+    }
+  }
+
   // Match native port cards by their icons, independently of inline CSS formatting.
   @port-grid-selector: ~":is(:has(> .ifacebox > .ifacebox-body > img[src*=\"/icons/port_\"]), .argon-port-grid)";
   #view div@{port-grid-selector} {
@@ -172,5 +180,14 @@
       white-space: normal;
       overflow-wrap: anywhere;
     }
+  }
+}
+
+// NSS alternates label and value spans. Keep each pair on the same line.
+@container nss-readings (max-width: 24em) {
+  .nss-pills:has(> span + span) {
+    display: inline-grid;
+    grid-template-columns: minmax(0, auto) max-content;
+    max-inline-size: 100%;
   }
 }

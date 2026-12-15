@@ -208,6 +208,7 @@
   --default: var(--overlay-text);
   --darker: var(--media-bg);
   --font-family-sans-serif: "Google Sans", "Microsoft Yahei", "WenQuanYi Micro Hei", "sans-serif", "Helvetica Neue", "Helvetica", "Hiragino Sans GB";
+  --font-family-brand: "TypoGraphica", var(--font-family-sans-serif);
   --chevron-down-icon: url("../icon/chevron-down.svg");
   --chevron-right-icon: url("../icon/chevron-right.svg");
   --dropdown-arrow-icon: var(--chevron-down-icon);
@@ -561,6 +562,7 @@
 @font-face {
   font-family: 'TypoGraphica';
   src: local('TypoGraphica'), url('../fonts/TypoGraphica.woff2') format('woff2');
+  unicode-range: U+0000-002C, U+002E-10FFFF;
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -1294,7 +1296,7 @@ body.argon-wallpaper #maincontent {
 .login-page .login-form .brand .brand-text {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-family: "TypoGraphica";
+  font-family: var(--font-family-brand);
   font-size: 1.25rem;
   font-weight: 700;
 }
