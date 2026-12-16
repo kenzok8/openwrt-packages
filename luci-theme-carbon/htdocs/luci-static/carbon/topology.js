@@ -141,14 +141,20 @@
 		return tbl == null || tbl === '' || tbl === 'main' || tbl === 254 || tbl === '254';
 	}
 
-	function defaultRoutes(i) {
+	function defaultRoutes(i, includePolicy) {
 		return arr(i && i.route)
-			.filter((r) => r && (r.mask === 0 || r.mask === '0') && (r.target === '0.0.0.0' || r.target === '::') && mainTable(i, r))
-			.sort((a, b) => (a.target === '::') - (b.target === '::') || routeMetric(i, a) - routeMetric(i, b));
+			.filter((r) => r && (r.mask === 0 || r.mask === '0') && (r.target === '0.0.0.0' || r.target === '::') && (includePolicy || mainTable(i, r)))
+			.sort((a, b) => (mainTable(i, b) - mainTable(i, a)) || ((a.target === '::') - (b.target === '::')) || routeMetric(i, a) - routeMetric(i, b));
 	}
 
-	function defRoute(i) {
-		return defaultRoutes(i)[0] || null;
+	function defRoute(i, includePolicy) {
+		return defaultRoutes(i, includePolicy)[0] || null;
+	}
+
+	function isV6CompanionName(v6Name, baseName) {
+		const v = String(v6Name || '').toLowerCase();
+		const b = String(baseName || '').toLowerCase();
+		return !!(b && (v === b + '_6' || v === b + '6' || v === b + '-6' || v === b + '_v6' || v === b + 'v6'));
 	}
 
 	function normalizeGateways(list) {
@@ -222,18 +228,75 @@
 		return tun && (!line || tun.metric < line.metric) ? { i: tun.i, metric: tun.metric } : null;
 	}
 
-	function groupLines(ifs, devs, kernel) {
-		const ranked = rankRouted(upIfaces(ifs), devs, kernel);
-		let main = ranked[0];
-		if (!main) return { groups: [], ranked };
-		const at = main.metric;
-		const rider = main.tunnel ? null : ridingTunnel(ifs, ranked, devs, kernel);
-		if (main.softwire)
-			main = ranked.find((r) => !r.tunnel && !r.softwire && r.family === 1) || main;
+	function promoteIpv4Siblings(groups, up, devs, used) {
+		groups.forEach((g) => {
+			if (!g || !g.r || g.softwire || g.r.family !== 1 || g.r.tunnel || g.r.softwire) return;
+			const v6 = g.r.i;
+			const v6l3 = v6 && (v6.l3_device || v6.device);
+			if (!v6l3) return;
+			const cands = [];
+			up.forEach((i, n) => {
+				if (used.has(i) || SOFTWIRE.test(i.proto || '') || isTunnelIface(i, devs)) return;
+				const l3 = i.l3_device || i.device;
+				const exactL3 = l3 === v6l3;
+				const devMatch = !exactL3 && typeof i.device === 'string' && i.device === v6l3;
+				if (!exactL3 && !devMatch) return;
+				const hasV4 = cidrs(i['ipv4-address']).length > 0;
+				const isWanProto = WAN_PROTO.test(i.proto || '');
+				if (!hasV4 && !(exactL3 && isWanProto)) return;
+				const pr = defRoute(i, true);
+				const hasPolV4 = !!(pr && pr.target === '0.0.0.0');
+				const companion = isV6CompanionName(v6.interface, i.interface);
+				if (!companion && !hasPolV4 && !isWanProto) return;
+				cands.push({ i, n, l3, exactL3, hasV4, hasPolV4, companion, wan: wanRank(i) });
+			});
+			if (!cands.length) return;
+			cands.sort((a, b) =>
+				(b.companion ? 1 : 0) - (a.companion ? 1 : 0) ||
+				(b.exactL3 ? 1 : 0) - (a.exactL3 ? 1 : 0) ||
+				(b.hasPolV4 ? 1 : 0) - (a.hasPolV4 ? 1 : 0) ||
+				(b.hasV4 ? 1 : 0) - (a.hasV4 ? 1 : 0) ||
+				a.wan - b.wan ||
+				a.n - b.n
+			);
+			const best = cands[0];
+			g.r = {
+				i: best.i, tunnel: false, softwire: false, family: 0,
+				metric: g.metric, taken: g.r.taken, wan: best.wan, n: best.n
+			};
+			g.members.unshift(best.i);
+			used.add(best.i);
+			if (best.l3 && g.l3.indexOf(best.l3) < 0) g.l3.push(best.l3);
+			if (typeof best.i.device === 'string' && g.dev4.indexOf(best.i.device) < 0) g.dev4.push(best.i.device);
+		});
+	}
 
+	function rankPolicy(up, devs, used) {
+		return up.map((i, n) => {
+			if (used.has(i)) return null;
+			const sw = SOFTWIRE.test(i.proto || '');
+			if (sw || isTunnelIface(i, devs)) return null;
+			const r = defRoute(i, true);
+			if (!r || mainTable(i, r)) return null;
+			const family = r.target === '::' ? 1 : 0;
+			return {
+				i, tunnel: false, softwire: false, family,
+				metric: routeMetric(i, r), taken: 1,
+				wan: wanRank(i), n
+			};
+		}).filter(Boolean).sort((a, b) =>
+			a.family - b.family || a.metric - b.metric || a.wan - b.wan || a.n - b.n
+		);
+	}
+
+	function groupLines(ifs, devs, kernel) {
+		const up = upIfaces(ifs);
+		const ranked = rankRouted(up, devs, kernel);
 		const groups = [];
+		const used = new Set();
 		const add = (g, r) => {
 			g.members.push(r.i);
+			used.add(r.i);
 			g.l3.push(r.i.l3_device || r.i.device);
 			if (r.family === 0 && typeof r.i.device === 'string') g.dev4.push(r.i.device);
 		};
@@ -242,19 +305,42 @@
 			add(g, r);
 			groups.push(g);
 		};
-		start(main, at);
-		groups[0].tunnel = rider;
-		ranked.forEach((r) => {
-			if (r === main || r.softwire || r.tunnel) return;
-			const l3 = r.i.l3_device || r.i.device;
-			const g = groups.find((x) => x.l3.indexOf(l3) >= 0 || (r.family === 1 && x.dev4.indexOf(l3) >= 0));
-			if (g) add(g, r);
-			else start(r, r.metric);
-		});
-		if (groups.length === 1) {
+
+		let main = ranked[0];
+		if (main) {
+			const at = main.metric;
+			const rider = main.tunnel ? null : ridingTunnel(ifs, ranked, devs, kernel);
+			const wasSoftwire = main.softwire;
+			if (wasSoftwire)
+				main = ranked.find((r) => !r.tunnel && !r.softwire && r.family === 1) || main;
+
+			start(main, at);
+			groups[0].tunnel = rider;
+			if (wasSoftwire) groups[0].softwire = true;
 			ranked.forEach((r) => {
-				if (r !== main && r.tunnel && r.family === 1 && IPV6_OVER.test(r.i.proto || '')) add(groups[0], r);
+				if (r === main || r.softwire || r.tunnel) return;
+				const l3 = r.i.l3_device || r.i.device;
+				const g = groups.find((x) => x.l3.indexOf(l3) >= 0 || (r.family === 1 && x.dev4.indexOf(l3) >= 0));
+				if (g) add(g, r);
+				else start(r, r.metric);
 			});
+			if (groups.length === 1) {
+				ranked.forEach((r) => {
+					if (r !== main && r.tunnel && r.family === 1 && IPV6_OVER.test(r.i.proto || '')) add(groups[0], r);
+				});
+			}
+			promoteIpv4Siblings(groups, up, devs, used);
+		}
+
+		const policy = rankPolicy(up, devs, used);
+		if (policy.length) {
+			policy.forEach((r) => {
+				const l3 = r.i.l3_device || r.i.device;
+				const g = groups.find((x) => x.l3.indexOf(l3) >= 0 || (r.family === 1 && x.dev4.indexOf(l3) >= 0));
+				if (g) add(g, r);
+				else start(r, r.metric);
+			});
+			promoteIpv4Siblings(groups, up, devs, used);
 		}
 		return { groups, ranked };
 	}
@@ -335,13 +421,26 @@
 		return res;
 	}
 
-	function absorbLine(x, g) {
+	function absorbLine(x, g, ifs) {
 		const more = (dst, src) => src.forEach((v) => { if (dst.indexOf(v) < 0) dst.push(v); });
 		g.members.slice(1).forEach((i) => {
 			more(x.ipv4, cidrs(i['ipv4-address']));
 			more(x.ipv6, cidrs(i['ipv6-address']));
 			more(x.dns, arr(i['dns-server']).filter((v) => typeof v === 'string'));
 		});
+		const wasUnrouted = !x.defaultRoute;
+		if (wasUnrouted && g.members.some((i) => !!defRoute(i, true))) x.defaultRoute = true;
+		if (wasUnrouted && !x.gateway) {
+			for (let k = 0; k < g.members.length; k++) {
+				const r = defRoute(g.members[k], true);
+				const hop = r && r.nexthop;
+				if (hop && hop !== '0.0.0.0' && hop !== '::') {
+					x.gateway = hop;
+					break;
+				}
+			}
+		}
+		if (wasUnrouted && !x.isWan && x.defaultRoute && g.members.some((i) => isExplicitWan(i) || hasLanPeer(i, ifs))) x.isWan = true;
 		x.metric = g.metric;
 		x.ifaces = g.members.map((i) => i.interface);
 		x.nat = lineNat(x);
@@ -414,7 +513,7 @@
 			arr(g && g.members).forEach((i) => {
 				if (!i) return;
 				const ifDevs = [i.l3_device, i.device].filter((d) => typeof d === 'string' && d);
-				defaultRoutes(i).forEach((r) => {
+				defaultRoutes(i, true).forEach((r) => {
 					const hop = r && r.nexthop && r.nexthop !== '0.0.0.0' && r.nexthop !== '::' ? r.nexthop : null;
 					if (hop) hops.push({ hop, ifDevs });
 				});
@@ -451,7 +550,7 @@
 
 		const allUplinks = ownConduits(groups.map((g, idx) => {
 			const l3 = g.r.i.l3_device || g.r.i.device;
-			const x = absorbLine(buildLine(g.r.i, devs, wlNames, gwVia(l3, matchGwMac(g, idx)), ifs), g);
+			const x = absorbLine(buildLine(g.r.i, devs, wlNames, gwVia(l3, matchGwMac(g, idx)), ifs), g, ifs);
 			if (idx === 0 && g.tunnel && g.tunnel.i) {
 				const ti = g.tunnel.i;
 				x.tunnel = {
