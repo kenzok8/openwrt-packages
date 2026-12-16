@@ -103,6 +103,7 @@
   --invalid-bg: #fce6e6;
   --command-bg: #eee;
   --input-bg: #fff;
+  --control-disabled-bg: #e9ecef;
   --select-bg: var(--surface-color);
   --dropdown-control-bg: transparent;
   --neutral-button-bg: #f0f0f0;
@@ -266,6 +267,7 @@
   --invalid-bg: #1e1e1e;
   --command-bg: #252526;
   --input-bg: #1e1e1e;
+  --control-disabled-bg: #3c3c3c;
   --select-bg: var(--input-bg);
   --dropdown-control-bg: var(--input-bg);
   --neutral-button-bg: var(--primary);
@@ -405,6 +407,7 @@
     --invalid-bg: #1e1e1e;
     --command-bg: #252526;
     --input-bg: #1e1e1e;
+    --control-disabled-bg: #3c3c3c;
     --select-bg: var(--input-bg);
     --dropdown-control-bg: var(--input-bg);
     --neutral-button-bg: var(--primary);
@@ -1284,7 +1287,7 @@ body.argon-wallpaper #maincontent {
   gap: var(--login-logo-gap);
   width: 100%;
   padding: 3.125rem var(--login-inset) 0;
-  color: var(--login-text);
+  color: var(--overlay-text);
   text-decoration: none;
 }
 .login-page .login-form .brand .icon {
@@ -1298,7 +1301,7 @@ body.argon-wallpaper #maincontent {
   overflow-wrap: anywhere;
   font-family: var(--font-family-brand);
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: normal;
 }
 .login-page .login-form .form-login {
   display: flex;

@@ -13,6 +13,10 @@ return baseclass.extend({
 		var frame = null;
 		var update = function() {
 			frame = null;
+			// Keep the last rendered height while LuCI replaces connection rows.
+			// A transiently empty table can otherwise clamp WebKit's scroll offset.
+			var connections = view.querySelector('.cbi-section-node > #connections');
+			var tableHeight = connections && connections.getBoundingClientRect().height;
 			var pending = [];
 			view.querySelectorAll('svg').forEach(function(svg) {
 				if (graphs.has(svg) || svg.hasAttribute('viewBox'))
@@ -68,6 +72,8 @@ return baseclass.extend({
 				label.shift = Math.max(0, label.bounds.left + 4 - bounds.left) -
 					Math.max(0, bounds.right - label.bounds.right + 4);
 			});
+			if (connections)
+				connections.parentElement.style.minHeight = tableHeight + 'px';
 			labels.forEach(function(label) {
 				if (label.shift)
 					label.text.style.transform = 'translateX(' + (label.offset + label.shift / label.ratio) +

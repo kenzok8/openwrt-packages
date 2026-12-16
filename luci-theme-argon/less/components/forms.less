@@ -7,6 +7,38 @@
   --form-control-width: auto;
 }
 
+// Keep hints readable and distinct even for a single digit.
+input::placeholder,
+textarea::placeholder,
+.cbi-dropdown[empty] > .more,
+.cbi-dropdown > ul > li[placeholder] {
+  color: var(--placeholder-color);
+  font-style: italic;
+  opacity: 1;
+}
+
+input:not(.btn, .cbi-button, [type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"]),
+select,
+textarea,
+.cbi-dropdown:not(.btn, .cbi-button) {
+  --control-text: var(--text-strong);
+
+  // :disabled includes disabled fieldsets. LuCI dropdowns are divs with [disabled].
+  &:is(:disabled, [disabled]) {
+    background-color: var(--control-disabled-bg);
+    color: var(--text-color);
+    border-color: var(--border-emphasis);
+    border-style: dashed;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+}
+
+input:is([type="checkbox"], [type="radio"]):disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
 .cbi-section-node {
   display: flex;
   flex-direction: column;

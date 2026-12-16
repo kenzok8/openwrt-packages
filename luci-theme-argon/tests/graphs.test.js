@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const source = fs.readFileSync(process.env.ARGON_GRAPH_SOURCE || path.join(__dirname, '../htdocs/luci-static/resources/argon-graphs.js'), 'utf8');
 
-function fixture() {
+function fixture(connections = null) {
  const state = { dirty: false, flushes: 0, graphs: [], frames: [] };
  const read = () => { if (state.dirty) state.flushes++; state.dirty = false; };
  function graph(left) {
@@ -28,10 +28,14 @@ function fixture() {
   return svg;
  }
  state.graphs = [graph(0), graph(250)];
- const view = { querySelectorAll: () => state.graphs };
+ const view = {
+  querySelectorAll: () => state.graphs,
+  querySelector: selector => selector === '.cbi-section-node > #connections' ? connections : null
+ };
  const api = new Function('baseclass','document','window','ResizeObserver','MutationObserver','requestAnimationFrame',source)(
   { extend: x => x }, { querySelector: () => view }, { ResizeObserver: true },
-  function(callback) { state.resize = callback; this.observe = () => {}; }, function() { this.observe = () => {}; }, fn => state.frames.push(fn)
+  function(callback) { state.resize = callback; this.observe = () => {}; },
+  function(callback) { state.mutate = callback; this.observe = () => {}; }, fn => state.frames.push(fn)
  );
  api.__init__();state.run = () => { while (state.frames.length) state.frames.shift()(); };return state;
 }
@@ -50,4 +54,23 @@ test('chart labels batch layout reads and remain inside resized plots', () => {
 test('detached plots stop receiving updates', () => {
  const state = fixture();state.run();const removed = state.graphs[0];removed.isConnected = false;state.graphs = state.graphs.slice(1);
  const previous = removed.texts[0].style.transform;removed.width = 50;state.resize();state.run();assert.equal(removed.texts[0].style.transform,previous);
+});
+
+test('connection rows keep their space during replacement and shrink after filtering', () => {
+ const wrapper = { style: {} };
+ let height = 3400.5;
+ const state = fixture({ parentElement: wrapper, getBoundingClientRect: () => ({ height }) });
+ state.run();
+ assert.equal(wrapper.style.minHeight, '3400.5px');
+ height = 0;
+ state.mutate();
+ assert.equal(wrapper.style.minHeight, '3400.5px');
+ height = 3600;
+ state.mutate();
+ state.run();
+ assert.equal(wrapper.style.minHeight, '3600px');
+ height = 60;
+ state.mutate();
+ state.run();
+ assert.equal(wrapper.style.minHeight, '60px');
 });

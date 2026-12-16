@@ -1470,6 +1470,35 @@ header .header-actions {
   --form-control-min-width: 18rem;
   --form-control-width: auto;
 }
+input::placeholder,
+textarea::placeholder,
+.cbi-dropdown[empty] > .more,
+.cbi-dropdown > ul > li[placeholder] {
+  color: var(--placeholder-color);
+  font-style: italic;
+  opacity: 1;
+}
+input:not(.btn, .cbi-button, [type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"]),
+select,
+textarea,
+.cbi-dropdown:not(.btn, .cbi-button) {
+  --control-text: var(--text-strong);
+}
+input:not(.btn, .cbi-button, [type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"]):is(:disabled, [disabled]),
+select:is(:disabled, [disabled]),
+textarea:is(:disabled, [disabled]),
+.cbi-dropdown:not(.btn, .cbi-button):is(:disabled, [disabled]) {
+  background-color: var(--control-disabled-bg);
+  color: var(--text-color);
+  border-color: var(--border-emphasis);
+  border-style: dashed;
+  opacity: 1;
+  cursor: not-allowed;
+}
+input:is([type="checkbox"], [type="radio"]):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .cbi-section-node {
   display: flex;
   flex-direction: column;
@@ -1872,7 +1901,6 @@ body:not(.Interfaces) .cbi-rowstyle-2:first-child {
   word-break: break-word;
   font-size: 0.875rem;
   line-height: 1.5rem;
-  color: var(--muted-text);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-control) 0 0 var(--radius-control);
   border-right-width: 0;
@@ -5386,6 +5414,9 @@ pre.command-output {
   [data-page="admin-status-realtime-connections"] .table:has(.td[id*="_bw_"]) .td:nth-child(even) {
     text-align: end !important;
   }
+}
+[data-page="admin-status-realtime-connections"] .main-right {
+  overflow-anchor: none;
 }
 [data-page="admin-status-realtime-connections"] #settings-row {
   flex-wrap: wrap;

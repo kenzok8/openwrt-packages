@@ -58,6 +58,11 @@
 }
 
 [data-page="admin-status-realtime-connections"] {
+  // Polling replaces the rows that the browser might use as scroll anchors.
+  .main-right {
+    overflow-anchor: none;
+  }
+
   #settings-row {
     flex-wrap: wrap;
     align-items: center;
