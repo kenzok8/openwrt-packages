@@ -383,7 +383,13 @@
 		const parentDev = !br && vm ? (getOwn(devs, vm[1]) || null) : null;
 		const linkDev = d && parseSpeed(d.speed) ? d : (parentDev || d);
 
-		let statsDev = dev;
+		const isVirtualUnder = !!(under && l3 && d && (
+			d.type === 'macvlan' || d.devtype === 'macvlan' ||
+			d.type === 'ipvlan' || d.devtype === 'ipvlan' ||
+			d.devtype === 'vlan' || VLAN_DEV.test(dev || '') ||
+			(typeof d.parent === 'string' && !!d.parent)
+		));
+		let statsDev = isVirtualUnder ? l3 : dev;
 		if (!under && d && d.devtype === 'dsa' && d['hw-tc-offload'] && typeof d.conduit === 'string' && getOwn(devs, d.conduit)) {
 			const sharedConduit = Object.keys(devs).some((n) => {
 				if (n === dev) return false;
@@ -447,13 +453,36 @@
 		return x;
 	}
 
-	function ownConduits(lines) {
+	function devAncestors(name, devs) {
+		const set = new Set();
+		let cur = typeof name === 'string' && name ? name : null;
+		for (let depth = 0; cur && depth < 6 && !set.has(cur); depth++) {
+			set.add(cur);
+			const d = getOwn(devs, cur);
+			if (d && typeof d.parent === 'string' && d.parent) {
+				cur = d.parent;
+				continue;
+			}
+			const vm = VLAN_DEV.exec(cur);
+			cur = vm ? vm[1] : null;
+		}
+		return set;
+	}
+
+	function ownConduits(lines, devs) {
+		devs = obj(devs);
+		const devSets = lines.map((x) => ({
+			stats: devAncestors(x.statsDev, devs),
+			dev: devAncestors(x.dev, devs)
+		}));
 		const shared = lines.map((x, k) =>
-			lines.some((y, j) => j !== k && x.statsDev && (y.statsDev === x.statsDev || y.dev === x.statsDev))
+			lines.some((y, j) => j !== k && x.statsDev && (
+				devSets[j].stats.has(x.statsDev) || devSets[j].dev.has(x.statsDev)
+			))
 		);
 		lines.forEach((x, k) => {
 			if (!shared[k]) return;
-			if (x.statsDev !== x.dev) x.statsDev = x.dev;
+			if (x.statsDev !== x.dev && x.statsDev !== x.l3dev) x.statsDev = x.dev;
 			else if (x.statsDev !== x.l3dev) x.statsDev = x.l3dev;
 		});
 		return lines;
@@ -562,7 +591,7 @@
 				};
 			}
 			return x;
-		}));
+		}), devs);
 
 		ranked.forEach((r) => {
 			if (!r || !r.i) return;
