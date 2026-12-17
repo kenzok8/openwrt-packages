@@ -8,7 +8,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-adguardhome
 PKG_MAINTAINER:=kenzok8
 PKG_VERSION:=1.1
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 LUCI_TITLE:=LuCI app for AdGuardHome
 LUCI_PKGARCH:=all
@@ -48,8 +48,12 @@ if [ -z "$${IPKG_INSTROOT}" ]; then
 	/etc/init.d/AdGuardHome enable >/dev/null 2>&1
 	enable="$(uci get AdGuardHome.AdGuardHome.enabled 2>/dev/null)"
 	[ "$enable" = "1" ] && /etc/init.d/AdGuardHome reload >/dev/null 2>&1
-	rm -f /tmp/luci-indexcache
-	rm -f /tmp/luci-modulecache/* 2>/dev/null
+	rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*
+	rm -rf /tmp/luci-modulecache
+	# This postinst replaces luci.mk's default one, which is what makes rpcd
+	# load the new acl.d file. Without it the menu (acl-gated) stays hidden
+	# until rpcd restarts for some other reason (#565).
+	/etc/init.d/rpcd restart >/dev/null 2>&1
 fi
 exit 0
 endef
