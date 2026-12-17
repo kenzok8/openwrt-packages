@@ -208,6 +208,14 @@ msgid "Continues in %s, then comes back here"
 msgstr "Продолжается в %s, затем возвращается сюда"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Copied"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Copy upgrade command"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not check for updates."
 msgstr "Не удалось проверить обновления."
 
@@ -447,6 +455,10 @@ msgid "None"
 msgstr "Нет"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Not copied"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Not found"
 msgstr "Не найдено"
@@ -466,6 +478,10 @@ msgstr "Вкл."
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address and the address this page was opened at. For this browser only."
 msgstr "Раз в день этот браузер читает список пакетов проекта на GitHub Pages, из-за чего GitHub видит IP-адрес этого компьютера и адрес, по которому открыта эта страница. Только для этого браузера."
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Open updater"
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Other pages in %s"
@@ -588,6 +604,10 @@ msgstr "Показать полную справку: %s"
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Skip to content"
 msgstr "Перейти к содержимому"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Software"
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Speed units"

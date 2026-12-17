@@ -202,6 +202,14 @@ msgid "Continues in %s, then comes back here"
 msgstr "转入 %s，随后返回此处"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Copied"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Copy upgrade command"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not check for updates."
 msgstr "无法检查更新。"
 
@@ -441,6 +449,10 @@ msgid "None"
 msgstr "无"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Not copied"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Not found"
 msgstr "未找到"
@@ -460,6 +472,10 @@ msgstr "开启"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address and the address this page was opened at. For this browser only."
 msgstr "此浏览器每天读取一次本项目在 GitHub Pages 上的软件包列表，GitHub 会因此得知这台电脑的 IP 地址以及打开此页面所用的地址。仅对此浏览器生效。"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Open updater"
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Other pages in %s"
@@ -580,6 +596,10 @@ msgstr "显示完整帮助：%s"
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Skip to content"
 msgstr "跳至正文"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Software"
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Speed units"

@@ -23,9 +23,10 @@ replaced. The router and the larger access point are generated.</sub></p>
 
 ## Packages
 
-Five architecture-independent (`noarch`) OpenWrt packages that work on any
+Six architecture-independent (`noarch`) OpenWrt packages that work on any
 target (MIPS, ARM, x86, …). The theme and dashboard work together or alone;
-the three add-ons are opt-in and depend on the dashboard.
+the four add-ons are opt-in (three extend the dashboard, and the updater
+works with any installed Vantage packages).
 
 | Package | What it adds | Where to install | Status |
 |---|---|---|---|
@@ -34,6 +35,7 @@ the three add-ons are opt-in and depend on the dashboard.
 | `luci-app-vantage-aps` | Shows your other OpenWrt access points (SSIDs, clients, wired hosts) on the router's dashboard over SSH | **Router and each AP** | Stable |
 | `luci-app-vantage-traffic` | Per-device traffic behind shared ports/switches from kernel connection tracking | Router | Experimental |
 | `luci-app-vantage-tailscale` | Read-only Tailscale status tile (peers, addresses, routes, exit node, DERP, warnings) | Router (with `tailscaled`) | Stable |
+| `luci-app-vantage-updater` | Optional in-LuCI updater (**System → Vantage Updates**) for installed Vantage packages from the signed repository | Router / AP (admin) | Optional |
 
 ## What you get
 
@@ -188,9 +190,11 @@ a ready-made prompt for installing with a coding agent.
 
 ## Optional add-ons
 
-All three add-ons are in the same signed repositories and GitHub releases as
-the theme and dashboard. Install them after `luci-app-vantage`, then log out
-of LuCI and back in (or reload the dashboard).
+All four add-ons are in the same signed repositories and GitHub releases as
+the theme and dashboard. Install the dashboard add-ons after
+`luci-app-vantage`, then log out of LuCI and back in (or reload the
+dashboard). `luci-app-vantage-updater` works with any Vantage packages
+installed from the signed repository.
 
 ### Other access points (`luci-app-vantage-aps`)
 
@@ -259,6 +263,24 @@ opkg install luci-app-vantage-tailscale   # OpenWrt 24.10
 ```
 
 See [Tailscale tile](docs/INSTALL.md#tailscale-tile-optional).
+
+### In-LuCI updater (`luci-app-vantage-updater`)
+
+Optional add-on for administrators who prefer updating Vantage from LuCI
+instead of SSH. Adds **System → Vantage Updates**, which checks your
+configured signed Vantage repository and upgrades only already-installed
+`luci-(theme|app|i18n)-vantage*` packages in two steps (Check, then
+Confirm & Upgrade), clearing LuCI's caches afterwards. Without it,
+Appearance's update notice still offers a link to **System → Software**
+and a one-click **Copy upgrade command** button with zero extra
+permissions.
+
+```sh
+apk add luci-app-vantage-updater        # OpenWrt 25.12
+opkg install luci-app-vantage-updater   # OpenWrt 24.10
+```
+
+See [In-LuCI updater](docs/INSTALL.md#in-luci-updater-optional).
 
 ## Screenshots
 
@@ -366,6 +388,14 @@ the [spec](docs/SPEC.md#6-security-requirements).
   and nothing else; nothing a dashboard sends reaches tailscaled. It
   passes on names, addresses, routes and counts, never the login link or
   keys. Its permission is its own (`vantage-tile-tailnet`).
+- **The updater is opt-in and admin-only.** `luci-app-vantage-updater`
+  sits in its own package and permission group
+  (`luci-app-vantage-updater`). The browser sends back only the
+  confirmation ID the router issued for the package list you reviewed.
+  The updater only runs `apk` or `opkg` against your configured signed repository
+  (never `--allow-untrusted` or `--force-*`) for already-installed
+  allowlisted Vantage packages, and clears only LuCI's `/tmp` caches.
+  Core packages keep zero package-manager permissions.
 - **Extras are separate permissions.** Naming devices and silencing a
   device's signal warning (`luci-app-vantage-names`) and reverse DNS
   (`luci-app-vantage-rdns`) are their own groups, so you can leave them
@@ -407,7 +437,8 @@ translation by [@ntbowen](https://github.com/ntbowen)), Russian
 installs as its own packages (one per Vantage package you have), for example
 `apk add luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn` (and
 `luci-i18n-vantage-aps-<lang>`, `luci-i18n-vantage-traffic-<lang>`,
-`luci-i18n-vantage-tailscale-<lang>` for the add-ons); see
+`luci-i18n-vantage-tailscale-<lang>`, `luci-i18n-vantage-updater-<lang>`
+for the add-ons); see
 [Languages](docs/INSTALL.md#languages) in the install guide.
 
 Translations are very welcome. In a fork, run

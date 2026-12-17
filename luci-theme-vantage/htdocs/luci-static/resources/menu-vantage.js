@@ -65,7 +65,7 @@ const MOTION_EVENT = 'vantage:tick';
    key, also what the dashboard reads under another theme) counts until
    the router has one. */
 /* this package's version, as its Makefile has it (tests/version.test.js) */
-const VERSION = '1.3.8';
+const VERSION = '1.3.9';
 /* Check for updates (Appearance): when asked, and never on its own unless
    the daily check below is on, the browser reads the project's 24.10
    package list on GitHub Pages (the same release as 25.12's), without
@@ -1187,6 +1187,7 @@ return baseclass.extend({
 			this.dashboardGroups().forEach(g => this.appear.insertBefore(g, this.appearUnfocused));
 			this.syncAppearance();
 		}
+		if (this.updateOut && !this.updateOut.hidden && this.updateShown) this.tellNewer(this.updateOut, this.updateShown);
 		this.dp = (L.env.dispatchpath || []).slice();
 		this.missing = notFound(L.env.nodespec);
 
@@ -2304,11 +2305,88 @@ return baseclass.extend({
 		return E('a', { 'href': 'https://github.com/anothaDev/luci-theme-vantage/releases/latest', 'target': '_blank', 'rel': 'noopener noreferrer' }, [ label ]);
 	},
 
-	/* "Version 1.0.17 is available. What's new" */
+	hasMenuPage(cat, page) {
+		const c = this.admin && this.admin.children && this.admin.children[cat];
+		return !!(c && ui && ui.menu && typeof ui.menu.getChildren === 'function' && ui.menu.getChildren(c).some(p => p.name === page));
+	},
+
+	softwarePage() {
+		if (this.hasMenuPage('system', 'package-manager')) return 'package-manager';
+		if (this.hasMenuPage('system', 'opkg')) return 'opkg';
+		return null;
+	},
+
+	pkgManager() {
+		if (this.hasMenuPage('system', 'package-manager')) return 'apk';
+		if (this.hasMenuPage('system', 'opkg')) return 'opkg';
+		const ver = this.board && this.board.release && typeof this.board.release.version === 'string' ? this.board.release.version : '';
+		return /^(23\.05|24\.10)\b/.test(ver) ? 'opkg' : 'apk';
+	},
+
+	upgradeCommand() {
+		const pkgs = [ 'luci-theme-vantage' ];
+		if (this.hasDashboard()) pkgs.push('luci-app-vantage');
+		if (this.hasMenuPage('network', 'vantage_aps')) pkgs.push('luci-app-vantage-aps');
+		if (this.hasMenuPage('system', 'vantage_updater')) pkgs.push('luci-app-vantage-updater');
+		if (this.pkgManager() === 'opkg') return 'opkg update && opkg upgrade ' + pkgs.join(' ');
+		/* Only file installs need their hash replaced. Respect version constraints
+		   and stop if a menu entry outlived its package. */
+		return 'apk update && (for p in ' + pkgs.join(' ') +
+			'; do apk info -e "$p" >/dev/null || exit 1; if grep -q "^$p><" /etc/apk/world; ' +
+			'then apk add --upgrade -- "$p"; else apk upgrade -- "$p"; fi || exit 1; done)';
+	},
+
+	copyCommand(text, btn) {
+		const fallback = () => {
+			let ok = false;
+			if (!document.body || !document.execCommand) return false;
+			const ta = E('textarea', { 'class': 'vt-copy-probe', 'readonly': '', 'tabindex': '-1', 'aria-hidden': 'true' }, [ text ]);
+			document.body.appendChild(ta);
+			try {
+				ta.focus();
+				ta.select();
+				ok = document.execCommand('copy') === true;
+			} catch (e) {}
+			if (ta.parentNode) ta.parentNode.removeChild(ta);
+			if (btn && btn.isConnected) btn.focus();
+			return ok;
+		};
+		const done = ok => {
+			clearTimeout(this.copyTimer);
+			btn.textContent = ok ? _('Copied') : _('Not copied');
+			this.copyTimer = setTimeout(() => {
+				if (btn.isConnected) btn.textContent = _('Copy upgrade command');
+			}, 2000);
+		};
+		if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function')
+			navigator.clipboard.writeText(text).then(() => done(true), () => done(fallback()));
+		else done(fallback());
+	},
+
+	/* "Version 1.0.17 is available. What's new" + Software/Updater link + copyable upgrade command */
 	tellNewer(out, latest) {
+		this.updateShown = latest;
 		out.textContent = '';
 		out.appendChild(document.createTextNode(_('Version %s is available.').format(latest) + ' '));
 		out.appendChild(this.releaseLink(_('What\'s new')));
+		const actions = [];
+		const canUrl = typeof L !== 'undefined' && L && typeof L.url === 'function';
+		if (canUrl && this.hasMenuPage('system', 'vantage_updater'))
+			actions.push(E('a', { 'href': L.url('admin', 'system', 'vantage_updater') }, [ _('Open updater') ]));
+		else {
+			const sw = this.softwarePage();
+			if (canUrl && sw) actions.push(E('a', { 'href': L.url('admin', 'system', sw) }, [ _('Software') ]));
+		}
+		const cmd = this.upgradeCommand();
+		const copyBtn = E('button', {
+			'type': 'button', 'class': 'vt-appear-check vt-appear-copy',
+			'title': cmd, 'aria-label': _('Copy upgrade command') + ': ' + cmd
+		}, [ _('Copy upgrade command') ]);
+		copyBtn.addEventListener('click', () => this.copyCommand(cmd, copyBtn));
+		if (actions.length) actions.push(document.createTextNode(' · '));
+		actions.push(copyBtn);
+		out.appendChild(document.createTextNode(' '));
+		out.appendChild(E('span', { 'class': 'vt-appear-actions' }, actions));
 		out.hidden = false;
 	},
 
@@ -2347,17 +2425,19 @@ return baseclass.extend({
 		   and with it the panel's keys */
 		if (btn.getAttribute('aria-disabled') === 'true') return;
 		btn.setAttribute('aria-disabled', 'true');
+		this.updateShown = null;
 		out.textContent = _('Checking…');
 		out.hidden = false;
 		this.askLatest()
 			.then(latest => {
 				if (newerVersion(versionParts(latest), versionParts(VERSION))) this.tellNewer(out, latest);
-				else out.textContent = _('Up to date');
+				else { this.updateShown = null; out.textContent = _('Up to date'); }
 			})
 			/* offline, or a router whose pages forbid the request (a
 			   Content-Security-Policy): the release page still opens */
 			.catch(e => {
 				if (window.console) console.warn('vantage: update check', e);
+				this.updateShown = null;
 				out.textContent = _('Could not check for updates.') + ' ';
 				out.appendChild(this.releaseLink(_('See the latest release')));
 			})
@@ -2407,7 +2487,7 @@ return baseclass.extend({
 		}
 		if (out && latest !== (this.updateTold || null)) {
 			if (latest) this.tellNewer(out, latest);
-			else { out.textContent = ''; out.hidden = true; }
+			else { this.updateShown = null; out.textContent = ''; out.hidden = true; }
 			this.updateTold = latest;
 		}
 		this.syncAppearance();
@@ -2513,6 +2593,7 @@ return baseclass.extend({
 			   login may see it (the templates carry the generic one) */
 			const appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
 			if (appTitle) appTitle.setAttribute('content', board.hostname);
+			if (this.updateOut && !this.updateOut.hidden && this.updateShown) this.tellNewer(this.updateOut, this.updateShown);
 			if (!chip) return;
 			chip.textContent = '';
 			/* device strings go in as text nodes (E() would parse a string as HTML) */

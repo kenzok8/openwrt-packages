@@ -93,7 +93,7 @@ msgstr "خودکار"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Back"
-msgstr ""
+msgstr "بازگشت"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
@@ -205,6 +205,14 @@ msgstr "در %s ادامه می‌یابد و به اینجا برنمی‌گر�
 msgctxt "vantage-theme"
 msgid "Continues in %s, then comes back here"
 msgstr "در %s ادامه می‌یابد و سپس به اینجا برمی‌گردد"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Copied"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Copy upgrade command"
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not check for updates."
@@ -446,6 +454,10 @@ msgid "None"
 msgstr "هیچ‌کدام"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Not copied"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Not found"
 msgstr "یافت نشد"
@@ -465,6 +477,10 @@ msgstr "روشن"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address and the address this page was opened at. For this browser only."
 msgstr "این مرورگر روزی یک بار فهرست بسته‌های پروژه را از GitHub Pages می‌خواند و بدین‌سان نشانی IP این رایانه و نشانی‌ای که این صفحه با آن باز شده را به GitHub نشان می‌دهد. فقط برای این مرورگر."
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Open updater"
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Other pages in %s"
@@ -586,6 +602,10 @@ msgstr "نمایش راهنمای کامل: %s"
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Skip to content"
 msgstr "پرش به محتوا"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Software"
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Speed units"

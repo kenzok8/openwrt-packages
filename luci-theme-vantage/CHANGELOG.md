@@ -7,14 +7,44 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
-## Unreleased
+## 1.3.9 - 2026-12-17
 
+- **Update Vantage from LuCI** (#291). The optional
+  `luci-app-vantage-updater` adds System → Vantage Updates for
+  administrators. Review the installed packages and available versions
+  before upgrading from your configured signed repository. Each check
+  replaces the previous confirmation, including in other tabs. If the
+  package list changes, check again. The add-on has its own admin-only
+  permission group. The theme and dashboard gain no package-manager
+  permissions.
+- **Update shortcuts in Appearance.** A new release notice can open the
+  updater or Software. Copy upgrade command handles file-installed apk
+  packages as well as repository installs.
+- **Dashboard fixes.** The dashboard stays usable when the browser
+  cannot draw the network background (#297). An unreadable UPnP reply
+  is retried on the next poll (#293). On bridges without VLAN filtering,
+  wired clients can be placed by address (#284).
+- **Network path.** Secondary WAN lines show live rates and the physical
+  link speed is available sooner (#276). The gateway and device labels
+  keep their space on narrower screens (#281, #282).
+- **Theme fixes.** The Software disk meter fills its row (#294).
+  Focused fields keep their outline in forced colours (#279), and the
+  Back button has a Persian translation (#289).
+- **All clients in one list** (#287). On a device with Wi-Fi and wired
+  clients, the Clients tile has an All tab beside Wi-Fi and Wired: both
+  kinds in one list under Device, Link, Network, Live and Seen, one
+  search over both. Wi-Fi stays the tab it opens on. In All, "wifi" and
+  "wired" in the search box narrow it to one kind. Everywhere in the
+  Clients search, a MAC address is found without its colons, with
+  dashes or in dotted groups (`00005e005333`, `00-00-5E-00-53-33`; four
+  digits at least), and a station is found by the name of its network
+  as a wired host already was.
 - **Hide details for screenshots.** A button beside Customize covers
   client names, the hostname, MAC and IP addresses, SSIDs, access point
-  names and addresses, WireGuard peers and UPnP hosts with solid blocks
-  as wide as the text, so a screenshot of the dashboard can be shared
-  without them; their tooltips are held back while it is on. The
-  setting is kept in this browser, and the firewall overview honours it.
+  names and addresses, WireGuard peers, UPnP hosts and descriptions,
+  and the Clients search text. Solid blocks keep the layout in place
+  while identifying tooltips are hidden. The browser remembers the
+  setting, and the firewall overview honours it.
   The theme's header and the command palette are not covered.
 - **Why did it restart?** When the kernel kept the end of its log from a
   panic or an oops in pstore (`/sys/fs/pstore`, ramoops on most

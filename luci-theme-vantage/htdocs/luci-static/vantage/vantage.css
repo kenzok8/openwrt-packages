@@ -722,6 +722,8 @@ a.vt-crumb:hover { color: var(--text); }
 .vt-appear-check[aria-disabled="true"] { color: var(--text-3); cursor: default; text-decoration: none; }
 .vt-appear-update { display: block; margin-top: .25rem; color: var(--text-2); }
 .vt-appear-update[hidden] { display: none; }
+.vt-appear-actions { display: block; margin-top: .1875rem; }
+.vt-copy-probe { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .vt-appear-set > legend { margin: 0 0 .375rem; padding: 0; color: var(--text-3); font-size: var(--fs-micro); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .vt-appear-track {
 	/* every option one column of the same width, the widest label's: the
@@ -3439,6 +3441,7 @@ html[data-darkmode="true"] body[data-page^="admin-quickstart"]:is([data-quicksta
    each by .25em), and "Update lists…" is a plain button among plain ones */
 #view > .controls { column-gap: var(--sp-3); }
 #view > .controls > * { padding-left: 0; padding-right: 0; }
+#view .controls #disk-space-label + .cbi-progressbar { max-width: none; }
 #view > .controls :is(.btn, .cbi-button).cbi-button-positive:not(.important) { color: var(--text); }
 
 /* LuCI 24.10: a named table section (Traffic Rules, Port Forwards, NAT)
