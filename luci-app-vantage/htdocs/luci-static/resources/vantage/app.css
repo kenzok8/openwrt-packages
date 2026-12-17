@@ -394,8 +394,11 @@ html[data-darkmode="true"] .vt-app {
 .vt-app.vt-private .vt-sens, .vt-app.vt-private .vt-sens * {
 	color: transparent !important; -webkit-text-fill-color: transparent; text-shadow: none; text-decoration-color: transparent;
 }
-/* a field being typed in (a device's name): its text goes, the caret stays */
+/* Keep the caret and placeholder legible without exposing selected text. */
 .vt-app.vt-private input.vt-sens { caret-color: var(--vt-text); }
+.vt-app.vt-private input.vt-sens::selection { color: transparent; }
+.vt-app.vt-private input.vt-sens:placeholder-shown { background: transparent; }
+.vt-app.vt-private input.vt-sens::placeholder { -webkit-text-fill-color: var(--vt-text-3); }
 
 .vt-app .vt-editbar {
 	position: sticky; top: calc(var(--v-stick-top, 3rem) + .5rem); z-index: var(--vt-z-float);
@@ -1606,6 +1609,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-td-time, .vt-app .vt-td-seen { white-space: nowrap; color: var(--vt-text-2); }
 .vt-app .vt-td-link { white-space: nowrap; }
 .vt-app .vt-td-link .vt-phy-up { padding-left: 0; }
+/* a station in the list of both: its arrow hangs left of the text, so the rate lines up with a wired host's link above and below it */
+.vt-app .vt-td-all .vt-phy .vt-ico { margin-left: -1rem; }
 /* the Graphite shell tags numeric-looking cells with .vt-num (monospace);
    the dashboard sets its own type */
 .vt-app td.vt-num { font-family: inherit; font-size: inherit; letter-spacing: inherit; }
@@ -2035,6 +2040,12 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-score { width: 1.75rem; height: 1.375rem; font-size: var(--vt-fs-sm); }
 	.vt-app .vt-td-name { min-width: 0; }
 	.vt-app .vt-ctable td.vt-td-rate, .vt-app .vt-ctable td.vt-td-time { display: none; }
+	.vt-app .vt-ctable td.vt-td-all .vt-phy .vt-ico { margin-left: 0; }
+	/* a station in the list of both has no signal or experience line: its
+	   link rate takes the corner and its time connected the last line, as a
+	   wired host's link and last heard do */
+	.vt-app .vt-ctable td.vt-td-rate.vt-td-all { display: block; grid-column: 2; grid-row: 1; justify-self: end; align-self: start; padding-top: .125rem; text-align: right; }
+	.vt-app .vt-ctable td.vt-td-time.vt-td-all { display: block; grid-column: 1 / -1; grid-row: 3; padding-left: 2.75rem; font-size: var(--vt-fs-sm); color: var(--vt-text-3); }
 	.vt-app .vt-who-label { max-width: 100%; }
 	.vt-app .vt-net-ssid { font-size: var(--vt-fs-base); max-width: none; }
 }

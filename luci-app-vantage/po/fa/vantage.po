@@ -564,6 +564,10 @@ msgid "A device leaves this list about five minutes after it was last heard"
 msgstr "دستگاهی حدود پنج دقیقه پس از آنکه واپسین بار دیده شد از این فهرست می‌رود"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "A station: how long it has been connected. A wired device: when it was last heard."
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Access point"
 msgstr "نقطه‌ی دسترسی"
@@ -1019,6 +1023,10 @@ msgstr "سیگنال متوسط"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Fair signal %s; lower rates at range"
 msgstr "سیگنال متوسط %s؛ نرخ‌های پایین‌تر در فاصله"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Filter by name, address, SSID, port…"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Filter by name, address, SSID…"
@@ -2086,6 +2094,11 @@ msgstr "SSH (پورت 22)"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Save"
 msgstr "ذخیره"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgctxt "vantage"
+msgid "Seen"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Seen since"

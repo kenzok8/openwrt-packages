@@ -151,9 +151,8 @@ var WG_PEERS = 5;                     /* peers a tunnel lists before "+n more" *
    them, and then read the host hints: the first two inside rpcd, which
    answers nothing else meanwhile. A map changes when a client asks for
    one, not by the second, and its time left runs on in the browser:
-   asked with the slow poll at most every UPNP_MS, as the dashboard reads
-   the host hints itself, and after an answer that took over
-   UPNP_SLOW_MS ten times as late (slowWait) */
+   asked with the slow poll every UPNP_MS after a good read, and after
+   an answer that took over UPNP_SLOW_MS ten times as late (slowWait) */
 var UPNP_MS = 30 * 1000;
 var UPNP_SLOW_MS = 1000;
 var UPNP_ROWS = 6;                    /* maps the tile lists before "+n more" */
@@ -180,7 +179,7 @@ var TILE_SLOW_MS = 500;
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
-var VERSION = '1.3.8';                /* this package's, as its Makefile has it (tests/version.test.js) */
+var VERSION = '1.3.9';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
 var HOSTAPD_OBJ = /^[A-Za-z0-9_.-]{1,64}$/;
 
@@ -623,7 +622,7 @@ var STORE_SAVE_MS = 30 * 1000;
    dotted numbers, this one and the kept one alike: anything else kept
    counts as nothing kept, and with a VERSION of another form there is
    no line. */
-var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.8/CHANGELOG.md';
+var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.3.9/CHANGELOG.md';
 var SEEN_KEY = 'vantage.seen.v1';
 var VERSION_FORM = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 
@@ -1000,8 +999,10 @@ return view.extend(Object.assign({
 	   load. Where the first answer says the call is not there
 	   (WG_ABSENT) it is not asked again on this page (upnpOff); once it
 	   has answered, an object that went away is asked for again after
-	   WG_RETRY_MS. After an answer the next question waits UPNP_MS,
-	   longer after a slow one; until then a poll gets the last answer.
+	   WG_RETRY_MS. After a readable answer the next question waits
+	   UPNP_MS, longer after a slow one. An unreadable reply gets one
+	   early retry at the next slow poll, except on low power or after
+	   a slow call.
 	   A call that failed otherwise is asked again with the next slow
 	   poll: the last answer stands while it is under WG_RETRY_MS old,
 	   and after that the reply is none, which the tile says it cannot
@@ -1030,9 +1031,19 @@ return view.extend(Object.assign({
 				var at = Date.now(), took = at - asked, last = self.upnpLast;
 				self.upnpCall = null;
 				if (a.absent && !self.upnpAnswered) { self.upnpOff = true; return null; }
-				if (a.reply) self.upnpAnswered = true;
-				self.upnpLast = a.reply ? { reply: a.reply, at: at } : !a.absent && last && last.reply && at - last.at < WG_RETRY_MS ? last : { reply: null, at: at };
-				var wait = a.absent ? WG_RETRY_MS : Math.max(slowWait(took, UPNP_SLOW_MS), a.reply ? UPNP_MS : 0);
+				var wait = a.absent ? WG_RETRY_MS : slowWait(took, UPNP_SLOW_MS);
+				if (a.reply) {
+					self.upnpAnswered = true;
+					self.upnpLast = { reply: a.reply, at: at };
+					/* A persistent plugin error must not run nft every poll. */
+					var unreadable = !self.readUpnp(self.upnpLast);
+					var retry = unreadable && !self.upnpUnreadable && !wait && !lowPower();
+					if (!retry) wait = Math.max(wait, UPNP_MS);
+					self.upnpUnreadable = unreadable;
+				}
+				else if (a.absent || !last || !last.reply || at - last.at >= WG_RETRY_MS) {
+					self.upnpLast = { reply: null, at: at };
+				}
 				self.upnpWait = wait ? { from: at, until: at + wait } : null;
 				return self.upnpLast;
 			});
@@ -1800,6 +1811,17 @@ return view.extend(Object.assign({
 		if (Object.keys(r.rates).length || !Object.keys(counters).length) st.wgRates = r.rates;
 	},
 
+	/* The retry decision and the tile use the same reading, including
+	   between polls where the reply (up to 256 rules to check) is kept. */
+	readUpnp: function(u) {
+		if (u !== this.upnpSource) {
+			var r = u && u.reply ? model.upnp(u.reply) : null;
+			this.upnpSource = u;
+			this.upnpData = r && !r.failed ? { maps: r.maps, more: r.more, at: u.at } : null;
+		}
+		return this.upnpData || null;
+	},
+
 	/* UPnP: the maps of the poll's answer (upnp: { reply, at } or null),
 	   whether the reply had more than were looked at, and when it came
 	   in; or null where there is none to read (a failed call, a reply
@@ -1811,8 +1833,8 @@ return view.extend(Object.assign({
 	   (m.upnp), as a tunnel keeps the WireGuard tile; it goes again only
 	   where the first answer says the call is not there (upnpOff) */
 	noteUpnp: function(m, u) {
-		var st = this.st, r = u && u.reply ? model.upnp(u.reply) : null;
-		st.upnp = r && !r.failed ? { maps: r.maps, more: r.more, at: u.at } : null;
+		var st = this.st;
+		st.upnp = this.readUpnp(u);
 		st.upnpReading = !!u && !u.reply && !u.at;
 		if (u) st.upnpSeen = true;
 		else if (this.upnpOff === true) st.upnpSeen = false;
@@ -3383,7 +3405,7 @@ return view.extend(Object.assign({
 					avatar(c || { icon: 'device', mac: x.addr }, true),
 					E('span', { 'class': 'vt-upnp-main' }, [
 						E('span', { 'class': 'vt-upnp-host vt-sens' }, [ name ]),
-						E('span', { 'class': 'vt-upnp-desc' + (x.descr ? '' : ' vt-mono vt-sens') }, [ x.descr || at ])
+						E('span', { 'class': 'vt-upnp-desc vt-sens' + (x.descr ? '' : ' vt-mono') }, [ x.descr || at ])
 					]),
 					E('span', { 'class': 'vt-upnp-side' }, [
 						E('span', { 'class': 'vt-upnp-port vt-tn' }, [ x.proto + ' ' + x.extport + (x.intport !== x.extport ? ' → ' + x.intport : '') ]),

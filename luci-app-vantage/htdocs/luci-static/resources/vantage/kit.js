@@ -457,10 +457,10 @@ function writeFolds(v) {
    clicked, and that pick is remembered per browser (#132: by live
    traffic the rows changed places at every poll). */
 var SORT_KEY = 'vantage.sort.v1';
-var SORT_COLS = { wifi: [ 'name', 'signal', 'ssid', 'rate', 'live', 'exp', 'time' ], wired: [ 'name', 'link', 'net', 'live', 'seen' ] };
+var SORT_COLS = { wifi: [ 'name', 'signal', 'ssid', 'rate', 'live', 'exp', 'time' ], wired: [ 'name', 'link', 'net', 'live', 'seen' ], all: [ 'name', 'link', 'net', 'live', 'seen' ] };
 
 function readSorts() {
-	var out = { wifi: { key: 'name', dir: 1 }, wired: { key: 'name', dir: 1 } }, v = null;
+	var out = { wifi: { key: 'name', dir: 1 }, wired: { key: 'name', dir: 1 }, all: { key: 'name', dir: 1 } }, v = null;
 	try { v = JSON.parse(window.localStorage.getItem(SORT_KEY) || 'null'); } catch (e) { v = null; }
 	Object.keys(out).forEach(function(k) {
 		var s = v && typeof v === 'object' ? v[k] : null;

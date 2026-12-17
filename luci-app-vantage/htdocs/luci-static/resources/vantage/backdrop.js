@@ -255,7 +255,14 @@ function mount(host, band, style, opts) {
 
 	cv.className = 'vt-backdrop';
 	cv.setAttribute('aria-hidden', 'true');
-	if (!ctx || typeof Path2D !== 'function') return { style: function() {}, update: function() {}, stop: function() {}, canvas: null, frame: function() { return false; }, wants: function() { return false; }, period: function() { return 50; } };
+	if (!ctx || typeof Path2D !== 'function') {
+		/* The dashboard still pauses and resumes motion without a canvas. */
+		var noop = function() {}, idle = function() { return false; };
+		return {
+			canvas: null, style: noop, update: noop, pause: noop, stop: noop,
+			running: idle, frame: idle, wants: idle, period: function() { return frameMs(0); }
+		};
+	}
 	host.insertBefore(cv, host.firstChild);
 
 	if (window.matchMedia) {
