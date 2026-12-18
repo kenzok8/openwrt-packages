@@ -7,6 +7,13 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## Unreleased
+
+- **Multi-WAN route weights** (#270, #292). WAN cards show the kernel's
+  relative IPv4 weights when each next hop matches one active uplink.
+  A failed lookup or an ambiguous match hides the weights. Vendor
+  policy settings and measured traffic shares may differ.
+
 ## 1.3.9 - 2026-12-17
 
 - **Update Vantage from LuCI** (#291). The optional
