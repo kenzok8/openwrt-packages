@@ -333,6 +333,10 @@ msgstr "%s 允许互联网访问 %s"
 msgid "%s link"
 msgstr "%s 链路"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
+msgid "%s link observed on a %s radio"
+msgstr "%s 连接（在 %s 射频上观测到）"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "%s may open the router's admin"
 msgstr "%s 可能暴露了路由器管理界面"
@@ -417,6 +421,10 @@ msgstr "%s 还报告这些为自己的地址：%s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "%s sent · %s retried · %s failed"
 msgstr "发送 %s · 重传 %s · 失败 %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%s sent · %s retries · %s failed"
+msgstr "发送 %s · 重试 %s · 失败 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%s shown"
@@ -528,6 +536,10 @@ msgctxt "vantage"
 msgid "2.4 GHz"
 msgstr "2.4 GHz"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "3D printer"
+msgstr "3D 打印机"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
 msgid "5 GHz"
@@ -575,6 +587,10 @@ msgstr "地址"
 msgid "After a crash"
 msgstr ""
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Air conditioner"
+msgstr "空调"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Airtime"
 msgstr "空口时间"
@@ -615,6 +631,10 @@ msgstr "互联网上的任何主机都能访问该网络。除非有意如此，
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Anything on the internet can reach the router itself. Set this zone's Input to reject."
 msgstr "互联网上的任何主机都能访问路由器本身。请将此区域的入站数据设为拒绝。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Automatic"
+msgstr "自动"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgctxt "vantage"
@@ -680,6 +700,10 @@ msgid "Capabilities"
 msgstr "能力"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Car"
+msgstr "汽车"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Carrier"
 msgstr "链路状态"
 
@@ -705,6 +729,10 @@ msgstr "信道 %d · %d MHz"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Channel"
 msgstr "信道"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Channel width"
+msgstr "信道带宽"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Channel —"
@@ -949,6 +977,10 @@ msgstr "已丢弃"
 msgid "Dropped: %s in · %s out"
 msgstr "已丢弃：%s 入 · %s 出"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "E-reader"
+msgstr "电子书阅读器"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Edit"
 msgstr "编辑"
@@ -1153,6 +1185,10 @@ msgstr "半双工"
 msgid "Handshake %s"
 msgstr "上次握手 %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Headphones"
+msgstr "耳机"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgctxt "vantage"
 msgid "Health checks"
@@ -1176,9 +1212,17 @@ msgstr ""
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr ""
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Home Assistant"
+msgstr "Home Assistant"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Host key changed: pair again"
 msgstr "主机密钥已更改：请重新配对"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Humidifier"
+msgstr "加湿器"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IP addresses"
@@ -1203,6 +1247,10 @@ msgstr "IPv6 前缀"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "IPv6 traffic on %s"
 msgstr "%s 上的 IPv6 流量"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Icon"
+msgstr "图标"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Identity"
@@ -1439,6 +1487,10 @@ msgstr "下次轮询中测量"
 msgid "Measuring…"
 msgstr "测量中…"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Media server"
+msgstr "媒体服务器"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Memory"
@@ -1492,6 +1544,10 @@ msgstr "上移 %s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Move %s: drag, or use the arrow keys"
 msgstr "移动 %s：拖动或使用方向键"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "NAS"
+msgstr "NAS"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Name"
@@ -1548,6 +1604,10 @@ msgstr "网络路径"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Network path background"
 msgstr "网络路径背景"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Network switch"
+msgstr "网络交换机"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -1859,6 +1919,10 @@ msgstr "基本设置中的选项 %s 的值被 firewall4 拒绝，因此不会加
 msgid "Other access points"
 msgstr "其他接入点"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Oven"
+msgstr "烤箱"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Overlaid"
 msgstr "叠加"
@@ -1969,6 +2033,10 @@ msgid "Quick filters"
 msgstr "快速筛选"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Rack server"
+msgstr "机架服务器"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "Radio"
 msgstr "射频"
@@ -2025,6 +2093,10 @@ msgctxt "vantage"
 msgid "Reconnecting…"
 msgstr "重新连接中…"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Refrigerator"
+msgstr "冰箱"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Refused this device's key"
 msgstr "拒绝了此设备的密钥"
@@ -2058,6 +2130,10 @@ msgstr ""
 msgid "Reverse DNS of its address"
 msgstr "其地址的反向 DNS"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Robot vacuum"
+msgstr "扫地机器人"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js
 msgid "Root (overlay)"
 msgstr "Root（overlay）"
@@ -2075,8 +2151,16 @@ msgid "SSH (port 22)"
 msgstr "SSH（端口 22）"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Satellite dish"
+msgstr "卫星天线"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Save"
 msgstr "保存"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Security camera"
+msgstr "监控摄像头"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgctxt "vantage"
@@ -2185,6 +2269,18 @@ msgstr "信号强度"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Signal not reported"
 msgstr "未报告信号"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Single-board computer"
+msgstr "单板计算机"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Smart plug"
+msgstr "智能插座"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Solar panel"
+msgstr "太阳能板"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -2343,6 +2439,10 @@ msgstr "保存的名称包含无效的配置节 ID"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "The uplinks could not be checked"
 msgstr "无法检查上行接口"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Thermostat"
+msgstr "温控器"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "This access point"
@@ -2617,6 +2717,10 @@ msgstr "信号极弱；可能频繁断连"
 msgid "Via %s"
 msgstr "经由 %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Video doorbell"
+msgstr "可视门铃"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "WEP"
 msgstr "WEP"
@@ -2731,6 +2835,10 @@ msgctxt "vantage"
 msgid "Warnings"
 msgstr "警告"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Washing machine"
+msgstr "洗衣机"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Watchdog"
 msgstr ""
@@ -2832,6 +2940,11 @@ msgstr "任意区域"
 msgid "any zone (default policy)"
 msgstr "任意区域（默认策略）"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "ap"
+msgstr "无线接入点"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "auto"
 msgstr "自动"
@@ -2854,6 +2967,11 @@ msgid "bit/s"
 msgstr "bit/s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "camera"
+msgstr "相机"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "channel %d"
 msgstr "信道 %d"
@@ -2871,6 +2989,11 @@ msgstr "采集中 · 首个样本"
 msgid "collecting…"
 msgstr "采集中…"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "console"
+msgstr "游戏机"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "custom rule file"
 msgstr "自定义规则文件"
@@ -2887,6 +3010,16 @@ msgstr "默认路由"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "default route via %s"
 msgstr "默认路由经由 %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "desktop"
+msgstr "台式电脑"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "device"
+msgstr "设备"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -2977,6 +3110,11 @@ msgid "internet"
 msgstr "互联网"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "iot"
+msgstr "物联网设备"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "its port %s"
 msgstr "其端口 %s"
 
@@ -2994,6 +3132,11 @@ msgstr "kB/s"
 msgctxt "vantage"
 msgid "kbit/s"
 msgstr "kbit/s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "laptop"
+msgstr "笔记本电脑"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -3079,10 +3222,20 @@ msgstr "峰值"
 msgid "per core"
 msgstr "每核"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "phone"
+msgstr "手机"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "port forward"
 msgstr "端口转发"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "printer"
+msgstr "打印机"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "range %s … %s"
@@ -3097,6 +3250,11 @@ msgctxt "vantage"
 msgid "reject"
 msgstr "拒绝"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "router"
+msgstr "路由器"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "router port %s"
 msgstr "路由器端口 %s"
@@ -3108,6 +3266,11 @@ msgstr "在 %s 上发送"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "short GI"
 msgstr "短 GI"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "speaker"
+msgstr "音箱"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -3121,6 +3284,11 @@ msgstr "交换机端口 %s"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "switched off"
 msgstr "已关闭"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "tablet"
+msgstr "平板电脑"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "the covered subnets of zone %s"
@@ -3150,6 +3318,11 @@ msgstr "今天"
 msgid "traffic rule"
 msgstr "通信规则"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "tv"
+msgstr "电视"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "up %s"
 msgstr "已运行 %s"
@@ -3159,6 +3332,11 @@ msgstr "已运行 %s"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "via %s"
 msgstr "经由 %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage-icon"
+msgid "watch"
+msgstr "智能手表"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"

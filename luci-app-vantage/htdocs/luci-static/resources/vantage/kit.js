@@ -80,6 +80,28 @@ var ICONS = {
 	watch: [ 'M8.5 6h7A1.5 1.5 0 0 1 17 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 16.5v-9A1.5 1.5 0 0 1 8.5 6Z', 'M9 6l.5-3h5l.5 3M9 18l.5 3h5l.5-3' ],
 	iot: [ 'M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z' ],
 	router: [ 'M4.5 13h15a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Z', 'M7 16h.01M10 16h.01', 'M8 13 6 6.5M16 13l2-6.5' ],
+	nas: [ 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5Z', 'M12 4v16M7.75 7v5M16.25 7v5M7.75 17h.01M16.25 17h.01' ],
+	vacuum: [ 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Z', 'M9.5 9.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0ZM8 16h8' ],
+	humidifier: [ 'M8 11h8l3 5v3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19v-3Z', 'M8 8c2-2-2-2 0-4M12 8c2-3-2-3 0-6M16 8c2-2-2-2 0-4M11 17h2' ],
+	printer3d: [ 'M4 20V4h16v16M2 20h20M4 8h5M15 8h5M9 6h6v4l-3 2-3-2ZM8 17l2-3h4l2 3Z' ],
+	mediaserver: [ 'M4 4.5h16a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V6A1.5 1.5 0 0 1 4 4.5Z', 'M10 8.5v7l6-3.5Z' ],
+	homeassistant: [ 'M2 11 12 3l10 8M5 9v11h14V9M12 20v-9M9 14l3 3 3-3M12 10h.01' ],
+	fridge: [ 'M6 3h12v18H6ZM6 10h12M9 6v1M9 13v3' ],
+	oven: [ 'M3.5 4h17v16h-17ZM4 10h16M7 7h.01M11 7h.01M17 7h.01M8 13.5h8' ],
+	netswitch: [ 'M3 8h18v10H3zM3 8l3-4h12l3 4M6 12v2m4-2v2m4-2v2m4-2v2' ],
+	server: [ 'M4 3h16v7H4zM4 14h16v7H4zM7 6.5h.1m3 0h.1M7 17.5h.1m3 0h.1M15 6.5h2m-2 11h2' ],
+	sbc: [ 'M5 5h14v14H5zM9 9h6v6H9zM8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3m14-8h3m-3 4h3m-3 4h3' ],
+	dish: [ 'M4 7a10 10 0 0 0 13 13L4 7Zm6 7 4-4M13 4a7 7 0 0 1 7 7M14 7a3 3 0 0 1 3 3M6 17l-3 4h6' ],
+	cctv: [ 'M3 6l14-3 3 8L6 14 3 6Zm17 1 2-1v6l-2-2M11 13l1 5H5m0-3v6' ],
+	doorbell: [ 'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm3 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4Zm0 8a3 3 0 1 0 0 6 3 3 0 1 0 0-6Z' ],
+	plug: [ 'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0V8Zm7 10v4M9 12h6' ],
+	thermostat: [ 'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 1 0 0-19ZM6 12a6 6 0 0 1 9-5M12 12l5-3M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0Zm-1 5h4' ],
+	aircon: [ 'M3 4h18v9H3zM5 10h14m-3-3h2M8 16q0 4-4 4m8-4v5m4-5q0 4 4 4' ],
+	washer: [ 'M5 3h14v18H5zM5 8h14M8 5.5h.1m3 0h.1M12 10a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9ZM8 15q2-2 4 0t4 0' ],
+	solar: [ 'M3 12h18l1 8H2l1-8ZM9 12l-1 8m7-8 1 8M3 16h18M8 9a4 4 0 0 1 8 0M12 2v1M5 4l1 1m12 0 1-1' ],
+	car: [ 'M4 11l2-6h12l2 6M4 11h16l1 2v5H3v-5l1-2Zm1 7v2m14-2v2M6 14h2m8 0h2' ],
+	headphones: [ 'M3 16v-4a9 9 0 0 1 18 0v4M3 13h5v7H5a2 2 0 0 1-2-2v-5Zm18 0h-5v7h3a2 2 0 0 0 2-2v-5Z' ],
+	ereader: [ 'M5 3h14v18H5zM8 7h8m-8 3h8m-8 3h5m-2 5h2' ],
 	device: [ 'M7 3.5h10A1.5 1.5 0 0 1 18.5 5v14a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z', 'M10 17.5h4', 'M9 7.5h6' ],
 	layout: [ 'M4.5 4.5h6v7h-6zM13.5 4.5h6v4h-6zM13.5 11.5h6v8h-6zM4.5 14.5h6v5h-6z' ],
 	grip: [ 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01' ],
@@ -383,6 +405,10 @@ function switchLines(sw) {
 
 function switchNote(sw) {
 	return _('Switch ports of VLAN %d on %s: %s').format(sw.vlan, sw.name, switchLines(sw).join(', '));
+}
+
+function observedLink(c) {
+	return _('%s link observed on a %s radio').format(c.gen, c.ap.radioGen);
 }
 
 function kv(label, value, mono) {
@@ -769,6 +795,7 @@ return baseclass.extend({
 	sumRates: sumRates,
 	switchLines: switchLines,
 	switchNote: switchNote,
+	observedLink: observedLink,
 	kv: kv,
 	alsoLine: alsoLine,
 	tileHead: tileHead,

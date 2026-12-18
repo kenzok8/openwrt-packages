@@ -309,7 +309,11 @@ var METHODS = {
 			]),
 			c.ap ? this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
 				kv(_('To device'), c.tx ? c.tx.label : fmt.DASH),
-				kv(_('From device'), c.rx ? c.rx.label : fmt.DASH)
+				kv(_('From device'), c.rx ? c.rx.label : fmt.DASH),
+				c.legacyOnRadio ? kv(_('Generation', 'vantage'), kit.observedLink(c)) : '',
+				c.txPackets != null || c.txRetries != null || c.txFailed != null
+					? kv(_('Frames to device'), _('%s sent · %s retries · %s failed').format(
+						fmt.count(c.txPackets), fmt.count(c.txRetries), fmt.count(c.txFailed))) : ''
 			]) ]) : this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
 				kv(_('To device'), c.tx ? [ c.tx.label, c.tx.detail ? E('small', {}, [ c.tx.detail ]) : '' ] : fmt.DASH),
 				kv(_('From device'), c.rx ? [ c.rx.label, c.rx.detail ? E('small', {}, [ c.rx.detail ]) : '' ] : fmt.DASH),
@@ -325,6 +329,8 @@ var METHODS = {
 					kv(_('Radio', 'vantage'), !radio ? c.radio : radio.channel && radio.width ? _('%s · channel %d · %d MHz').format(radio.id, radio.channel, radio.width)
 						: radio.id + ' · ' + (radio.channel ? _('channel %d').format(radio.channel) : fmt.DASH))
 			].concat(c.ap && c.ap.bssid ? [ kv(_('BSSID'), [ sens(fmt.mac(c.ap.bssid)), c.ap.channel ? E('small', {}, [ _('channel %d').format(c.ap.channel) ]) : '' ]) ] : [],
+				c.ap && c.ap.width ? [ kv(_('Channel width'), _('%s MHz').format(c.ap.width)) ] : [],
+				c.ap && c.ap.txpower != null ? [ kv(_('Tx power'), _('%s dBm').format(c.ap.txpower)) ] : [],
 				/* on the interface of one of the network's VLANs (#164) */
 				c.vlanIf ? [ kv(_('Interface'), c.vlanIf) ] : [], [
 				kv(_('Connected for'), c.gone ? fmt.DASH : fmt.duration(c.connected)),
@@ -477,11 +483,37 @@ var METHODS = {
 		var input = E('input', { 'type': 'text', 'class': 'vt-rename-input vt-sens', 'maxlength': String(names.NAME_MAX * 2), 'autocomplete': 'off',
 			'placeholder': o.placeholder, 'aria-label': o.label });
 		input.value = o.value;
+		var labels = {
+			ap: _('ap', 'vantage-icon'), phone: _('phone', 'vantage-icon'), laptop: _('laptop', 'vantage-icon'),
+			tablet: _('tablet', 'vantage-icon'), desktop: _('desktop', 'vantage-icon'), tv: _('tv', 'vantage-icon'),
+			speaker: _('speaker', 'vantage-icon'), printer: _('printer', 'vantage-icon'), camera: _('camera', 'vantage-icon'),
+			console: _('console', 'vantage-icon'), watch: _('watch', 'vantage-icon'), iot: _('iot', 'vantage-icon'),
+			router: _('router', 'vantage-icon'), device: _('device', 'vantage-icon'),
+			nas: _('NAS'), vacuum: _('Robot vacuum'), humidifier: _('Humidifier'), printer3d: _('3D printer'),
+			mediaserver: _('Media server'), homeassistant: _('Home Assistant'), fridge: _('Refrigerator'), oven: _('Oven'),
+			netswitch: _('Network switch'), server: _('Rack server'), sbc: _('Single-board computer'),
+			dish: _('Satellite dish'), cctv: _('Security camera'), doorbell: _('Video doorbell'),
+			plug: _('Smart plug'), thermostat: _('Thermostat'), aircon: _('Air conditioner'),
+			washer: _('Washing machine'), solar: _('Solar panel'), car: _('Car'),
+			headphones: _('Headphones'), ereader: _('E-reader')
+		};
+		var iconName = E('span', { 'class': 'vt-icon-name' });
+		function showIcon(id) {
+			txt(iconName, id ? (labels[id] || id) : _('Automatic'));
+		}
+		showIcon(chosen.icon);
 		var iconBtns = o.icons.map(function(ic) {
-			return E('button', { 'type': 'button', 'class': 'vt-icon-pick', 'title': ic, 'aria-label': ic, 'aria-pressed': String(chosen.icon === ic),
+			var label = labels[ic] || ic;
+			return E('button', { 'type': 'button', 'class': 'vt-icon-pick', 'data-icon': ic,
+				'title': label, 'aria-label': label, 'aria-pressed': String(chosen.icon === ic),
+				'mouseenter': function() { showIcon(ic); },
+				'mouseleave': function() { showIcon(chosen.icon); },
+				'focus': function() { showIcon(ic); },
+				'blur': function() { showIcon(chosen.icon); },
 				'click': function(ev) {
 					chosen.icon = chosen.icon === ic ? null : ic;
-					iconBtns.forEach(function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('aria-label') === chosen.icon)); });
+					showIcon(chosen.icon);
+					iconBtns.forEach(function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-icon') === chosen.icon)); });
 				} }, [ icon(ic) ]);
 		});
 		function save() {
@@ -517,6 +549,7 @@ var METHODS = {
 			if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancel(); }
 		} }, [
 			E('label', { 'class': 'vt-rename-label' }, [ _('Name'), input ]),
+			E('div', { 'class': 'vt-icon-caption' }, [ E('span', {}, [ _('Icon') ]), iconName ]),
 			E('div', { 'class': 'vt-icon-picks', 'role': 'group', 'aria-label': o.group }, iconBtns),
 			err,
 			E('div', { 'class': 'vt-rename-actions' }, [

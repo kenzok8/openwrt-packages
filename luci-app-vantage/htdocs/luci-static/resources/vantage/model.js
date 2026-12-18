@@ -1026,6 +1026,7 @@ return baseclass.extend({
 			return m && !names.isMulticastMac(m) && m !== '00:00:00:00:00:00' ? m : null;
 		}
 		function bps(v) { return finite(v) && v >= 0 && v <= MAX_BPS ? v : null; }
+		function frames(v) { return finite(v) && v >= 0 && v <= 4294967295 && v % 1 === 0 ? v : null; }
 		function kbit(v) { return finite(v) && v > 0 && v <= MAX_BPS / 1000 ? v : null; }
 		function addr(v) {
 			if (typeof v !== 'string') return null;
@@ -1079,6 +1080,20 @@ return baseclass.extend({
 						band: AP_BANDS.indexOf(s.band) >= 0 ? s.band : wifi.bandKey(null, freq),
 						clients: 0
 					};
+					/* Only modes and bands on which an HT station can share a newer radio. */
+					if (typeof s.htmode === 'string' &&
+					    ((n.band === '2g' && /^(HE|EHT)(20|40)$/.test(s.htmode)) ||
+					     (n.band === '5g' && /^(HE|EHT)(20|40|80|80[+]80|160)$/.test(s.htmode))))
+						n.radioGen = wifi.htmode(s.htmode).gen;
+					/* Derive width from the radio mode, never the station rate.
+					   Keep disjoint blocks distinct and omit impossible modes. */
+					var mode = typeof s.htmode === 'string' && /^(HT(?:20|40[-+]?)|(?:VHT|HE|EHT)(?:20|40|80|80\+80|160)|EHT320)$/.test(s.htmode) ? s.htmode : null;
+					if (mode && ((n.band === '2g' && /^(HT|HE|EHT)(20|40[-+]?)$/.test(mode)) ||
+					             (n.band === '5g' && mode !== 'EHT320') ||
+					             (n.band === '6g' && /^(HE|EHT)/.test(mode))))
+						n.width = /80\+80$/.test(mode) ? '80+80' : wifi.htmode(mode).width;
+					if (finite(s.txpower) && s.txpower % 1 === 0 && s.txpower >= -128 && s.txpower <= 127)
+						n.txpower = s.txpower;
 					nodeOf[n.id] = n;
 					a.nodes.push(n);
 				});
@@ -1088,14 +1103,20 @@ return baseclass.extend({
 					if (!mac || !n || seen[mac] || total >= MAX_REMOTE_STATIONS) return;
 					seen[mac] = true;
 					total++;
-					a.sta.push({
+					var sta = {
 						mac: mac, node: n.id,
 						signal: finite(s.signal) && s.signal >= -120 && s.signal <= -1 ? s.signal : null,
 						rxRate: kbit(s.rxRate), txRate: kbit(s.txRate),
 						rx: bps(s.rx), tx: bps(s.tx),
 						connected: finite(s.connected) && s.connected >= 0 ? s.connected : null,
 						rxPhy: phyOf(s.rxPhy), txPhy: phyOf(s.txPhy)
-					});
+					};
+					if (s.txPackets != null || s.txRetries != null || s.txFailed != null) {
+						sta.txPackets = frames(s.txPackets);
+						sta.txRetries = frames(s.txRetries);
+						sta.txFailed = frames(s.txFailed);
+					}
+					a.sta.push(sta);
 				});
 				seen = Object.create(null);
 				arr(rep.wired).slice(0, MAX_AP_WIRED).forEach(function(w) {
@@ -2236,6 +2257,8 @@ return baseclass.extend({
 			var c = who(mac, localHost[mac] ? localHost[mac].ips : null);
 			c.wps = null;
 			c.ap = { id: a.id, name: a.name, addr: a.addr, node: n.id, bssid: n.bssid, freq: n.freq, channel: n.channel, rate: traffic(s) };
+			if (n.width) c.ap.width = n.width;
+			if (n.txpower != null) c.ap.txpower = n.txpower;
 			if (rivals[mac]) c.ap.also = rivals[mac];
 			remote[mac].c = c;
 			c.ifname = null; c.ssid = n.ssid; c.ssidId = null; c.radio = null;
@@ -2254,10 +2277,15 @@ return baseclass.extend({
 				if (rp && s.rxRate) c.rx = wifi.phy(rp);
 				if (tp && s.txRate) c.tx = wifi.phy(tp);
 			}
-			c.rxBytes = null; c.txBytes = null; c.rxPackets = 0; c.txPackets = 0; c.txRetries = 0; c.txFailed = 0;
+			c.rxBytes = null; c.txBytes = null; c.rxPackets = 0;
+			c.txPackets = s.txPackets == null ? null : s.txPackets;
+			c.txRetries = s.txRetries == null ? null : s.txRetries;
+			c.txFailed = s.txFailed == null ? null : s.txFailed;
 			c.connected = s.connected; c.inactive = null; c.authorized = true; c.mfp = false; c.wmm = false; c.caps = {};
 			c.level = wifi.signal(c.signal);
-			c.legacyOnRadio = false;
+			/* Paired APs only report the last frames in each direction. */
+			c.legacyOnRadio = !!(n.radioGen && c.rx && c.tx && c.rx.std === 'HT' && c.tx.std === 'HT');
+			if (c.legacyOnRadio) c.ap.radioGen = n.radioGen;
 			clients.push(c);
 		});
 		/* wired hosts: the first access point to list one has it; another

@@ -209,20 +209,20 @@ return baseclass.extend({
 		else if (s < -60) factors.push({ cost: 10, text: _('Good signal %s').format(fmt.dbm(s)), short: _('Good signal') });
 
 		var best = Math.max(c.rx && c.rx.rate || 0, c.tx && c.tx.rate || 0);
-		if (s == null && !best && !(num(c.txPackets) + num(c.txFailed)))
+		var sent = c.ap && (c.txPackets == null || c.txFailed == null) ? 0 : num(c.txPackets) + num(c.txFailed);
+		if (s == null && !best && !sent)
 			return { score: null, level: 'none', grade: _('Not enough data'), short: '', reason: _('No signal, link rate or delivery measurements'), factors: [] };
 		var active = c.inactive == null || c.inactive < 10000;
 		if (best > 0 && best < 20000 && active && s != null && s >= -70)
 			factors.push({ cost: 20, text: _('Low link rate %s despite good signal; interference or an old device').format(fmt.phyRate(best)), short: _('Low link rate for its signal') });
 
-		var sent = num(c.txPackets) + num(c.txFailed);
 		if (sent >= 200) {
 			var fail = num(c.txFailed) / sent * 100;
 			if (fail >= 10) factors.push({ cost: 25, text: _('%s of frames to the device fail; interference likely').format(fmt.pct(fail)), short: _('%s of frames fail').format(fmt.pct(fail)) });
 			else if (fail >= 4) factors.push({ cost: 10, text: _('%s of frames to the device fail').format(fmt.pct(fail)), short: _('%s of frames fail').format(fmt.pct(fail)) });
 		}
 
-		if (c.legacyOnRadio)
+		if (c.legacyOnRadio && !c.ap)
 			factors.push({ cost: 5, text: _('%s device on a newer radio; uses more airtime per byte').format(c.gen === 'legacy' ? _('Legacy', 'vantage') : c.gen),
 				short: _('Older %s device').format(c.gen === 'legacy' ? _('legacy') : c.gen) });
 

@@ -151,7 +151,9 @@ const NAME_MAX_BYTES = NAME_MAX_UNITS * 3; // the most bytes that many units tak
 const MAX_ALIASES = 512;          // client sections; bounds /etc/config/vantage
 const MAX_QUIET = 512;            // quiet sections, likewise
 const MAX_PORT_NAMES = 64;        // port sections, likewise; a board has far fewer ports
-const ICONS = [ 'phone', 'laptop', 'tablet', 'desktop', 'tv', 'speaker', 'printer', 'camera', 'console', 'watch', 'iot', 'router', 'device' ];
+const ICONS = [ 'phone', 'laptop', 'tablet', 'desktop', 'tv', 'speaker', 'printer', 'camera', 'console', 'watch', 'iot', 'router', 'device',
+	'nas', 'vacuum', 'humidifier', 'printer3d', 'mediaserver', 'homeassistant', 'fridge', 'oven',
+	'netswitch', 'server', 'sbc', 'dish', 'cctv', 'doorbell', 'plug', 'thermostat', 'aircon', 'washer', 'solar', 'car', 'headphones', 'ereader' ];
 const THERMAL = '/sys/class/thermal';
 const MAX_ZONES = 16;
 const PSTORE = '/sys/fs/pstore';

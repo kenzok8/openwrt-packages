@@ -1475,6 +1475,15 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-kind:hover { color: var(--vt-text); }
 .vt-app .vt-kind:focus-visible { outline-offset: -1px; }
 .vt-app .vt-kind.vt-kind-on, .vt-app .vt-kind.vt-kind-on:hover { background-color: var(--vt-seg-on); color: var(--vt-accent-text); font-weight: var(--vt-fw-semibold); box-shadow: var(--vt-seg-on-ring); }
+/* An opt-in segmented control. Other themes keep the static selection. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	.vt-app .vt-kinds.is-gliding { position: relative; isolation: isolate; }
+	.vt-app .vt-kinds.is-gliding::before {
+		content: ""; position: absolute; z-index: -1; pointer-events: none;
+		background-color: var(--vt-seg-on); box-shadow: var(--vt-seg-on-ring); border-radius: var(--vt-r-ctl);
+	}
+	.vt-app .vt-kinds.is-gliding .vt-kind.vt-kind-on { background-color: transparent; box-shadow: none; }
+}
 .vt-app .vt-kind-n { font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-medium); color: var(--vt-text-3); }
 /* quick filters: a button at the end of the search box, a menu under it
    (the theme's dropdown list: items on --vt-pop-hover under the pointer,
@@ -1880,6 +1889,8 @@ html[data-darkmode="true"] .vt-app {
 	color: var(--vt-text); font: inherit; font-size: var(--vt-fs-md); font-weight: var(--vt-fw-regular); box-shadow: none;   /* the label around it is semibold */
 }
 .vt-app .vt-rename .vt-rename-input:focus { outline: none; border-color: var(--vt-focus); box-shadow: var(--vt-focus-ring); }
+.vt-app .vt-icon-caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; justify-content: space-between; color: var(--vt-text-2); font-weight: var(--vt-fw-semibold); font-size: var(--vt-fs-sm); }
+.vt-app .vt-icon-name { color: var(--vt-text); font-weight: var(--vt-fw-medium); overflow-wrap: anywhere; }
 .vt-app .vt-icon-picks { display: flex; flex-wrap: wrap; gap: .25rem; }
 .vt-app .vt-icon-pick {
 	display: inline-flex; align-items: center; justify-content: center; width: var(--vt-ctl); height: var(--vt-ctl); padding: 0; margin: 0;
