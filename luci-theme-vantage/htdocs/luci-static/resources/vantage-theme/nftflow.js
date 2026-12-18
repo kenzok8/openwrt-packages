@@ -208,7 +208,7 @@ return baseclass.extend({
 			const pick = (ev) => { ev.preventDefault(); storageSet(MODE_KEY, t[0]); set(t[0]); };
 			tabs.appendChild(E('li', { 'data-mode': t[0], 'role': 'presentation' }, [
 				E('a', { 'href': '#', 'role': 'button', 'click': pick,
-					'keydown': (ev) => { if (ev.key === ' ' || ev.key === 'Spacebar') pick(ev); } }, [ t[1] ])
+					'keydown': (ev) => { if (ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); ev.currentTarget.click(); } } }, [ t[1] ])
 			]));
 		});
 		root.insertBefore(box, root.firstChild);

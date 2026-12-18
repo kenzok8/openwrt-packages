@@ -10,6 +10,42 @@
 {% if (blank_page): %}
 </div>
 {% else %}
+{%
+	const action = dispatched?.action;
+	const status_view = (action?.type == 'template' && action.path == 'admin_status/index') ||
+		(action?.type == 'view' && action.path == 'status/index');
+-%}
+{% if (ctx.authsession && (action?.type == 'view' || status_view)): %}
+			<div class="vt-view-loading" role="status"><span class="spinning" aria-hidden="true"></span>{{ entityencode(_('Loading', 'vantage-theme'), true) }}</div>
+{% if (status_view): %}
+			<div class="vt-skeleton vt-skeleton-status" aria-hidden="true">
+				<div class="vt-sk-card">
+					<div class="vt-sk-title"></div>
+{% for (let i in [1,2,3,4,5,6,7,8,9]): %}
+					<div class="vt-sk-row"></div>
+{% endfor %}
+				</div>
+{% for (let i in [1,2]): %}
+				<div class="vt-sk-card"><div class="vt-sk-title"></div><div class="vt-sk-meter"></div></div>
+{% endfor %}
+			</div>
+{% elif (action.path == 'vantage/overview'): %}
+			<div class="vt-skeleton vt-skeleton-dashboard" aria-hidden="true">
+				<div class="vt-sk-heading"><span></span></div>
+				<div class="vt-sk-metrics">
+{% for (let i in [1,2,3,4,5,6]): %}
+					<div class="vt-sk-card"><span></span></div>
+{% endfor %}
+				</div>
+				<div class="vt-sk-card vt-sk-map"><div class="vt-sk-title"></div><div class="vt-sk-path"><span></span><span></span><span></span></div></div>
+				<div class="vt-sk-tiles">
+{% for (let i in [1,2]): %}
+					<div class="vt-sk-card"><div class="vt-sk-title"></div><div class="vt-sk-meter"></div></div>
+{% endfor %}
+				</div>
+			</div>
+{% endif %}
+{% endif %}
 		</main>
 {%
 	const dist_ver = match(version.distversion ?? '', /^[0-9A-Za-z][0-9A-Za-z.+-]*/);

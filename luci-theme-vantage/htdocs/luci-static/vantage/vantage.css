@@ -485,7 +485,7 @@ html[data-rail="pinned"] .vt-brand-name:not([hidden]) { display: block; }
 	background: var(--accent-text);
 }
 
-.vt-rail-sub { display: none; list-style: none; margin: .125rem 0 .375rem; padding: 0 0 0 1.25rem; }
+.vt-rail-sub { display: none; list-style: none; }
 
 .vt-rail-foot { flex: none; padding: var(--sp-2); border-top: 1px solid var(--line); }
 .vt-rail-pin {
@@ -521,17 +521,138 @@ html[data-rail="pinned"] .vt-rail-pin { width: 100%; justify-content: flex-end; 
 html[data-rail="pinned"] .vt-rail-pin svg { transform: scaleX(-1); }
 html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 
-.vt-rail-sub a {
-	display: block;
-	padding: .3125rem .625rem;
-	border-left: 1px solid var(--line-2);
-	color: var(--text-2);
-	font-size: var(--fs-sm);
-	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-	text-decoration: none !important;
+/* Desktop navigation */
+/* Every page, pin and nested tab ends on the same action column. */
+.vt-rail, .vt-fly-list { --nav-action: 2rem; }
+.vt-quick { display: none; }
+@media (width > 900px) {
+	html[data-rail=pinned] .vt-quick:not([hidden]) { display: block; }
+	html[data-rail=pinned] .vt-rail-item > .vt-rail-sub:not([hidden]) { display: block; }
+	html[data-rail=pinned] .vt-rail-link { padding-inline: .75rem; color: var(--text-2); }
+	html[data-rail=pinned] .vt-rail-item.is-active > button.vt-rail-link { color: var(--text); background: transparent; font-weight: 600; }
+	html[data-rail=pinned] .vt-rail-item.is-active > button.vt-rail-link::before { display: none; }
+	html[data-rail=pinned] .vt-rail-item.is-active > button.vt-rail-link > svg:first-child { color: var(--accent-text); }
+	html[data-rail=pinned] .vt-rail-item > .vt-rail-link:is(:hover, :focus-visible) { background: var(--s3); color: var(--text); }
+	html[data-rail=pinned] .vt-rail-item.is-active > a.vt-rail-link { color: var(--accent-text); }
+	html[data-rail=pinned] .vt-rail-pin { justify-content: flex-start; gap: .75rem; padding-inline-start: .75rem; }
+	.vt-rail-list .vt-rail-label { font-size: var(--fs-md); }
+	html[data-rail=pinned] .vt-rail-item > .vt-rail-link:lang(fa) { direction: rtl; text-align: start; }
+	html[data-rail=pinned] .vt-rail-item:not(.is-expanded) .vt-rail-caret:lang(fa) { transform: scaleX(-1); }
 }
-.vt-rail-sub a:hover { color: var(--text); border-left-color: var(--text-3); }
-.vt-rail-sub a[aria-current] { color: var(--accent-text); border-left: .125rem solid var(--accent-text); padding-left: .5625rem; font-weight: 600; }
+.vt-rail-sub:lang(fa), .vt-fly-list:lang(fa), .vt-quick:lang(fa) { direction: rtl; text-align: start; }
+.vt-nav-expand:lang(fa)[aria-expanded=false] svg { transform: scaleX(-1); }
+.vt-rail-list, .vt-fly-list { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; overflow-anchor: none; }
+.vt-rail-list > li { flex-shrink: 0; }
+.vt-rail-link, .vt-rail-list .vt-nav-row, .vt-fly-list .vt-nav-row { transition: color .12s, background-color .12s; }
+.vt-rail-link .vt-rail-caret { width: .875rem; height: .875rem; }
+.vt-rail-foot .vt-rail-pin { font: inherit; }
+.vt-rail-pin .vt-rail-label { text-align: start; font-size: var(--fs-base); }
+.vt-rail-sub { padding: 0; margin: 0; }
+.vt-rail-sub li, .vt-nav-tabs { list-style: none; }
+.vt-rail-sub, .vt-nav-tabs { box-sizing: border-box; }
+.vt-nav-row { position: relative; display: flex; align-items: stretch; min-height: var(--ctl-h); border-radius: var(--r); }
+.vt-nav-row > a, .vt-rail-sub .vt-nav-row > a {
+	display: flex; align-items: center; gap: .625rem; flex: 1 1 auto; min-width: 0;
+	font-size: var(--fs-base); line-height: 1.35; color: var(--text-2); white-space: normal; overflow-wrap: anywhere;
+	text-decoration: none !important; padding: .375rem .625rem; border: 0; border-radius: var(--r); background: transparent;
+}
+.vt-nav-loading { display: grid; place-items: center; flex: none; width: var(--nav-action); }
+.vt-nav-row .vt-nav-loading::before { margin: 0; }
+.vt-nav-loading > svg { display: none; }
+html[data-vt-power="low"] .vt-nav-loading::before { animation: none; }
+.vt-nav-row button {
+	display: grid; place-items: center; flex: none; width: var(--nav-action); align-self: stretch; border: none; padding: 0;
+	cursor: pointer; border-radius: var(--r); color: var(--text-3); background: transparent;
+	transition: color .14s, opacity .12s;
+}
+.vt-nav-row svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.vt-nav-expand svg, .vt-rail-caret { transition: transform .19s cubic-bezier(.22,.78,.26,1); }
+.vt-nav-expand[aria-expanded=true] svg { transform: rotate(90deg); }
+.vt-nav-row:hover, .vt-nav-row:has(:focus-visible) { background: var(--s3); }
+.vt-nav-row:is(:hover,:focus-within) > a, .vt-open > .vt-nav-row > a { color: var(--text); }
+.vt-nav-row > button:hover { color: var(--text); }
+.vt-nav-row .vt-nav-pin { opacity: 0; }
+.vt-nav-row:is(:hover,:focus-within) > .vt-nav-pin, .vt-nav-row .vt-nav-pin[aria-pressed=true] { opacity: 1; }
+.vt-nav-row .vt-nav-pin[aria-pressed=true] { color: var(--accent-text); }
+.vt-nav-pin[aria-pressed=true] svg { fill: var(--accent-soft); }
+.vt-nav-row .vt-nav-pin:hover svg { fill: var(--accent-line); }
+.vt-nav-row:has(>a[aria-current]), .vt-open > .vt-nav-row:has(+ .vt-nav-tabs [aria-current]) { color: var(--text); }
+.vt-rail-sub .vt-nav-row > a[aria-current], .vt-fly-list .vt-nav-row > a[aria-current] { color: var(--accent-text); font-weight: 600; }
+.vt-rail-link:focus-visible, .vt-nav-row > a:focus-visible, .vt-nav-row > button:focus-visible { outline-offset: -.125rem; }
+.vt-nav-tabs { position: relative; margin: 0; padding: .125rem 0 .25rem; padding-inline-start: 1rem; }
+.vt-nav-tabs::before { content: ''; position: absolute; inset-inline-start: .625rem; top: .125rem; bottom: .25rem; width: 1px; background: var(--line-2); }
+.vt-nav-tabs .vt-nav-row > a { padding-inline-start: .875rem; }
+.vt-nav-tabs .vt-nav-row:has(> a[aria-current])::after {
+	content: ''; position: absolute; inset-inline-start: calc(-.375rem + .03rem); top: 50%; width: .375rem; height: .375rem;
+	transform: translate(-50%, -50%); background: var(--accent-text); border-radius: 50%; box-shadow: 0 0 0 .1875rem var(--bg-rail);
+}
+.vt-fly-list .vt-nav-tabs .vt-nav-row::after { box-shadow: 0 0 0 .1875rem var(--s1); }
+.vt-quick { padding: .375rem .5rem .75rem; margin-bottom: .375rem; border-bottom: 1px solid var(--line); }
+.vt-quick-heading { display: block; color: var(--text-3); font-weight: 500; font-size: var(--fs-sm); margin: 0 .75rem .4rem; }
+.vt-quick .vt-nav-row a { padding-inline: .75rem; gap: .875rem; }
+@media (hover: hover) and (pointer: fine) {
+	.vt-quick .vt-unpin { opacity: 0; }
+	.vt-quick .vt-nav-row:is(:hover, :has(:focus-visible)) .vt-unpin { opacity: 1; }
+}
+.vt-quick .vt-unpin:is(:hover,:focus-visible) { color: var(--err-text); }
+@media (width > 720px) {
+	.vt-flyout:not(.is-switch) { top: var(--vt-menu-y,.5rem); bottom: auto; max-height: calc(100dvh - var(--vt-menu-y,.5rem) - .5rem); width: 16rem; border: 1px solid var(--line-2); border-radius: var(--r-lg); overflow: hidden; }
+	.vt-flyout:not(.is-switch) .vt-fly-head { height: 2.875rem; }
+	.vt-flyout:not(.is-switch) .vt-fly-list { flex: 0 1 auto; padding: .5rem; }
+}
+@media (max-width: 720px), (pointer: coarse) {
+	.vt-rail, .vt-fly-list { --nav-action: max(44px, 2.75rem); }
+	.vt-nav-row .vt-nav-pin { opacity: 1; }
+	.vt-nav-row > button { min-height: var(--nav-action); }
+	.vt-nav-row > a, .vt-fly-list .vt-nav-row > a, .vt-rail-sub .vt-nav-row > a { min-height: max(44px, 2.75rem); font-size: var(--fs-md); }
+}
+@media (max-width: 720px) {
+	.vt-flyout:not(.is-switch) { max-height: min(80dvh, calc(100dvh - var(--bar-h) - 3rem - env(safe-area-inset-bottom))); }
+	.vt-flyout .vt-nav-row .vt-nav-pin { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.vt-rail-link, .vt-rail-list .vt-nav-row, .vt-fly-list .vt-nav-row, .vt-nav-row button, .vt-nav-expand svg, .vt-rail-caret { transition: none; }
+}
+/* Category, page and tab share the same column of icons. */
+@media (width > 900px) {
+	:root { --rail-w-pinned: calc(15rem + env(safe-area-inset-left, 0px)); }
+	.vt-rail-sub { padding-inline-start: .625rem; }
+	.vt-rail-list .vt-rail-link { gap: .75rem; }
+	html[data-rail=pinned] .vt-rail-link { padding-inline: .75rem calc((var(--nav-action) - .875rem) / 2); }
+}
+.vt-rail-sub > li > .vt-nav-row > a, .vt-fly-list > li > .vt-nav-row > a { gap: .5rem; padding-inline: .75rem 0; }
+.vt-nav-row > a > svg { color: var(--text-3); transition: color .14s; }
+.vt-nav-row:hover > a > svg, .vt-open > .vt-nav-row > a > svg { color: var(--text-2); }
+.vt-nav-row > a > span { min-width: 0; }
+.vt-rail-sub > li > .vt-nav-tabs, .vt-fly-list > li > .vt-nav-tabs { padding-inline-start: 1.5rem; }
+.vt-rail-sub > li > .vt-nav-tabs::before, .vt-fly-list > li > .vt-nav-tabs::before { inset-inline-start: 1.25rem; }
+.vt-rail-sub > li > .vt-nav-tabs > li > .vt-nav-row:has(> a[aria-current])::after,
+.vt-fly-list > li > .vt-nav-tabs > li > .vt-nav-row:has(> a[aria-current])::after { inset-inline-start: -.22rem; }
+.vt-nav-tabs > li > .vt-nav-row > a { padding-inline-start: 1rem; }
+.vt-nav-tabs > li > .vt-nav-tabs { padding-inline-start: .875rem; }
+.vt-nav-tabs > li > .vt-nav-tabs::before { inset-inline-start: .5rem; }
+.vt-nav-row > a[aria-current] svg, .vt-has-kids:has([aria-current]) > .vt-nav-row > a > svg { color: var(--accent-text); }
+.vt-nav-row:has(>a[aria-current]), .vt-has-kids:not(.vt-open):has([aria-current]) > .vt-nav-row { background: var(--accent-soft); }
+.vt-has-kids:not(.vt-open):has([aria-current]) > .vt-nav-row > a { color: var(--accent-text); font-weight: 600; }
+.vt-nav-tabs .vt-nav-row:has(>a[aria-current]):not(:hover) { background: transparent; }
+.vt-rail-list > .vt-rail-item.is-active:not(.is-expanded) > .vt-rail-link { background: var(--accent-soft); }
+.vt-nav-row:hover .vt-nav-expand { color: var(--text); }
+.vt-nav-row:has(>a[aria-current]):hover { background: var(--s3); }
+/* Leave a gap beside the guide without shrinking the hover height. */
+.vt-nav-tabs .vt-nav-row { isolation: isolate; }
+.vt-nav-tabs .vt-nav-row:hover, .vt-nav-tabs .vt-nav-row:has(>a[aria-current]):hover { background: transparent; }
+.vt-nav-tabs .vt-nav-row::before {
+	content: ""; position: absolute; z-index: -1; pointer-events: none;
+	inset-block: 0; inset-inline: .3125rem 0; border-radius: var(--r);
+	background: var(--s3); opacity: 0;
+}
+.vt-nav-tabs .vt-nav-row:hover::before { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+	.vt-nav-tabs .vt-nav-row::before { transition: opacity .12s; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.vt-nav-row > a > svg { transition: none; }
+}
 
 /* flyout */
 .vt-flyout {
@@ -697,37 +818,109 @@ a.vt-crumb:hover { color: var(--text); }
 }
 #vt-look[data-vt-update]:is(:hover, [aria-expanded="true"])::after { box-shadow: 0 0 0 .125rem var(--s3); }
 
-/* Appearance (menu-vantage.js), under the gear button: each
-   setting a native radio group drawn as segments, like the page tabs */
+/* Appearance stays anchored under the gear as the selected page changes. */
 .vt-appearance {
-	position: fixed; z-index: 1100;
-	display: flex; flex-direction: column; gap: var(--sp-4);
-	width: max-content; max-width: calc(100vw - 1rem); padding: var(--sp-4);
-	overflow-y: auto; overscroll-behavior: contain;
-	border: 1px solid var(--line-2); border-radius: var(--r-lg);
+	position: fixed; z-index: 1100; container-type: inline-size;
+	display: flex; flex-direction: column;
+	width: 20rem; max-width: calc(100vw - 1rem);
+	overflow-y: auto; overscroll-behavior: contain; scroll-padding-block-start: 3.5rem;
+	border: 1px solid var(--line-2); border-radius: var(--r-xl);
 	background: var(--s2); box-shadow: var(--shadow-pop);
 }
 .vt-appearance[hidden] { display: none; }
+.vt-appearance:lang(fa) { direction: rtl; text-align: start; }
+.vt-pref-tabs {
+	position: sticky; top: 0; z-index: 1; flex: none;
+	display: flex; gap: .375rem; padding-inline: .875rem;
+	background: var(--s2); border-bottom: 1px solid var(--line);
+}
+.vt-pref-tab, .vt-pref-info, .vt-pref-switch {
+	position: relative; display: inline-flex; align-items: center; justify-content: center;
+	background: transparent; color: var(--text-2); font: inherit;
+	margin: 0; padding: 0; border: 0; cursor: pointer;
+}
+.vt-pref-tab {
+	flex: auto; min-width: 0; gap: .375rem; min-height: max(44px, 3rem);
+	font-weight: 500; padding: .5rem .25rem;
+}
+.vt-pref-tab > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.vt-pref-tab > span::after {
+	content: attr(data-text) / ""; visibility: hidden; height: 0;
+	font-weight: 600; overflow: hidden; pointer-events: none; user-select: none;
+}
+.vt-pref-tab:hover, .vt-pref-info:hover { color: var(--accent-text); }
+.vt-pref-tab[aria-selected="true"] { color: var(--text); font-weight: 600; }
+.vt-pref-tab[aria-selected="true"] svg { color: var(--accent-text); }
+.vt-pref-tab[aria-selected="true"]::after {
+	content: ""; position: absolute; inset: auto 0 -1px; height: .125rem;
+	border-radius: 1px; background: var(--accent-line);
+}
+.vt-pref-tab[data-vt-update]::before {
+	content: ""; position: absolute; top: .5rem; right: 0;
+	background: var(--info); width: .375rem; height: .375rem; border-radius: 50%;
+}
+.vt-pref-tab:focus-visible { outline-offset: -.25rem; }
+.vt-pref-tab svg, .vt-pref-info svg {
+	flex: none; fill: none; stroke: currentColor;
+	stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+}
+.vt-pref-pane {
+	display: flex; flex: none; flex-direction: column;
+	gap: 1.0625rem; padding: 1rem 1.125rem 1.125rem;
+}
 .vt-appear-set { min-width: 0; margin: 0; padding: 0; border: 0; }
-/* where the picks are kept, when not for every browser */
-.vt-appear-note { max-width: 32ch; margin: 0; color: var(--text-3); font-size: var(--fs-sm); line-height: 1.4; }
+.vt-appear-set > legend {
+	display: flex; align-items: center; gap: .375rem;
+	max-width: 100%; margin: 0 0 .4375rem; padding: 0;
+	color: var(--text); font-weight: 600; line-height: 1.4;
+}
+.vt-pref-info {
+	flex: none; width: 1.625rem; height: 1.625rem; margin-block: -.25rem;
+	margin-inline-start: -.3125rem; color: var(--text-3);
+}
+.vt-pref-binary > legend { width: 100%; margin: 0; border-top: 1px solid var(--line); padding-top: 1rem; }
+.vt-pref-switch {
+	width: 100%; text-align: start; color: var(--text);
+	justify-content: space-between; gap: .75rem;
+}
+.vt-pref-switch::after { content: ""; position: absolute; inset: -.375rem 0; }
+.vt-pref-switch span {
+	flex: none; display: flex; align-items: center; padding: .1875rem;
+	width: 2.25rem; height: 1.25rem; border-radius: 999px;
+	background: var(--text-3);
+}
+.vt-pref-switch span::before {
+	content: ""; width: .875rem; height: .875rem; border-radius: 50%;
+	background: var(--s2); box-shadow: var(--v-shadow);
+}
+.vt-pref-switch[aria-checked="true"] span { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.vt-pref-switch[aria-checked="true"] span::before { transform: translateX(1rem); background: var(--accent-ink); box-shadow: none; }
+.vt-pref-switch:is(:dir(rtl), :lang(fa))[aria-checked="true"] span::before { transform: translateX(-1rem); }
+.vt-appear-note { margin: 0; color: var(--text-3); font-size: var(--fs-sm); line-height: 1.55; }
 .vt-appear-note[hidden] { display: none; }
-/* the browser's own text size, whatever the Text size makes of the page's (menu-vantage.js, syncTextNote) */
+.vt-appearance > .vt-appear-note { flex: none; margin: 0 1.125rem 1rem; }
+.vt-appear-set > .vt-appear-note, .vt-pref-binary > .vt-appear-check { margin-top: .625rem; }
+/* Compare with the browser's own text size, before scaling the page. */
 .vt-text-probe { position: absolute; visibility: hidden; font-size: medium; }
-/* the daily check's line of help, under its options */
-.vt-appear-set > .vt-appear-note { margin-top: .375rem; }
-.vt-appear-ver { margin: 0; color: var(--text-3); font-size: var(--fs-micro); }
-.vt-appear-num { font-family: var(--mono); }
+.vt-appear-ver {
+	display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+	margin: 0; color: var(--text); font-size: var(--fs-sm);
+}
+.vt-appear-num { direction: ltr; font-size: var(--fs-md); font-weight: 600; }
 .vt-appear-check { margin: 0; padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: .125rem; }
+.vt-appear-ver > .vt-appear-check {
+	min-height: var(--ctl-h); padding: 0 .625rem; font-weight: 600;
+	color: var(--text); background: var(--s1); border-radius: var(--r);
+	border: 1px solid var(--line-2); text-decoration: none;
+}
+.vt-appear-ver > .vt-appear-check:hover { background: var(--s3); }
 .vt-appear-check[aria-disabled="true"] { color: var(--text-3); cursor: default; text-decoration: none; }
-.vt-appear-update { display: block; margin-top: .25rem; color: var(--text-2); }
+.vt-appear-update { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; color: var(--text-2); }
 .vt-appear-update[hidden] { display: none; }
 .vt-appear-actions { display: block; margin-top: .1875rem; }
 .vt-copy-probe { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.vt-appear-set > legend { margin: 0 0 .375rem; padding: 0; color: var(--text-3); font-size: var(--fs-micro); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .vt-appear-track {
-	/* every option one column of the same width, the widest label's: the
-	   panel is as wide as the row that needs most */
+	/* Equal segments, with room for translated labels to wrap. */
 	display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
 	background: var(--seg-bg); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -737,17 +930,49 @@ a.vt-crumb:hover { color: var(--text); }
 	min-height: var(--ctl-h); padding: 0 .375rem;
 	border: .1875rem solid transparent; background-clip: padding-box;
 	border-radius: calc(var(--r) + .1875rem);
-	color: var(--text-2); font-weight: 500; white-space: nowrap;
+	color: var(--text-2); font-weight: 500; text-align: center; overflow-wrap: anywhere;
 	cursor: pointer;
 }
 /* each label as wide as it is bold, picked: a pick changes no width */
-.vt-appear-opt > span { display: inline-flex; flex-direction: column; align-items: center; }
+.vt-appear-opt > span { min-width: 0; display: inline-flex; flex-direction: column; align-items: center; }
 .vt-appear-opt > span::after { content: attr(data-text) / ""; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; user-select: none; }
 .vt-appear-opt:hover { color: var(--text); }
 .vt-appear-opt > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 .vt-appear-opt:has(> input:checked) { background-color: var(--seg-on); color: var(--accent-text); font-weight: 600; box-shadow: var(--seg-on-ring); }
 .vt-appear-opt:has(> input:focus-visible) { outline: .125rem solid var(--focus); outline-offset: -1px; }
 .vt-appear-opt svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Use the panel's own width, including large text and long translations. */
+@container (width < 19rem) {
+	.vt-pref-tab svg { display: none; }
+	.vt-pref-pane { padding: .9rem .65rem; }
+	.vt-pref-tabs { gap: 0; padding-inline: .25rem; }
+	.vt-appear-opt { padding-inline: .125rem; gap: .125rem; }
+}
+@container (width < 16rem) {
+	.vt-pref-tab, .vt-appear-opt { font-size: var(--fs-sm); }
+	.vt-appear-opt svg { display: none; }
+}
+/* A pinned tab strip could cover the entire panel on a short screen. */
+@media (max-height: 360px) {
+	.vt-appearance { scroll-padding-block-start: 0; }
+	.vt-pref-tabs { position: static; }
+}
+@media (pointer: coarse) {
+	.vt-pref-switch { min-height: max(44px, 2.75rem); }
+	.vt-pref-binary > legend { padding-top: .5rem; }
+	.vt-pref-info { width: max(44px, 2.75rem); height: max(44px, 2.75rem); margin-block: -.75rem; }
+	.vt-appear-set:has(.vt-pref-info) > legend { margin-bottom: 1rem; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	html:not([data-vt-power="low"]) .vt-pref-switch span::before { transition: transform .14s ease-out; }
+}
+@media (forced-colors: active) {
+	.vt-pref-tab[aria-selected="true"]::after { background: Highlight; }
+	.vt-pref-switch span { border: 1px solid ButtonText; }
+	.vt-pref-switch span::before { background: ButtonText; }
+	.vt-pref-switch[aria-checked="true"] span::before { background: Highlight; }
+}
 
 .vt-host {
 	display: inline-flex; align-items: center; gap: .375rem;
@@ -955,6 +1180,97 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	display: flex; align-items: center; justify-content: center; gap: var(--sp-3);
 	min-height: 40vh;
 	color: var(--text-3);
+}
+
+/* Let the frame account for the header, tabs, phone bar and footer.
+   LuCI swaps its spinner at startup, so the status lives beside #view. */
+.vt-frame:has(> .vt-main > #view > .spinning:first-child) { min-height: 100dvh; }
+.vt-main:has(> #view > .spinning:first-child):has(> .vt-view-loading) {
+	display: flex; flex-direction: column;
+}
+.vt-view-loading {
+	display: none; flex: 1 0 auto; align-items: center; justify-content: center; gap: var(--sp-3);
+	color: var(--text-2); font-size: var(--fs-lg); font-weight: 500;
+}
+#view:has(> div[class="spinning"]:only-child, > div[class="spinning"]:first-child + script:last-child) ~ .vt-view-loading { display: flex; }
+#view:has(~ .vt-view-loading) > div[class="spinning"]:first-child:is(:only-child, :has(+ script:last-child)) { display: none; }
+.vt-view-loading > .spinning { display: flex; }
+.vt-view-loading > .spinning::before { width: 2rem; height: 2rem; border-width: .25rem; margin: 0; }
+
+/* Keep one accessible loading message. The shapes occupy the remaining
+   space without adding a scrollbar or presenting invented readings. */
+.vt-skeleton { display: none; }
+@media (forced-colors: none) {
+	.vt-view-loading:has(+ .vt-skeleton) {
+		position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+	}
+	.vt-view-loading:has(+ .vt-skeleton) > .spinning { display: none; }
+	#view:has(> div[class="spinning"]:only-child, > div[class="spinning"]:first-child + script:last-child) ~ .vt-skeleton {
+		display: flex; flex-direction: column; flex: 1 1 0; gap: var(--sp-4);
+		container-type: size; overflow: hidden; pointer-events: none;
+		--sk-fill: color-mix(in srgb, var(--text-3) 16%, var(--s1));
+		mask-image: linear-gradient(black calc(100% - 2rem), transparent);
+	}
+}
+.vt-skeleton > * { flex: none; }
+.vt-sk-card {
+	background: var(--s1); border: 1px solid var(--line); border-radius: var(--r-lg);
+	box-shadow: var(--v-shadow);
+}
+:where(.vt-skeleton) :is(.vt-sk-title, .vt-sk-row, .vt-sk-meter, .vt-sk-heading, span)::before,
+:where(.vt-skeleton) :is(.vt-sk-title, .vt-sk-row, .vt-sk-meter, .vt-sk-heading, span)::after {
+	content: ""; display: block; height: .625rem; background: var(--sk-fill); border-radius: var(--r-sm);
+}
+.vt-sk-title, .vt-sk-row {
+	display: flex; align-items: center; justify-content: space-between;
+	padding-inline: var(--card-px); height: 3.5rem;
+}
+.vt-sk-title::before { width: 5.25rem; height: .875rem; }
+.vt-sk-title::after { width: 3rem; height: 1.375rem; }
+.vt-sk-row {
+	display: grid; grid-template-columns: 1fr 2fr; height: max(44px, 2.75rem); border-top: 1px solid var(--line);
+}
+.vt-sk-row::before { width: min(60%, 5rem); }
+.vt-sk-row::after { width: min(76%, 11rem); }
+.vt-sk-row:nth-child(3n)::after { width: min(92%, 18rem); }
+.vt-sk-row:nth-child(3n+1)::after { width: min(58%, 7rem); }
+.vt-sk-meter { border-top: 1px solid var(--line); padding: 1.375rem var(--card-px); height: 7rem; }
+.vt-sk-meter::before { width: 24%; height: 1rem; margin-bottom: 1rem; }
+.vt-sk-meter::after { width: 100%; height: .875rem; }
+.vt-sk-heading { display: flex; align-items: center; gap: .875rem; height: 2.875rem; }
+.vt-sk-heading::before { flex: none; width: 2.375rem; height: 2.375rem; border-radius: 50%; }
+.vt-sk-heading span { width: min(60%, 14rem); }
+.vt-sk-heading span::before { width: 82%; height: 1rem; margin-bottom: .5rem; }
+.vt-sk-heading::after { width: min(20%, 5rem); height: 1.5rem; margin-inline-start: auto; }
+.vt-sk-metrics, .vt-sk-tiles {
+	display: grid; gap: .625rem; grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.vt-sk-metrics .vt-sk-card { height: 6.5rem; padding: .75rem; }
+.vt-sk-metrics span::before { width: 40%; margin-bottom: .625rem; }
+.vt-sk-metrics span::after { width: 72%; height: 1rem; }
+.vt-sk-metrics .vt-sk-card:nth-child(even) span::after { width: 55%; }
+.vt-sk-map { height: 18rem; }
+.vt-sk-map .vt-sk-title::after { display: none; }
+.vt-sk-path {
+	display: flex; align-items: center; justify-content: space-between; margin: 3.5rem auto 0;
+	width: 90%; background: linear-gradient(var(--line),var(--line)) center / 100% 1px no-repeat;
+}
+.vt-sk-path span {
+	width: 26%; padding: 1rem .75rem; border-radius: var(--r); border: 1px solid var(--line);
+	background: var(--s2);
+}
+.vt-sk-path span::before { width: 50%; margin-bottom: .625rem; }
+.vt-sk-path span::after { width: 85%; }
+.vt-sk-tiles { gap: var(--sp-4); grid-template-columns: 2fr 1fr; }
+@container (width >= 43.75rem) { .vt-sk-metrics { grid-template-columns: repeat(3, 1fr); } }
+@container (width >= 68.75rem) { .vt-sk-metrics { grid-template-columns: repeat(6, 1fr); } }
+@container (width < 32rem) {
+	.vt-sk-metrics .vt-sk-card { height: 5.75rem; }
+	.vt-sk-tiles { grid-template-columns: 1fr; }
+	.vt-sk-path span { width: 30%; padding: .75rem .5rem; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	html:not([data-vt-power="low"]) .vt-skeleton { animation: vt-load-in .14s ease-out .18s backwards; }
 }
 
 /* page = title block + a stack of cards. Cards carry a full-bleed header
@@ -1987,6 +2303,32 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 /* the selected segment carries the signal (text and ring): white on the
    grey track alone was hard to pick out; hover keeps it */
 .cbi-tabmenu > li.cbi-tab > a, .cbi-tabmenu > li.cbi-tab > a:hover, .vt-pagetabs > .vt-tab[aria-current] { background-color: var(--seg-on); color: var(--accent-text); font-weight: 600; box-shadow: var(--seg-on-ring); }
+/* Keep the moving ring below every label. The native active styles
+   take over again on finish or a change to reduced motion. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	:is(.cbi-tabmenu, .vt-pagetabs, .vt-appear-track).vt-tab-moving { position: relative; isolation: isolate; }
+	:is(.cbi-tabmenu, .vt-pagetabs, .vt-appear-track).vt-tab-moving::before {
+		content: ""; position: absolute; z-index: -1; pointer-events: none;
+		background-color: var(--seg-on); box-shadow: var(--seg-on-ring); border-radius: var(--r);
+	}
+	.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a,
+	.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a:hover,
+	.vt-pagetabs.vt-tab-moving > .vt-tab[aria-current],
+	.vt-appear-track.vt-tab-moving > .vt-appear-opt:has(> input:checked) { background-color: transparent; box-shadow: none; }
+
+	/* LuCI can replace the initial spinner in a single frame. Keep it
+	   accessible throughout, and let slower requests show progress. */
+	#view > .spinning:first-child, .vt-view-loading { animation: vt-load-in .1s ease-out .18s backwards; }
+	.vt-tabs[hidden] + .vt-main #view:not(:has(> .spinning:first-child)) { animation: vt-load-in .18s ease-out; }
+	html:not([data-vt-power="low"]) .vt-pref-pane,
+	html:not([data-vt-power="low"]) #vt-tabs + .vt-main:has(> .vt-skeleton) #view:not(:has(> .spinning:first-child)),
+	.vt-tabs:not([hidden]) + .vt-main #view:not(:has(> .spinning:first-child)),
+	.cbi-tabmenu.vt-tab-moving + [data-initialized] > [data-tab-active="true"] {
+		animation: vt-pane-in .14s ease-out;
+	}
+}
+@keyframes vt-load-in { from { opacity: 0; } }
+@keyframes vt-pane-in { from { opacity: .65; } to { opacity: 1; } }
 .cbi-tabmenu > li[data-errors] > a::after {
 	content: attr(data-errors);
 	display: inline-flex; align-items: center; justify-content: center;
@@ -3841,6 +4183,35 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
    dialog and left the ↳ alone on its line */
 #modal_overlay ul.deps li > span { white-space: normal; overflow-wrap: anywhere; }
 #modal_overlay ul.deps li > span > .label { white-space: nowrap; }
+
+/* Let the old navigation cover the brief gap while LuCI rebuilds the
+   menu. No snapshot of the view, dashboard, forms or dialogs. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	html:not([data-vt-power="low"]) .vt-rail { view-transition-name: vt-rail; }
+	html:not([data-vt-power="low"]) .vt-topbar { view-transition-name: vt-topbar; }
+	::view-transition-group(vt-rail), ::view-transition-group(vt-topbar),
+	::view-transition-new(vt-rail), ::view-transition-new(vt-topbar) {
+		animation: none; mix-blend-mode: normal;
+	}
+	::view-transition-old(vt-rail), ::view-transition-old(vt-topbar) {
+		z-index: 1; mix-blend-mode: normal;
+		animation: vt-shell-out .1s ease-in .12s both;
+	}
+}
+@keyframes vt-shell-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Low power leaves LuCI's working indicators and transition events alone. */
+html[data-vt-power="low"] :is(.vt-rail, .vt-flyout) *,
+html[data-vt-power="low"] .vt-nav-tabs .vt-nav-row::before,
+html[data-vt-power="low"] .vt-crumb-switch > svg { transition: none; }
+html[data-vt-power="low"] .vt-flyout,
+html[data-vt-power="low"] #vt-tabs + .vt-main #view,
+html[data-vt-power="low"] .cbi-tabmenu.vt-tab-moving + [data-initialized] > [data-tab-active="true"] {
+	animation: none;
+}
+/* Keep the short wait for a slow response, skip the fade. */
+html[data-vt-power="low"] #view > .spinning:first-child,
+html[data-vt-power="low"] .vt-view-loading { animation-duration: 0s; }
 
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after {

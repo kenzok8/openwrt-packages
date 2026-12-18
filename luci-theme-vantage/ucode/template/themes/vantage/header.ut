@@ -137,6 +137,13 @@
 	if (rail === 'pinned') r.setAttribute('data-rail', 'pinned');
 })(document.documentElement);
 </script>
+{% if (authed && !blank_page): %}
+{# Both ends of a transition must have a signed-in shell. #}
+<style media="(prefers-reduced-motion: no-preference) and (forced-colors: none)">
+@view-transition { navigation: auto; }
+:root { view-transition-name: none; }
+</style>
+{% endif %}
 <link rel="stylesheet" href="{{ media }}/vantage.css">
 <link rel="stylesheet" href="{{ media }}/icons.css">
 <script src="{{ media }}/text.js"></script>
@@ -178,16 +185,14 @@
 {% endif %}
 			<nav class="vt-crumbs" id="vt-crumbs" aria-label="{{ entityencode(_('Breadcrumb', 'vantage-theme'), true) }}"><span class="vt-crumb vt-crumb-current">{{ entityencode(page_title ?? 'LuCI', true) }}</span></nav>
 			<div class="vt-top-actions">
-{% if (authed): %}
-				<button type="button" class="vt-search" id="vt-search-btn" aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="{{ entityencode(_('Search pages'), true) }}">
-					<svg class="vt-svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-					<span class="vt-search-label">{{ entityencode(_('Search pages'), true) }}</span>
-					<kbd class="vt-kbd">Ctrl K</kbd>
-				</button>
-{% endif %}
 				<div id="indicators" class="vt-indicators" aria-live="polite"></div>
 {% if (authed): %}
 				<a class="vt-host" id="vt-host" href="{{ dispatcher.build_url('admin/status/overview') }}" hidden></a>
+				<button type="button" class="vt-search" id="vt-search-btn" aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="{{ entityencode(_('Search', 'vantage-theme'), true) }}">
+					<svg class="vt-svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+					<span class="vt-search-label">{{ entityencode(_('Search', 'vantage-theme'), true) }}</span>
+					<kbd class="vt-kbd">Ctrl K</kbd>
+				</button>
 				<button type="button" class="vt-icon-btn" id="vt-theme" aria-label="{{ entityencode(_('Colour theme'), true) }}" title="{{ entityencode(_('Colour theme'), true) }}">
 					<svg class="vt-svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="vt-fill"/></svg>
 				</button>

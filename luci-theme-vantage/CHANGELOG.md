@@ -9,10 +9,42 @@ packages are listed at
 
 ## Unreleased
 
+- **Navigation.** Click a category to open or close it. Click the arrow
+  beside a page for its subpages and LuCI tabs. In the expanded sidebar,
+  use the star to pin a page and × to remove it. Pins stay in this browser.
+  Submenus have the same row height as their parents. Stars and arrows
+  line up at the edge. The × appears on hover or keyboard focus and stays
+  visible on touch. Backup/Firmware has a shorter sidebar label.
+  An expanded destination stays open when you follow a link. A spinner
+  holds the arrow's place until LuCI confirms the available tabs.
+  On supporting browsers the rail and top bar stay visible between pages.
+- **Appearance.** Open the gear for Display, Dashboard and Updates.
+  Dashboard appears when you have access to it. Its Client rates help
+  opens on demand. The daily update check stays off by default and
+  applies only to this browser.
+- **Tabs.** The selection glides between page and form tabs, Appearance
+  options and client filters. Panels stay legible while switching.
+  Quick page loads skip the spinner. On slower loads, Dashboard and
+  Status Overview show placeholders for their cards and rows. Other
+  views show a larger ring and Loading centred in the content area.
+  Reduced motion and Low-power router keep the switch instant.
+- **More device icons** (#304). Pick from 35 device icons and 36 port
+  icons, including NAS, smart plugs, network switches and appliances.
+  The picker shows each icon's name. Automatic guesses are unchanged.
 - **Multi-WAN route weights** (#270, #292). WAN cards show the kernel's
   relative IPv4 weights when each next hop matches one active uplink.
   A failed lookup or an ambiguous match hides the weights. Vendor
   policy settings and measured traffic shares may differ.
+- **WAN failover.** When a secondary line takes over while the dashboard
+  is open, it keeps showing its own address even if its name lacks “wan”.
+  A new page with only one route still uses the normal gateway rules.
+- **Paired AP diagnostics** (#307, #309). The Clients list and drawer
+  flag a Wi-Fi 4 link observed in both directions on a Wi-Fi 6 or 7
+  radio. The drawer shows sent, retry and failure counts, channel
+  width and radio transmit power when available.
+  The failure rate contributes to the experience score when both counts
+  are known. Update the dashboard and the access points add-on on the
+  router, and the add-on on each AP you want to test.
 
 ## 1.3.9 - 2026-12-17
 
