@@ -284,9 +284,10 @@ var METHODS = {
 		]);
 		h.lines = extra.map(function(x) {
 			var ln = { id: x.iface, kicker: span('vt-node-name'), title: span('vt-node-title vt-sens') };
+			ln.weight = E('span', { 'class': 'vt-node-tag', 'hidden': '' });
 			ln.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-gw vt-node-line', 'data-vt-tip': 'sens', 'click': function() { self.openDrawer('uplink', ln.id); } }, [
 				E('span', { 'class': 'vt-node-ico' }, [ icon('globe') ]),
-				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-kicker' }, [ ln.kicker ]), ln.title ])
+				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-kicker vt-node-kicker-tag' }, [ ln.kicker, ln.weight ]), ln.title ])
 			]);
 			ln.link = linkLabel(ln);
 			return ln;
@@ -499,7 +500,8 @@ var METHODS = {
 		txt(h.tunProto, tun && tun.proto ? tun.proto : '');
 		setTitle(h.tunnel, tun ? _('Traffic to the internet goes through %s, a tunnel over this line').format(tun.iface) +
 			(tunR ? ' · ↓ ' + fmt.bits(tunR.rx) + ' · ↑ ' + fmt.bits(tunR.tx) : '') : '');
-		if (h.gwTag) txt(h.gwTag, tun ? _('default route via %s').format(tun.iface) : _('default route'));
+		if (h.gwTag) txt(h.gwTag, tun ? _('default route via %s').format(tun.iface) :
+			up && up.routeWeight ? _('IPv4 weight %d').format(up.routeWeight) : _('default route'));
 
 		txt(h.apKicker, m.wired ? _('This device') : _('This access point'));
 		txt(h.apTitle, d.model);
@@ -522,6 +524,8 @@ var METHODS = {
 			setTitle(ln.el, [ x.iface, link.dev, link.speed ? model.speedLabel(link.speed) : null, addr && x.gateway ? _('Gateway %s').format(x.gateway) : null ].filter(Boolean).join(' · '));
 			setClass(ln.el, 'vt-node vt-node-gw vt-node-line' + (x.carrier === false ? ' vt-node-off' : ''));
 			txt(ln.kicker, x.iface);
+			if (ln.weight.hidden !== !x.routeWeight) ln.weight.hidden = !x.routeWeight;
+			txt(ln.weight, x.routeWeight ? _('IPv4 weight %d').format(x.routeWeight) : '');
 			txt(ln.title, addr || x.gateway || x.l3dev);
 			paintLinkLabel(ln, x, r);
 			ln.active = !!(r && r.rx + r.tx > 50e3);

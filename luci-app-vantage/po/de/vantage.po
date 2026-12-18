@@ -1205,6 +1205,10 @@ msgstr "IP-Adressen"
 msgid "IPv4"
 msgstr "IPv4"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "IPv4 weight %d"
+msgstr "IPv4-Gewicht %d"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IPv6"
 msgstr "IPv6"

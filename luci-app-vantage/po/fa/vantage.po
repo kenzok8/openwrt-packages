@@ -1206,6 +1206,10 @@ msgstr "نشانی‌های IP"
 msgid "IPv4"
 msgstr "IPv4"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "IPv4 weight %d"
+msgstr "وزن IPv4 برابر %d"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IPv6"
 msgstr "IPv6"

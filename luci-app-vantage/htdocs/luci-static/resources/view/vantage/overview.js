@@ -1308,9 +1308,14 @@ return view.extend(Object.assign({
 			   shows from the next one */
 			var switches = record(wiredReply.switches) ? wiredReply.switches : {}, switchDevs = Object.keys(switches);
 			var swState = self.swState || (self.swState = Object.create(null));
-			/* Keep the last routing reply when the call cannot answer. The
-			   initial switch read and the model use the same routes. */
-			var routes = r[8] && Array.isArray(r[8].routes) ? (self.kernelRoutes = r[8].routes) : (self.kernelRoutes || null);
+			/* Keep the route for ranking through a failed lookup, but only
+			   a current kernel answer can supply multipath weights. */
+			var routes = r[8] && Array.isArray(r[8].routes) ? r[8].routes : null;
+			if (routes) {
+				self.kernelRoutes = routes.map(function(x) {
+					return x && x.multipath ? { family: x.family, dev: x.dev, metric: x.metric } : x;
+				});
+			} else routes = self.kernelRoutes || null;
 			/* Only our hosts and uplinks need a switch reading. Before the
 			   first model, use this poll's uplinks so the read can start now. */
 			var neigh = Array.isArray(wiredReply.neighbours) ? wiredReply.neighbours : [], own = (self.m && self.m.routedDevs) || [];

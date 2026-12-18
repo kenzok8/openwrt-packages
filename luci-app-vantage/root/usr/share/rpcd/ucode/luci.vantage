@@ -62,6 +62,8 @@
 //              For each family whose answer is a unicast default route in
 //              the main table: its family (4 or 6), the device it leaves by
 //              (null over several next hops) and its metric; no gateways.
+//              IPv4 multipath also gives the devices and weights of
+//              a complete set of two to five next hops.
 //              netifd lists the routes it asked for; of two with the same
 //              metric the kernel keeps the one added last. routes is null
 //              when a lookup could not be sent. One lookup a family, so
@@ -1154,6 +1156,23 @@ function neighbours() {
 	return out;
 }
 
+// Main line plus at most four others (model.MAX_LINES). A partial set
+// would give the wrong ratio. The weight is the kernel's byte plus one.
+function route_hops(hops) {
+	if (type(hops) != 'array' || length(hops) < 2 || length(hops) > 5)
+		return null;
+
+	let out = [], seen = {};
+	for (let hop in hops) {
+		let dev = type(hop) == 'object' ? netdev(hop.dev) : null;
+		if (!dev || index(dev, "\x00") >= 0 || seen[dev] || type(hop.weight) != 'int' || hop.weight < 1 || hop.weight > 256)
+			return null;
+		seen[dev] = true;
+		push(out, { dev, weight: hop.weight });
+	}
+	return out;
+}
+
 // [ { family, dev, metric } ] for the families whose lookup answers with
 // a unicast default route in the main table (no dst), IPv4 then IPv6; dev
 // null over several next hops (multipath, no single oif). null when a
@@ -1174,6 +1193,11 @@ function routes() {
 		let m = r.priority ?? 0;
 
 		push(out, { family: (q.family == rtnl.const.AF_INET) ? 4 : 6, dev: netdev(r.oif), metric: (type(m) == 'int' && m >= 0) ? m : 0 });
+		if (r.family == rtnl.const.AF_INET && r.oif == null) {
+			let hops = route_hops(r.multipath);
+			if (hops)
+				out[length(out) - 1].multipath = hops;
+		}
 	}
 
 	return out;

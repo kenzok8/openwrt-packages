@@ -276,6 +276,27 @@ function absorb(x, g) {
 	x.ifaces = g.members.map(function(i) { return i.interface; });
 	return x;
 }
+/* Weights belong to the L3 devices in one IPv4 default, never to the
+   physical ports we take counters from. Suppress the whole set if any
+   participant is missing or down. */
+function routeWeights(lines, kernel) {
+	if (lines.length < 2 || !kernel || lines[0].tunnel) return;
+	var routes = kernel.filter(function(r) { return r && r.family === 4; });
+	if (routes.length !== 1 || routes[0].dev !== null) return;
+	var hops = arr(routes[0].multipath), weights = Object.create(null);
+	if (hops.length < 2 || hops.length > lines.length) return;
+	for (var i = 0; i < hops.length; i++) {
+		var h = hops[i];
+		if (!h || typeof h.dev !== 'string' || !h.dev || weights[h.dev] ||
+		    !finite(h.weight) || h.weight < 1 || h.weight > 256 || h.weight % 1) return;
+		var matches = lines.filter(function(x) { return x.l3dev === h.dev; });
+		if (matches.length !== 1 || !matches[0].up || matches[0].carrier === false) return;
+		weights[h.dev] = h.weight;
+	}
+	if (!weights[lines[0].l3dev]) return;
+	lines.forEach(function(x) { if (weights[x.l3dev]) x.routeWeight = weights[x.l3dev]; });
+}
+
 /* the IPv6 prefixes delegated to an interface (netifd's ipv6-prefix), as
    text, each once; only what reads as one: hex groups and colons, a
    whole prefix length. A line has its own and its other interfaces'
@@ -1773,6 +1794,7 @@ return baseclass.extend({
 			var mac = macOf(hop, l3);
 			return mac ? linePort(mac, l3) : null;
 		}, kernel).slice(0, MAX_LINES))) : [];
+		routeWeights(uplinks, kernel);
 		uplinks.forEach(function(u) {
 			u.minus = self.lineVlans(u, devs, raw.ifaces);
 			u.chip = self.lineChip(u, raw.switches);

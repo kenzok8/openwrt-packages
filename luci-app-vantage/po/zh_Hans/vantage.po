@@ -1188,6 +1188,10 @@ msgstr "IP 地址"
 msgid "IPv4"
 msgstr "IPv4"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "IPv4 weight %d"
+msgstr "IPv4 权重 %d"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IPv6"
 msgstr "IPv6"
