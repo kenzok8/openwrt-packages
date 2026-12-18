@@ -622,10 +622,9 @@ function moved(error) {
 // 1.5 kB (128 KiB of "{}," took 66 MB). So the text may open at most
 // MAX_OPEN objects and arrays and hold at most MAX_COMMAS commas, counted
 // as bytes wherever they stand, in a string too. The fullest report an
-// access point can make has 949 and 6676 since each station carries its
-// link (#155) and each port the switch's counters (#156), and its free
-// text (16 SSIDs, its name and model) could add 639 to either; the
-// counts leave room for a field more. 2048 objects take json() about as
+// access point can make has 950 and 7524 including 64 own addresses,
+// 16 radio modes and three counts per station. Its free text can add
+// 639 to either (8163 commas). 2048 objects take json() about as
 // much memory as that fullest report does (some 2.5 MB).
 const MAX_OPEN = 2048;
 const MAX_COMMAS = 8192;
@@ -640,6 +639,27 @@ function parseable(text) {
 
 function int_in(v, lo, hi) {
 	return (type(v) == 'int' && v >= lo && v <= hi) ? v : null;
+}
+
+// Keep power independent of mode. A real 0 dBm survives both checks.
+function radio_mode(v, power) {
+	let dbm = int_in(power, -128, 127);
+	let radio = str(v) && length(v) <= 8 && match(v, /^(NOHT|HT(20|40[-+]?)|(VHT|HE|EHT)(20|40|80|80[+]80|160)|EHT320)$/)
+		? { htmode: v } : {};
+
+	if (dbm != null)
+		radio.txpower = dbm;
+
+	return radio;
+}
+
+// iwinfo supplies independent unsigned 32-bit counters, including real zeroes.
+function frame_counts(packets, retries, failed, dry) {
+	let p = int_in(packets, 0, 0xffffffff), r = int_in(retries, 0, 0xffffffff), f = int_in(failed, 0, 0xffffffff);
+	// A driver without station statistics can fill every field with zero.
+	if ((p == null && r == null && f == null) || (dry && !p && !r && !f))
+		return {};
+	return { tx_packets: p, tx_retries: r, tx_failed: f };
 }
 
 // a station's link (the report's phy()), checked field by field
@@ -746,7 +766,7 @@ function normalize(r) {
 
 		ifs[i] = true;
 		push(out.ssids, { ifname: i, bssid: mac(s.bssid), ssid: text(s.ssid, 32),
-			freq: int_in(s.freq, 1, 100000), channel: int_in(s.channel, 1, 255) });
+			freq: int_in(s.freq, 1, 100000), channel: int_in(s.channel, 1, 255), ...radio_mode(s.htmode, s.txpower) });
 	}
 
 	for (let s in ((type(r.stations) == 'array') ? r.stations : [])) {
@@ -765,7 +785,8 @@ function normalize(r) {
 			rx_rate: int_in(s.rx_rate, 1, 100000000), tx_rate: int_in(s.tx_rate, 1, 100000000),
 			rx_bytes: int_in(s.rx_bytes, 0, MAX_BYTES), tx_bytes: int_in(s.tx_bytes, 0, MAX_BYTES),
 			connected: int_in(s.connected, 0, 0x7fffffff),
-			rx_phy: phy(s.rx_phy), tx_phy: phy(s.tx_phy)
+			rx_phy: phy(s.rx_phy), tx_phy: phy(s.tx_phy),
+			...frame_counts(s.tx_packets, s.tx_retries, s.tx_failed)
 		});
 	}
 
@@ -842,11 +863,16 @@ function view(r, prev, dt) {
 
 	return {
 		name: r.name, model: r.model, uptime: r.uptime, mac: r.mac, macs: r.macs,
-		ssids: map(r.ssids, (x) => ({ ifname: x.ifname, bssid: x.bssid, ssid: x.ssid, freq: primary_freq(x), channel: x.channel, band: band(primary_freq(x)) })),
+		ssids: map(r.ssids, (x) => ({
+			ifname: x.ifname, bssid: x.bssid, ssid: x.ssid, freq: primary_freq(x),
+			channel: x.channel, band: band(primary_freq(x)), ...radio_mode(x.htmode, x.txpower)
+		})),
 		stations: map(r.stations, (x) => ({
 			mac: x.mac, ifname: x.ifname, signal: x.signal, rxRate: x.rx_rate, txRate: x.tx_rate,
 			rx: rate(x.rx_bytes, pst[x.mac]?.rx_bytes, dt), tx: rate(x.tx_bytes, pst[x.mac]?.tx_bytes, dt),
-			connected: x.connected, rxPhy: x.rx_phy, txPhy: x.tx_phy
+			connected: x.connected, rxPhy: x.rx_phy, txPhy: x.tx_phy,
+			...(x.tx_packets != null || x.tx_retries != null || x.tx_failed != null
+				? { txPackets: x.tx_packets, txRetries: x.tx_retries, txFailed: x.tx_failed } : {})
 		})),
 		// a port's traffic is its host's only when the host has it alone
 		wired: map(r.wired, (x) => {
@@ -857,4 +883,4 @@ function view(r, prev, dt) {
 	};
 }
 
-export { MAX_APS, MAX_ROUTERS, MAX_CODE, COMMENT, key, name, name_of, id, addr, mac, net, port, router_code, ap_code, parse_router, parse_ap, auth_line, parse_auth_line, forced_listener, aps, network_of, net_of, network_named, find_addrs, next_addr, own_file, fetch_error, state, moved, band, parseable, normalize, view };
+export { MAX_APS, MAX_ROUTERS, MAX_CODE, COMMENT, key, name, name_of, id, addr, mac, net, port, router_code, ap_code, parse_router, parse_ap, auth_line, parse_auth_line, forced_listener, aps, network_of, net_of, network_named, find_addrs, next_addr, own_file, fetch_error, state, moved, band, parseable, radio_mode, frame_counts, normalize, view };

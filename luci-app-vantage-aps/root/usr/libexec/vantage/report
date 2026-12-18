@@ -16,8 +16,9 @@
 // would run that there, and the router is to see that something is wrong.
 //
 //   { v: 1, name, model, uptime, mac, macs: [ mac ],
-//     ssids:    [ { ifname, bssid, ssid, freq, channel } ],
-//     stations: [ { mac, ifname, signal, rx_rate, tx_rate, rx_bytes, tx_bytes, connected } ],
+//     ssids:    [ { ifname, bssid, ssid, freq, channel[, htmode, txpower] } ],
+//     stations: [ { mac, ifname, signal, rx_rate, tx_rate, rx_bytes, tx_bytes, connected,
+//                    rx_phy, tx_phy[, tx_packets, tx_retries, tx_failed] } ],
 //     ports:    { <port>: { speed, rx_bytes, tx_bytes, hosts[, hw_rx_bytes, hw_tx_bytes] } },
 //     wired:    [ { mac, port } ] }
 //
@@ -271,7 +272,8 @@ for (let dev in ((type(devs) == 'array') ? devs : [])) {
 		continue;
 
 	push(ssids, { ifname: dev, bssid: norm_mac(i.bssid), ssid: text(i.ssid, 32),
-		freq: int_in(i.frequency, 1, 100000), channel: int_in(i.channel, 1, 255) });
+		freq: int_in(i.frequency, 1, 100000), channel: int_in(i.channel, 1, 255),
+		...vaps.radio_mode(i.htmode, i.txpower) });
 	push(asked, { dev, ifname: dev });
 }
 
@@ -354,7 +356,8 @@ for (let q in asked) {
 			rx_rate: int_in(s.rx?.rate, 1, 100000000), tx_rate: int_in(s.tx?.rate, 1, 100000000),
 			rx_bytes: rb, tx_bytes: tb,
 			connected: int_in(s.connected_time, 0, 0x7fffffff),
-			rx_phy: phy(s.rx), tx_phy: phy(s.tx)
+			rx_phy: phy(s.rx), tx_phy: phy(s.tx),
+			...vaps.frame_counts(s.tx?.packets, s.tx?.retries, s.tx?.failed, dry)
 		};
 
 		if (!had) {
