@@ -233,6 +233,10 @@ msgstr "%s 接受所有连接"
 msgid "%s ago"
 msgstr "%s 前"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s allows traffic into %s"
+msgstr "%s 允许流量进入 %s"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%s at %s; below %s roaming and throughput suffer"
 msgstr "%s（%s）；低于 %s 时漫游和吞吐量会受影响"
@@ -628,10 +632,6 @@ msgstr "任意区域"
 msgid "Anything on the internet can reach that network. Remove the forwarding unless you mean it."
 msgstr "互联网上的任何主机都能访问该网络。除非有意如此，请删除此转发。"
 
-#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
-msgid "Anything on the internet can reach the router itself. Set this zone's Input to reject."
-msgstr "互联网上的任何主机都能访问路由器本身。请将此区域的入站数据设为拒绝。"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "自动"
@@ -737,6 +737,10 @@ msgstr "信道带宽"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Channel —"
 msgstr "信道 —"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Check which devices can reach the source zone before allowing traffic between these zones."
+msgstr "允许这些区域之间的流量之前，请检查哪些设备可以访问源区域。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgctxt "vantage"
@@ -1279,6 +1283,10 @@ msgctxt "vantage"
 msgid "Input"
 msgstr "入站数据"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Input on %s is set to accept"
+msgstr "%s 的入站策略设为接受"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Interface"
@@ -1296,6 +1304,10 @@ msgstr "接口"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Internet"
 msgstr "互联网"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Internet exposure is uncertain"
+msgstr "无法确定能否从互联网访问"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Internet-facing: %s"
@@ -2389,8 +2401,12 @@ msgid "The bridges have learned so many addresses that listing them here would s
 msgstr "网桥学习到的地址过多，在此列出会加重本设备的负担。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
-msgid "The default Input policy applies there and accepts, so anything on the internet can reach the router itself. Add it to the wan zone or set Input to reject in General Settings."
-msgstr "该处适用默认入站数据策略且为接受，因此互联网上的任何主机都能访问路由器本身。请将其加入 wan 区域，或在基本设置中将入站数据设为拒绝。"
+msgid "The default Forward policy allows traffic between networks. Check which networks can reach each other."
+msgstr "默认转发策略允许网络之间的流量。请检查哪些网络可以互相访问。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "The default Input policy accepts incoming connections here. Changing the zone or policy can block access to LuCI and SSH."
+msgstr "默认入站策略在此处接受入站连接。更改区域或策略可能会阻止对 LuCI 和 SSH 的访问。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "The device could not write /etc/config/vantage."
@@ -2409,8 +2425,8 @@ msgid "The firewall lets any address on the internet reach %s. Limit the rule to
 msgstr "防火墙允许互联网上的任何地址访问 %s。请将此规则限制为你使用的地址。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
-msgid "The interface list could not be read, and the default Input policy accepts: an uplink in no zone would be open. Set Input to reject in General Settings."
-msgstr "无法读取接口列表，且默认入站数据策略为接受：不属于任何区域的上行接口将会开放。请在基本设置中将入站数据设为拒绝。"
+msgid "The interface list could not be read. An uplink in no zone would accept incoming connections. Check how you reach LuCI and SSH before changing the default Input policy."
+msgstr "无法读取接口列表。未分配到区域的上行接口会接受入站连接。更改默认入站策略之前，请检查您通过什么方式访问 LuCI 和 SSH。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "The name the device announces (WPS)"
@@ -2423,6 +2439,10 @@ msgstr "唯一已测客户端高于 %s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "The only measured client"
 msgstr "唯一已测客户端"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "The router accepts incoming connections from this zone by default. Restricting Input can block LuCI and SSH if you use this zone to manage the router."
+msgstr "路由器默认接受来自此区域的入站连接。如果您通过此区域管理路由器，限制入站流量可能会阻止对 LuCI 和 SSH 的访问。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "The router this device sends its traffic to"
@@ -2473,6 +2493,10 @@ msgstr "本机运行正常"
 msgid "This device reports no radios"
 msgstr "此设备未报告任何射频"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "This device uses a gateway on %s. Masquerading alone does not show what can reach it. Check the upstream firewall for both IPv4 and IPv6."
+msgstr "此设备使用 %s 区域中的网关。仅凭地址伪装无法判断谁能访问此设备。请检查上游防火墙的 IPv4 和 IPv6 设置。"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "This line has a private address (%s): another router, or the provider, translates addresses in front of this one (double NAT). Port forwards can be reached from the internet only where that one passes them on."
 msgstr "此线路使用私有地址（%s）：在本设备之前还有另一台路由器或运营商在做地址转换（双重 NAT）。只有对方放行时，才能从互联网访问端口转发。"
@@ -2500,6 +2524,10 @@ msgstr "当前未报告此端口。"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "This radio is not reported any more."
 msgstr "驱动不再报告此射频。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "This rule allows access to %s from any source address in its zone. Check who can reach that zone."
+msgstr "此规则允许从源区域中的任意地址访问 %s。请检查谁能访问该区域。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "This setup is beyond what this overview checks"

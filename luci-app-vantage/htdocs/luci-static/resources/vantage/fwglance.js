@@ -41,7 +41,9 @@
    come in over an IPv4 uplink's device without this seeing an IPv6
    uplink there (a prefix routed to the lan), so a rule of the other
    family from such a zone is listed and warned about all the same.
-   Some setups depend on what fw4 does at run time in ways this does not
+   Masquerading on a side router's only LAN leaves reachability
+   uncertain (see sharedLan). Some setups depend on what fw4 does at
+   run time in ways this does not
    follow: a zone with covered subnets (it takes some source addresses,
    on any device when it names none), several zones that can take
    traffic on an internet device (the first in config order wins; device
@@ -348,6 +350,38 @@ function global6(a) {
 }
 
 function l3(i) { return i.l3_device != null ? i.l3_device : i.device; }
+
+/* A side router may masquerade on the same LAN used to manage it.
+   Require a private, on-link gateway and one active device, counting
+   aliases on the same bridge once. Return the interface with that route. */
+function sharedLan(dump) {
+	var dev = null, via = null;
+	for (var i = 0; i < dump.length; i++) {
+		var net = dump[i];
+		if (!net || !net.up) continue;
+		var current = l3(net);
+		if (current === 'lo') continue;
+		if (!net.interface || WAN.test(net.interface) || !current || (dev && current !== dev)) return null;
+		dev = current;
+		var addrs = net['ipv4-address'] || [];
+		if (!Array.isArray(addrs) || addrs.some(function(a) {
+			return !a || !ipBytes(a.address) || !private4(a.address);
+		})) return null;
+		if (!routes(net, '0.0.0.0')) continue;
+		if (!net.route.every(function(r) {
+			if (!r || r.target !== '0.0.0.0' || +r.mask !== 0) return true;
+			var hop = ipBytes(r.nexthop);
+			if (!hop || hop.length !== 4 || hop[0] === 169 || !private4(r.nexthop)) return false;
+			return addrs.some(function(a) {
+				var b = ipBytes(a.address), bits = +a.mask;
+				return bits > 0 && bits <= 31 && bits % 1 === 0 && cmpBytes(b, hop) !== 0 &&
+					cmpBytes(masked(b, bits), masked(hop, bits)) === 0;
+			});
+		})) return null;
+		via = net.interface;
+	}
+	return via;
+}
 
 /* network.interface dump -> { name: { up, uplink, uplink4, route6,
    device, zone, addrs, ips } }, null when there is none. As fw4 reads
@@ -661,6 +695,14 @@ return baseclass.extend({
 			if (!complex.some(function(c) { return c.why === why && ((c.name === name && c.other === (other || null)) || (c.name === other && c.other === name)); }))
 				complex.push({ why: why, name: name, other: other || null });
 		};
+		/* Keep checking potential openings. This device cannot see
+		   what the upstream router lets through (#321). */
+		var lan = routed && ifs && !ups.length && !outside.length && sharedLan(dump);
+		if (lan) internet.forEach(function(z) {
+			if (z.masq && (z.name === 'lan' || z.networks.indexOf('lan') >= 0) &&
+			    !WAN.test(z.name) && !z.networks.some(function(n) { return WAN.test(n); }) && covers(z, lan))
+				addComplex('upstream', z.name);
+		});
 		/* covered subnets on an internet zone, or on a zone that names no
 		   device and so takes those addresses on every one */
 		zones.forEach(function(z) { if (z.subnet && (z.internet || !z.pos.length)) addComplex('subnet', z.name); });

@@ -193,9 +193,10 @@ return view.extend({
 				this.head('err', _('Could not read the firewall configuration'),
 					_('This page cannot tell what is open. Reload it; if that does not help, check the firewall pages.'))
 			]) ]);
+		var upstream = fw.complex.filter(function(c) { return c.why === 'upstream'; }).map(function(c) { return c.name; });
 		return E('div', { 'class': appClass() }, [
 			E('div', { 'class': 'vt-body' }, [
-				this.renderHead(fw),
+				this.renderHead(fw, upstream),
 				fw.warnings.length ? E('div', { 'class': 'vt-fg-warns', 'role': 'list', 'aria-label': _('Warnings', 'vantage') }, fw.warnings.map(this.renderWarning)) : '',
 				/* a setup it does not follow: what it would warn about, as
 				   cautions to check */
@@ -203,11 +204,12 @@ return view.extend({
 					var c = {};
 					for (var k in w) c[k] = w[k];
 					c.level = 'warn';
+					c.upstream = upstream.length > 0;
 					return this.renderWarning(c);
 				}, this)) : '',
 				E('div', { 'class': 'vt-fg-grid' }, [
 					(fw.routed && !fw.complex.length) ? this.renderOpen(fw) : '',
-					this.renderZones(fw),
+					this.renderZones(fw, upstream),
 					(fw.off.length || fw.ignored.length) ? this.renderOff(fw) : ''
 				])
 			])
@@ -224,10 +226,17 @@ return view.extend({
 		]);
 	},
 
-	renderHead: function(fw) {
+	renderHead: function(fw, upstream) {
 		var head, sub, n = fw.open.length + fw.forwards.length;
 		var facing = fw.internet.concat(fw.outside.map(function(o) { return o.family ? _('%s (IPv%d)').format(o.name, o.family) : o.name; })).join(', ');
-		if (fw.complex.length) {
+		if (upstream.length) {
+			head = _('Internet exposure is uncertain');
+			sub = _('This device uses a gateway on %s. Masquerading alone does not show what can reach it. Check the upstream firewall for both IPv4 and IPv6.').format(upstream.join(', '));
+			var other = fw.complex.filter(function(c) { return c.why !== 'upstream'; });
+			if (other.length)
+				sub += ' ' + _('What is open depends on how firewall4 handles %s, which this page does not follow. Check the firewall pages.').format(other.map(complexWhy).join('; '));
+		}
+		else if (fw.complex.length) {
 			head = _('This setup is beyond what this overview checks');
 			/* an IPv6 default route this cannot place is no matter of how
 			   fw4 reads the config: where another router sits in front
@@ -261,31 +270,33 @@ return view.extend({
 	renderWarning: function(w) {
 		var title, reason, tab = 'zones';
 		if (w.code === 'input-accept') {
-			title = _('%s accepts every connection').format(w.zone);
-			reason = _('Anything on the internet can reach the router itself. Set this zone\'s Input to reject.');
+			title = w.upstream ? _('Input on %s is set to accept').format(w.zone) : _('%s accepts every connection').format(w.zone);
+			reason = _('The router accepts incoming connections from this zone by default. Restricting Input can block LuCI and SSH if you use this zone to manage the router.');
 		}
 		else if (w.code === 'forward-into') {
 			title = _('%s is forwarded into %s').format(w.zone === '*' ? _('Any zone') : w.zone, zoneName(w.dest));
-			reason = _('Anything on the internet can reach that network. Remove the forwarding unless you mean it.');
+			reason = w.upstream ? _('Check which devices can reach the source zone before allowing traffic between these zones.')
+				: _('Anything on the internet can reach that network. Remove the forwarding unless you mean it.');
 		}
 		else if (w.code === 'default-forward') {
 			title = _('Forwarding is accepted by default');
-			reason = _('Traffic from the internet that no forwarding covers still reaches your other networks. Set Forward to reject in General Settings.');
+			reason = w.upstream ? _('The default Forward policy allows traffic between networks. Check which networks can reach each other.')
+				: _('Traffic from the internet that no forwarding covers still reaches your other networks. Set Forward to reject in General Settings.');
 		}
 		else if (w.code === 'outside-input') {
 			title = _('%s is in no zone and accepts every connection').format(w.family ? _('%s (IPv%d)').format(w.iface, w.family) : w.iface);
-			reason = _('The default Input policy applies there and accepts, so anything on the internet can reach the router itself. Add it to the wan zone or set Input to reject in General Settings.');
+			reason = _('The default Input policy accepts incoming connections here. Changing the zone or policy can block access to LuCI and SSH.');
 		}
 		else if (w.code === 'uplinks-unknown') {
 			title = _('The uplinks could not be checked');
-			reason = _('The interface list could not be read, and the default Input policy accepts: an uplink in no zone would be open. Set Input to reject in General Settings.');
+			reason = _('The interface list could not be read. An uplink in no zone would accept incoming connections. Check how you reach LuCI and SSH before changing the default Input policy.');
 		}
 		else if (w.code === 'defaults-invalid') {
 			title = _('The firewall cannot load these settings');
 			reason = _('Option %s in General Settings has a value firewall4 refuses, so it loads no new rules: what is open is unknown.').format(w.option);
 		}
 		else if (w.code === 'rule-into') {
-			title = _('%s lets the internet into %s').format(w.name || _('Unnamed rule', 'vantage'), zoneName(w.dest));
+			title = (w.upstream ? _('%s allows traffic into %s') : _('%s lets the internet into %s')).format(w.name || _('Unnamed rule', 'vantage'), zoneName(w.dest));
 			reason = _('It accepts every port from any address, like a zone forwarding. Limit it to the ports and addresses you need.');
 			tab = 'rules';
 		}
@@ -297,8 +308,9 @@ return view.extend({
 			tab = 'forwards';
 		}
 		else {
-			title = _('Router admin open: %s').format(w.name || w.ports);
-			reason = _('The firewall lets any address on the internet reach %s. Limit the rule to the addresses you use.').format(adminServices(w.admin));
+			title = (w.upstream ? _('%s may open the router\'s admin') : _('Router admin open: %s')).format(w.name || w.ports);
+			reason = (w.upstream ? _('This rule allows access to %s from any source address in its zone. Check who can reach that zone.')
+				: _('The firewall lets any address on the internet reach %s. Limit the rule to the addresses you use.')).format(adminServices(w.admin));
 			tab = w.kind === 'redirect' ? 'forwards' : 'rules';
 		}
 		return E('a', { 'class': 'vt-chip vt-chip-' + w.level, 'role': 'listitem', 'href': page(tab) }, [
@@ -372,7 +384,7 @@ return view.extend({
 		return this.tile('globe', _('Open from the internet'), page('rules'), _('Traffic Rules', 'vantage'), body);
 	},
 
-	renderZones: function(fw) {
+	renderZones: function(fw, upstream) {
 		var fallback = fw.defaults.forward === 'ACCEPT';
 		/* where a zone forwards: its forwardings, and with an accepting
 		   default policy every other zone */
@@ -393,7 +405,7 @@ return view.extend({
 			]);
 		};
 		var rows = fw.zones.map(function(z) {
-			return zone(z.name, z.internet, z.input, z.to, z.networks.length ? _('Networks: %s').format(z.networks.join(', ')) : '');
+			return zone(z.name, z.internet && upstream.indexOf(z.name) < 0, z.input, z.to, z.networks.length ? _('Networks: %s').format(z.networks.join(', ')) : '');
 		}).concat(fw.outside.map(function(o) {
 			return zone(o.family ? _('%s (IPv%d)').format(o.name, o.family) : o.name, true, fw.defaults.input, fw.anyTo,
 				o.family ? _('This address family is in no zone: the default policies apply.') : _('In no zone: the default policies apply.'));

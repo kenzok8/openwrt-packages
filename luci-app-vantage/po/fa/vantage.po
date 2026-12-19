@@ -246,6 +246,10 @@ msgstr "%s هر اتصالی را می‌پذیرد"
 msgid "%s ago"
 msgstr "%s پیش"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s allows traffic into %s"
+msgstr "%s ترافیک ورودی به %s را مجاز می‌کند"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%s at %s; below %s roaming and throughput suffer"
 msgstr "%s در %s؛ زیر %s رومینگ و گذردهی افت می‌کند"
@@ -645,10 +649,6 @@ msgstr "هر ناحیه"
 msgid "Anything on the internet can reach that network. Remove the forwarding unless you mean it."
 msgstr "هرچیزی در اینترنت می‌تواند به آن شبکه برسد. مگر آنکه خواسته باشید، این هدایت را بردارید."
 
-#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
-msgid "Anything on the internet can reach the router itself. Set this zone's Input to reject."
-msgstr "هرچیزی در اینترنت می‌تواند به خودِ روتر برسد. ورودی این ناحیه را روی رد بگذارید."
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "خودکار"
@@ -755,6 +755,10 @@ msgstr "پهنای کانال"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Channel —"
 msgstr "کانال —"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Check which devices can reach the source zone before allowing traffic between these zones."
+msgstr "پیش از مجاز کردن ترافیک بین این ناحیه‌ها، بررسی کنید کدام دستگاه‌ها به ناحیهٔ مبدأ دسترسی دارند."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgctxt "vantage"
@@ -1297,6 +1301,10 @@ msgctxt "vantage"
 msgid "Input"
 msgstr "ورودی"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Input on %s is set to accept"
+msgstr "سیاست ورودی در %s روی پذیرش تنظیم شده است"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Interface"
@@ -1314,6 +1322,10 @@ msgstr "واسط‌ها"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Internet"
 msgstr "اینترنت"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Internet exposure is uncertain"
+msgstr "وضعیت دسترسی از اینترنت نامشخص است"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Internet-facing: %s"
@@ -2411,8 +2423,12 @@ msgid "The bridges have learned so many addresses that listing them here would s
 msgstr "پل‌ها چندان نشانی‌ای آموخته‌اند که فهرست کردنشان اینجا به این دستگاه فشار می‌آورد."
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
-msgid "The default Input policy applies there and accepts, so anything on the internet can reach the router itself. Add it to the wan zone or set Input to reject in General Settings."
-msgstr "سیاست پیش‌فرض ورودی آنجا اعمال می‌شود و می‌پذیرد، پس هرچیزی در اینترنت می‌تواند به خودِ روتر برسد. آن را به ناحیه‌ی wan بیفزایید یا ورودی را در تنظیمات عمومی روی رد بگذارید."
+msgid "The default Forward policy allows traffic between networks. Check which networks can reach each other."
+msgstr "سیاست پیش‌فرض هدایت، ترافیک بین شبکه‌ها را مجاز می‌کند. بررسی کنید کدام شبکه‌ها به یکدیگر دسترسی دارند."
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "The default Input policy accepts incoming connections here. Changing the zone or policy can block access to LuCI and SSH."
+msgstr "سیاست پیش‌فرض ورودی در اینجا اتصال‌های ورودی را می‌پذیرد. تغییر ناحیه یا سیاست می‌تواند دسترسی به LuCI و SSH را مسدود کند."
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "The device could not write /etc/config/vantage."
@@ -2431,8 +2447,8 @@ msgid "The firewall lets any address on the internet reach %s. Limit the rule to
 msgstr "دیوار آتش می‌گذارد هر نشانی‌ای در اینترنت به %s برسد. قاعده را به نشانی‌هایی که به کار می‌برید محدود کنید."
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
-msgid "The interface list could not be read, and the default Input policy accepts: an uplink in no zone would be open. Set Input to reject in General Settings."
-msgstr "فهرست واسط‌ها خوانده نشد و سیاست پیش‌فرض ورودی می‌پذیرد: خط اینترنتی که در هیچ ناحیه‌ای نباشد باز می‌ماند. ورودی را در تنظیمات عمومی روی رد بگذارید."
+msgid "The interface list could not be read. An uplink in no zone would accept incoming connections. Check how you reach LuCI and SSH before changing the default Input policy."
+msgstr "خواندن فهرست رابط‌ها ممکن نشد. پیوند بالادستی بدون ناحیه اتصال‌های ورودی را می‌پذیرد. پیش از تغییر سیاست پیش‌فرض ورودی، نحوهٔ دسترسی به LuCI و SSH را بررسی کنید."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "The name the device announces (WPS)"
@@ -2445,6 +2461,10 @@ msgstr "تنها کارخواه سنجیده‌شده بالای %s است"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "The only measured client"
 msgstr "تنها کارخواه سنجیده‌شده"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "The router accepts incoming connections from this zone by default. Restricting Input can block LuCI and SSH if you use this zone to manage the router."
+msgstr "روتر به‌طور پیش‌فرض اتصال‌های ورودی از این ناحیه را می‌پذیرد. اگر روتر را از طریق این ناحیه مدیریت می‌کنید، محدود کردن ورودی می‌تواند دسترسی به LuCI و SSH را مسدود کند."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "The router this device sends its traffic to"
@@ -2495,6 +2515,10 @@ msgstr "این دستگاه سالم به نظر می‌رسد"
 msgid "This device reports no radios"
 msgstr "این دستگاه رادیویی گزارش نمی‌کند"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "This device uses a gateway on %s. Masquerading alone does not show what can reach it. Check the upstream firewall for both IPv4 and IPv6."
+msgstr "این دستگاه از دروازه‌ای در ناحیهٔ %s استفاده می‌کند. فعال بودن Masquerading به‌تنهایی نشان نمی‌دهد چه کسی به این دستگاه دسترسی دارد. دیوار آتش بالادستی را برای IPv4 و IPv6 بررسی کنید."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "This line has a private address (%s): another router, or the provider, translates addresses in front of this one (double NAT). Port forwards can be reached from the internet only where that one passes them on."
 msgstr "این خط نشانی خصوصی دارد (%s): روتری دیگر یا فراهم‌کننده پیش از آن نشانی‌ها را ترجمه می‌کند (NAT دوگانه). هدایت‌های پورت فقط جایی از اینترنت در دسترس‌اند که آن یکی عبورشان دهد."
@@ -2522,6 +2546,10 @@ msgstr "این پورت هم‌اکنون گزارش نمی‌شود."
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "This radio is not reported any more."
 msgstr "این رادیو دیگر گزارش نمی‌شود."
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "This rule allows access to %s from any source address in its zone. Check who can reach that zone."
+msgstr "این قاعده دسترسی به %s را از هر نشانی مبدأ در ناحیهٔ خود مجاز می‌کند. بررسی کنید چه کسی به آن ناحیه دسترسی دارد."
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "This setup is beyond what this overview checks"
