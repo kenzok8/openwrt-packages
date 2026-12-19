@@ -14,16 +14,18 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
-#define MAOFAN_STUN_VER "1.3.0"
+#define MAOFAN_STUN_VER "1.3.1"
 #define STUN_MAGIC_COOKIE 0x2112A442u
 #define STUN_BINDING_REQ  0x0001u
 #define STUN_BINDING_RESP 0x0101u
@@ -422,6 +424,224 @@ static int stun_request(int fd, uint32_t dest_ip, uint16_t dest_port,
 	return 0;
 }
 
+static int is_safe_ifname(const char *s) {
+	if (!s || !s[0]) return 0;
+	size_t n = 0;
+	for (const char *p = s; *p; p++, n++) {
+		unsigned char c = (unsigned char)*p;
+		int ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+		         (c >= '0' && c <= '9') || c == '_' || c == '.' || c == ':' || c == '-';
+		if (!ok || n >= 32) return 0;
+	}
+	return n > 0;
+}
+
+typedef struct {
+	volatile sig_atomic_t active; /* 0=none, 1=nft, 2=iptables input_wan_rule, 3=iptables INPUT */
+	char handle[32];
+	char wan_dev[36];
+	char wan_ip[INET_ADDRSTRLEN];
+	char port_str[8];
+} pinhole_t;
+
+static pinhole_t g_pinhole;
+
+static int run_prog_capture(char *const argv[], char *out, size_t out_sz) {
+	int pfd[2] = { -1, -1 };
+	if (out && out_sz > 0) {
+		out[0] = '\0';
+		if (pipe(pfd) < 0) return -1;
+	}
+	pid_t pid = fork();
+	if (pid < 0) {
+		if (pfd[0] >= 0) close(pfd[0]);
+		if (pfd[1] >= 0) close(pfd[1]);
+		return -1;
+	}
+	if (pid == 0) {
+		int devnull = open("/dev/null", O_RDWR);
+		if (devnull >= 0) {
+			dup2(devnull, STDIN_FILENO);
+			dup2(devnull, STDERR_FILENO);
+			if (pfd[1] < 0) dup2(devnull, STDOUT_FILENO);
+			if (devnull > 2) close(devnull);
+		}
+		if (pfd[1] >= 0) {
+			close(pfd[0]);
+			dup2(pfd[1], STDOUT_FILENO);
+			close(pfd[1]);
+		}
+		execvp(argv[0], argv);
+		_exit(127);
+	}
+	if (pfd[1] >= 0) close(pfd[1]);
+	if (pfd[0] >= 0) {
+		size_t used = 0;
+		while (used + 1 < out_sz) {
+			ssize_t r = read(pfd[0], out + used, out_sz - 1 - used);
+			if (r < 0) {
+				if (errno == EINTR) continue;
+				break;
+			}
+			if (r == 0) break;
+			used += (size_t)r;
+		}
+		out[used] = '\0';
+		close(pfd[0]);
+	}
+	int status = 0;
+	while (waitpid(pid, &status, 0) < 0) {
+		if (errno != EINTR) return -1;
+	}
+	return (WIFEXITED(status) && WEXITSTATUS(status) == 0) ? 0 : -1;
+}
+
+static void pinhole_close(void) {
+	int mode = (int)g_pinhole.active;
+	if (!mode) return;
+	g_pinhole.active = 0;
+
+	if (mode == 1 && g_pinhole.handle[0]) {
+		char *argv[] = {
+			"nft", "delete", "rule", "inet", "fw4", "input",
+			"handle", g_pinhole.handle, NULL
+		};
+		(void)run_prog_capture(argv, NULL, 0);
+	} else if (mode == 2 || mode == 3) {
+		char *argv[16];
+		int n = 0;
+		argv[n++] = "iptables";
+		argv[n++] = "-w";
+		argv[n++] = "2";
+		argv[n++] = "-D";
+		argv[n++] = (mode == 2) ? "input_wan_rule" : "INPUT";
+		if (g_pinhole.wan_dev[0]) {
+			argv[n++] = "-i";
+			argv[n++] = g_pinhole.wan_dev;
+		}
+		if (g_pinhole.wan_ip[0]) {
+			argv[n++] = "-d";
+			argv[n++] = g_pinhole.wan_ip;
+		}
+		argv[n++] = "-p";
+		argv[n++] = "udp";
+		argv[n++] = "--dport";
+		argv[n++] = g_pinhole.port_str;
+		argv[n++] = "-j";
+		argv[n++] = "ACCEPT";
+		argv[n] = NULL;
+		(void)run_prog_capture(argv, NULL, 0);
+	}
+}
+
+static void pinhole_on_signal(int sig) {
+	pinhole_close();
+	_exit(128 + sig);
+}
+
+/*
+ * Open a single ephemeral UDP port in OpenWrt's fw4 input chain (or iptables
+ * fallback) solely for Socket B's 1-3s RFC 5780 filtering test (#62), so
+ * changed-IP / changed-port replies from the STUN server are not rejected by
+ * default wan input=REJECT under CGNAT or double-NAT setups.
+ */
+static void pinhole_open(const char *wan_dev, const char *wan_ip, uint16_t local_port) {
+	if (!local_port || g_pinhole.active) return;
+
+	g_pinhole.handle[0] = '\0';
+	g_pinhole.wan_dev[0] = '\0';
+	g_pinhole.wan_ip[0] = '\0';
+	snprintf(g_pinhole.port_str, sizeof(g_pinhole.port_str), "%u", (unsigned)local_port);
+
+	char dev_quoted[40];
+	int has_dev = is_safe_ifname(wan_dev);
+	if (has_dev) {
+		snprintf(g_pinhole.wan_dev, sizeof(g_pinhole.wan_dev), "%s", wan_dev);
+		snprintf(dev_quoted, sizeof(dev_quoted), "\"%s\"", wan_dev);
+	}
+	struct in_addr tmp_in;
+	int has_ip = (wan_ip && wan_ip[0] && inet_pton(AF_INET, wan_ip, &tmp_in) == 1);
+	if (has_ip) {
+		snprintf(g_pinhole.wan_ip, sizeof(g_pinhole.wan_ip), "%s", wan_ip);
+	}
+
+	/* 1. Try OpenWrt fw4 (nftables) */
+	char *nft_argv[20];
+	int n = 0;
+	nft_argv[n++] = "nft";
+	nft_argv[n++] = "-e";
+	nft_argv[n++] = "-a";
+	nft_argv[n++] = "insert";
+	nft_argv[n++] = "rule";
+	nft_argv[n++] = "inet";
+	nft_argv[n++] = "fw4";
+	nft_argv[n++] = "input";
+	if (has_dev) {
+		nft_argv[n++] = "iifname";
+		nft_argv[n++] = dev_quoted;
+	}
+	if (has_ip) {
+		nft_argv[n++] = "ip";
+		nft_argv[n++] = "daddr";
+		nft_argv[n++] = g_pinhole.wan_ip;
+	}
+	nft_argv[n++] = "udp";
+	nft_argv[n++] = "dport";
+	nft_argv[n++] = g_pinhole.port_str;
+	nft_argv[n++] = "accept";
+	nft_argv[n++] = "comment";
+	nft_argv[n++] = "\"maofan-stun-tmp\"";
+	nft_argv[n] = NULL;
+
+	char out[512];
+	if (run_prog_capture(nft_argv, out, sizeof(out)) == 0) {
+		const char *hp = strstr(out, "handle ");
+		if (hp) {
+			hp += 7;
+			size_t k = 0;
+			while (*hp >= '0' && *hp <= '9' && k + 1 < sizeof(g_pinhole.handle)) {
+				g_pinhole.handle[k++] = *hp++;
+			}
+			g_pinhole.handle[k] = '\0';
+			if (k > 0) {
+				g_pinhole.active = 1;
+				return;
+			}
+		}
+	}
+
+	/* 2. Fallback for legacy fw3 (iptables) */
+	for (int try_mode = 2; try_mode <= 3; try_mode++) {
+		char *ipt_argv[18];
+		int m = 0;
+		ipt_argv[m++] = "iptables";
+		ipt_argv[m++] = "-w";
+		ipt_argv[m++] = "2";
+		ipt_argv[m++] = "-I";
+		ipt_argv[m++] = (try_mode == 2) ? "input_wan_rule" : "INPUT";
+		ipt_argv[m++] = "1";
+		if (has_dev) {
+			ipt_argv[m++] = "-i";
+			ipt_argv[m++] = g_pinhole.wan_dev;
+		}
+		if (has_ip) {
+			ipt_argv[m++] = "-d";
+			ipt_argv[m++] = g_pinhole.wan_ip;
+		}
+		ipt_argv[m++] = "-p";
+		ipt_argv[m++] = "udp";
+		ipt_argv[m++] = "--dport";
+		ipt_argv[m++] = g_pinhole.port_str;
+		ipt_argv[m++] = "-j";
+		ipt_argv[m++] = "ACCEPT";
+		ipt_argv[m] = NULL;
+		if (run_prog_capture(ipt_argv, NULL, 0) == 0) {
+			g_pinhole.active = try_mode;
+			return;
+		}
+	}
+}
+
 static void print_result(int ok, const char *server, uint16_t port,
                          const char *resolved_ip, const char *public_ip, uint16_t public_port,
                          const char *nat_type, const char *code,
@@ -557,7 +777,8 @@ int main(int argc, char **argv) {
 	}
 
 	/* Socket B: Fresh UDP port for Filtering Test (never touched OTHER-ADDRESS!) */
-	int fd_b = create_bound_udp(wan_ip, wan_dev, NULL);
+	uint16_t local_port_b = 0;
+	int fd_b = create_bound_udp(wan_ip, wan_dev, &local_port_b);
 	if (fd_b < 0) {
 		print_result(0, host, port, ip1_str, pub_str, r1.mapped.port, "unknown", "bind_failed",
 		             "无法创建过滤行为探测套接字", "无法创建过滤行为探测套接字");
@@ -573,9 +794,19 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
+	/* Open temporary single-port fw4/iptables pinhole only for filtering replies (#62) */
+	atexit(pinhole_close);
+	struct sigaction sa;
+	memset(&sa, 0, sizeof(sa));
+	sa.sa_handler = pinhole_on_signal;
+	sigaction(SIGINT, &sa, NULL);
+	sigaction(SIGTERM, &sa, NULL);
+	pinhole_open(wan_dev, wan_ip, local_port_b);
+
 	/* Filtering Test 1: CHANGE-REQUEST IP + Port (0x06) -> NAT1 Full Cone */
 	stun_resp_t rc;
 	if (stun_request(fd_b, ip1, port, 0x06, 1, ip1, port, timeout_ms, &rc)) {
+		pinhole_close();
 		close(fd_b);
 		print_result(1, host, port, ip1_str, pub_str, r1.mapped.port, "full-cone", "ok",
 		             "NAT1（全锥形）：映射一致，允许任意外部主机主动回连", NULL);
@@ -584,12 +815,14 @@ int main(int argc, char **argv) {
 
 	/* Filtering Test 2: CHANGE-REQUEST Port only (0x02) -> NAT2 Restricted vs NAT3 Port-Restricted */
 	if (stun_request(fd_b, ip1, port, 0x02, 2, ip1, port, timeout_ms, &rc)) {
+		pinhole_close();
 		close(fd_b);
 		print_result(1, host, port, ip1_str, pub_str, r1.mapped.port, "restricted", "ok",
 		             "NAT2（受限锥形）：映射一致，同 IP 换端口可回连", NULL);
 		return 0;
 	}
 
+	pinhole_close();
 	close(fd_b);
 	print_result(1, host, port, ip1_str, pub_str, r1.mapped.port, "port-restricted", "ok",
 	             "NAT3（端口受限锥形）：映射一致，仅原 IP 与原端口可回连", NULL);
