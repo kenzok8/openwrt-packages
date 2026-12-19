@@ -52,7 +52,7 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maof
 curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --no-enable
 
 # 安装指定版本
-curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --version 1.3.0
+curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --version 1.3.1
 
 # 指定自定义 GitHub 镜像前缀
 MIRROR="https://ghfast.top/" sh -c "$(curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh)"
