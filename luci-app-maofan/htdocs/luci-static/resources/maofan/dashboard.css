@@ -116,9 +116,21 @@ html[data-darkmode="true"] .mf-dashboard {
 /* Update notification modal */
 .mf-update-modal {
 	width: min(460px, 94vw);
+	max-height: calc(100vh - 32px);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.mf-update-modal .mf-modal-head,
+.mf-update-modal .mf-upd-foot {
+	flex: none;
 }
 
 .mf-upd-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
 	padding: 16px 22px 18px;
 	display: flex;
 	flex-direction: column;
@@ -134,13 +146,23 @@ html[data-darkmode="true"] .mf-dashboard {
 
 .mf-upd-notes {
 	margin: 0;
-	padding-left: 18px;
+	padding-left: 20px;
+	padding-right: 4px;
+	list-style: decimal;
+	max-height: 220px;
+	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
 	font-size: 13px;
 	line-height: 1.55;
 	color: var(--mf-ink);
+}
+
+.mf-upd-notes li::marker {
+	color: var(--mf-muted);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
 }
 
 .mf-upd-cmd-box {

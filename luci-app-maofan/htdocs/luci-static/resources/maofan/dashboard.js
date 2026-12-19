@@ -873,7 +873,7 @@ function mount(root, api) {
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-18';
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-19';
 	document.head.appendChild(css);
 	root.classList.add('mf-dashboard');
 
@@ -1051,7 +1051,7 @@ function mount(root, api) {
 
 		var verBadge = el('span', 'mf-badge-sm ok', '');
 		var dateEl = el('span', 'mf-note', '');
-		var notesList = el('ul', 'mf-upd-notes');
+		var notesList = el('ol', 'mf-upd-notes');
 
 		// Web online upgrade controls & live progress panel
 		var mirrorCheck = document.createElement('input');
@@ -1060,7 +1060,7 @@ function mount(root, api) {
 		mirrorCheck.checked = true;
 		var mirrorRow = add(el('label', 'mf-set-check-row mf-upg-mirror'), [
 			mirrorCheck,
-			el('span', '', '使用国内加速镜像（ghfast.top，失败自动切换直连）')
+			el('span', '', '使用官网 CDN 国内加速（mao.fan，失败自动切换直连）')
 		]);
 
 		var upgStageEl = el('span', 'mf-upg-stage', '');
