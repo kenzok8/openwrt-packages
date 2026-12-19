@@ -22,6 +22,8 @@
 
 * 软件不定期同步大神库更新，适合一键下载用于openwrt编译
 
+* 更新动态与踩坑记录：[X @kenzok8](https://x.com/kenzok8)
+
 
 ##### 插件每日更新下载:
 [![GitHub release (latest by date)](https://img.shields.io/github/v/release/kenzok8/compile-package?style=for-the-badge&label=插件更新下载)](https://github.com/kenzok8/compile-package/releases/latest)
