@@ -40,6 +40,9 @@ sed -i '2i src-git small https://github.com/kenzok8/small' feeds.conf.default
 git pull
 ./scripts/feeds update -a
 ./scripts/feeds install -a
+# golang 需要 1.27，替换官方 golang
+rm -rf feeds/packages/lang/golang
+git clone https://github.com/kenzok8/golang -b 1.27 feeds/packages/lang/golang
 make menuconfig
 ```
 
