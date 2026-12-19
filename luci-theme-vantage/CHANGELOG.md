@@ -7,7 +7,7 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
-## Unreleased
+## 1.4.0 - 2026-12-18
 
 - **Navigation.** Click a category to open or close it. Click the arrow
   beside a page for its subpages and LuCI tabs. In the expanded sidebar,
