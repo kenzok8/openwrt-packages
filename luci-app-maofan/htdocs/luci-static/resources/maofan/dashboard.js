@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0';
+var VERSION = '1.3.1';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -3041,9 +3041,17 @@ function mount(root, api) {
 			setText(ui.gwLatPill, latText);
 			ui.gwLatPill.title = '路由器到默认网关 ' + activeWan.gateway + ' 的 ICMP 往返延迟';
 		} else {
+			var gwMiss = activeWan && activeWan.gateway_latency_miss;
 			ui.gwLatPill.className = 'mf-badge-sm muted mf-gw-lat-pill';
-			setText(ui.gwLatPill, wanUp ? '检测中' : '—');
-			ui.gwLatPill.title = '等待首次网关延迟探测';
+			if (!wanUp)
+				setText(ui.gwLatPill, '—');
+			else if (gwMiss != null && gwMiss >= 3)
+				setText(ui.gwLatPill, '不可用');
+			else
+				setText(ui.gwLatPill, '检测中');
+			ui.gwLatPill.title = (gwMiss != null && gwMiss >= 3)
+				? '网关未响应 ICMP（可能被上游禁用）'
+				: '等待首次网关延迟探测';
 		}
 		var dnsList = ((activeWan && activeWan.dns) || []).slice(0, 2);
 		var dnsKey = dnsList.join(',');
@@ -3338,7 +3346,7 @@ function mount(root, api) {
 		}
 		var off = feat.offload || {};
 		var offLabelMap = { hw: '硬件加速', sfe: 'SFE 加速', sw: '软件卸载' };
-		var offText = off.enabled ? (offLabelMap[off.mode] || off.label || '已开启') : '已关闭';
+		var offText = off.enabled ? (off.label || offLabelMap[off.mode] || '已开启') : '已关闭';
 		var offCls = !off.enabled ? 'is-off' : (off.mode === 'hw' ? 'is-on' : 'is-warn');
 		var cca = feat.congestion || {};
 		var ccaAlgoRaw = cca.algo ? String(cca.algo).toLowerCase() : '';
@@ -3347,11 +3355,15 @@ function mount(root, api) {
 		var ccaCls = cca.enabled ? 'is-on' : (ccaAlgoRaw === 'cubic' ? 'is-info' : 'is-off');
 		var fc = feat.fullcone || {};
 		var fcOn = !!fc.enabled;
+		var fcText = fcOn ? (fc.provider === 'flowcone' ? 'FlowCone' : '已开启') : '已关闭';
+		var fcTip = fcOn
+			? (fc.provider === 'flowcone' ? 'FlowCone eBPF 全锥形 NAT 已开启' : '全锥形 NAT 已开启')
+			: '全锥形 NAT 当前已关闭';
 
 		ui.featuresWrap.replaceChildren(
-			makeFeatTile('流量加速', offText, offCls, off.mode === 'hw' ? '已开启硬件流量加速（最佳性能）' : (off.enabled ? ('当前为' + (off.label || offText) + '（软件加速，未开启硬件加速）') : '未开启硬件加速、SFE 或软件流量卸载')),
+			makeFeatTile('流量加速', offText, offCls, off.mode === 'hw' ? ('已开启' + offText + '（最佳性能）') : (off.enabled ? ('当前为' + (off.label || offText) + '（软件加速，未开启硬件加速）') : '未开启硬件加速、SFE 或软件流量卸载')),
 			makeFeatTile('拥塞控制', ccaText, ccaCls, cca.enabled ? ('已启用 ' + ccaAlgo + ' TCP 拥塞控制算法') : (ccaAlgoRaw ? ('当前使用内核默认算法 ' + ccaAlgo + '，未开启 BBR') : '未检测到 TCP 拥塞控制算法')),
-			makeFeatTile('FullCone NAT', fcOn ? '已开启' : '已关闭', fcOn ? 'is-on' : 'is-off', fcOn ? '全锥形 NAT 已开启' : '全锥形 NAT 当前已关闭')
+			makeFeatTile('FullCone NAT', fcText, fcOn ? 'is-on' : 'is-off', fcTip)
 		);
 		ui.featuresWrap.style.display = '';
 
@@ -3404,9 +3416,9 @@ function mount(root, api) {
 			}
 		} finally {
 			busy = false;
-			// #39: keep 3s refresh on fast routers, gently adapt on slower CPUs
+			// #39/#52: responsive on fast routers, gently adapt on slower CPUs
 			var elapsed = Math.max(0, Date.now() - t0);
-			var nextMs = Math.max(3000, Math.min(10000, Math.round(elapsed * 2.5)));
+			var nextMs = Math.max(4000, Math.min(12000, Math.round(elapsed * 2.5)));
 			schedule(myEpoch !== settingsEpoch ? 80 : nextMs);
 		}
 	}
