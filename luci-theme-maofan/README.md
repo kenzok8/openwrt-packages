@@ -33,10 +33,10 @@
 
 在路由器 SSH 中直接执行**一行命令**即可自动检测最新版、校验 SHA256、补齐缺失依赖、安装三件套并启用 MaoFan 主题（已安装旧版时自动无痛升级，**保留原有配置**）：
 
-### 方式一：国内加速一行安装（推荐国内直连环境）
+### 方式一：国内官方 CDN 一行安装（推荐，腾讯云 EdgeOne 加速）
 
 ```sh
-sh -c "$(curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh || wget -qO- https://ghfast.top/https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh)"
+sh -c "$(curl -fsSL https://mao.fan/openwrt/theme/install.sh || wget -qO- https://mao.fan/openwrt/theme/install.sh)"
 ```
 
 ### 方式二：GitHub 官方直连一行安装
@@ -49,16 +49,16 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maof
 
 ```sh
 # 仅安装/升级，不自动切换当前主题
-curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --no-enable
+curl -fsSL https://mao.fan/openwrt/theme/install.sh | sh -s -- --no-enable
 
 # 安装指定版本
-curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --version 1.3.1
+curl -fsSL https://mao.fan/openwrt/theme/install.sh | sh -s -- --version 1.3.1
 
-# 指定自定义 GitHub 镜像前缀
-MIRROR="https://ghfast.top/" sh -c "$(curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh)"
+# 指定自定义 GitHub 镜像前缀（可选，默认优先走 mao.fan 官方 CDN，失败自动回退 GitHub 直连）
+MIRROR="https://your-mirror.example.com/" sh -c "$(curl -fsSL https://mao.fan/openwrt/theme/install.sh)"
 
 # 一键安全卸载（自动切回 Argon / Bootstrap，不改动任何网络配置）
-curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --uninstall
+curl -fsSL https://mao.fan/openwrt/theme/install.sh | sh -s -- --uninstall
 ```
 
 ---
