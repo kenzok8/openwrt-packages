@@ -204,7 +204,6 @@ channel_url() {
 	fname="$2"
 	case "$ch" in
 		maofan)  printf '%s/%s' "$CDN_BASE" "$fname" ;;
-		ghfast)  printf 'https://ghfast.top/%s/%s' "$BASE_URL" "$fname" ;;
 		ghproxy) printf 'https://gh-proxy.com/%s/%s' "$BASE_URL" "$fname" ;;
 		direct)  printf '%s/%s' "$BASE_URL" "$fname" ;;
 		*)       return 1 ;;
@@ -214,7 +213,6 @@ channel_url() {
 channel_label() {
 	case "$1" in
 		maofan)  printf 'mao.fan CDN' ;;
-		ghfast)  printf 'ghfast.top 镜像' ;;
 		ghproxy) printf 'gh-proxy.com 镜像' ;;
 		direct)  printf 'GitHub 官方直连' ;;
 		*)       printf '%s' "$1" ;;
@@ -225,9 +223,9 @@ download_asset() {
 	fname="$1"
 	dest="$TMP_DIR/$fname"
 	if [ "$USE_MIRROR" -eq 1 ]; then
-		base_order="maofan ghfast ghproxy direct"
+		base_order="maofan ghproxy direct"
 	else
-		base_order="direct maofan ghfast ghproxy"
+		base_order="direct maofan ghproxy"
 	fi
 	order="$base_order"
 	if [ -n "$PREFERRED_CHANNEL" ]; then
