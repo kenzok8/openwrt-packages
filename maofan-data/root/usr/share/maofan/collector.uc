@@ -151,6 +151,20 @@ function run_command(cmd) {
 	return out;
 }
 
+// Guard against nlbwmon 32-bit counter wraparound on PPE/NSS hardware offload (#52)
+const U32_WRAP = 4294967296;
+function clean_u32(bytes, pkts) {
+	let b = +bytes || 0;
+	let p = +pkts || 0;
+	if (p >= U32_WRAP && b >= U32_WRAP && b < p * 40) {
+		let w = int(p / U32_WRAP);
+		b -= w * U32_WRAP;
+		if (b < 0)
+			b = b % U32_WRAP;
+	}
+	return b > 0 ? b : 0;
+}
+
 function read_nlbw_totals() {
 	let raw = run_command('/usr/libexec/maofan-run accounting 2>/dev/null');
 	if (!raw || !length(raw))
@@ -173,8 +187,8 @@ function read_nlbw_totals() {
 			continue;
 		if (!totals[mac])
 			totals[mac] = { rx: 0, tx: 0 };
-		totals[mac].rx += +row[cols.rx_bytes] || 0;
-		totals[mac].tx += +row[cols.tx_bytes] || 0;
+		totals[mac].rx += clean_u32(+row[cols.rx_bytes] || 0, +row[cols.rx_pkts] || 0);
+		totals[mac].tx += clean_u32(+row[cols.tx_bytes] || 0, +row[cols.tx_pkts] || 0);
 	}
 	return totals;
 }
@@ -687,6 +701,8 @@ function poll_conntrack_accounting(mono, now) {
 			let dt_live = mono - ct_live_prev_mono;
 			if (dt_live >= 1.0 && dt_live <= 60.0) {
 				let touched = {};
+				let ct_daily_updated = false;
+				let tk = date_key(now);
 				for (let mac, pair in step_deltas) {
 					touched[mac] = true;
 					let rx_rate = int(pair[0] / dt_live + 0.5);
@@ -699,7 +715,25 @@ function poll_conntrack_accounting(mono, now) {
 					while (length(entry.history) > DEVICE_HISTORY_POINTS)
 						shift(entry.history);
 					devices[mac] = entry;
+
+					// Per-MAC conntrack fallback for daily totals when nlbwmon is active
+					// but has no record for this client (e.g. Qualcomm NSS/ECM offload).
+					if (nlbw_available && (pair[0] > 0 || pair[1] > 0)) {
+						let nlbw_cur = prev_totals?.[mac];
+						if (!nlbw_cur || ((nlbw_cur.rx ?? 0) == 0 && (nlbw_cur.tx ?? 0) == 0)) {
+							if (!daily_days[tk])
+								daily_days[tk] = {};
+							let acc = daily_days[tk][mac] ?? [0, 0];
+							acc[0] += pair[0];
+							acc[1] += pair[1];
+							daily_days[tk][mac] = acc;
+							daily_dirty = true;
+							ct_daily_updated = true;
+						}
+					}
 				}
+				if (ct_daily_updated)
+					write_daily_ram(now);
 				// Decay active devices with zero new bytes this tick smoothly back to 0
 				for (let mac, entry in devices) {
 					if (touched[mac])
@@ -851,7 +885,7 @@ function write_history(now, mono, primary_name) {
 	}
 	let exported_lat = {};
 	for (let name, st in wan_latencies)
-		exported_lat[name] = { ms: st.ms, ip: st.ip };
+		exported_lat[name] = { ms: st.ms, ip: st.ip, miss: st.miss };
 	let payload = {
 		version: 2,
 		updated: now,
@@ -995,11 +1029,11 @@ while (running) {
 		}
 	}
 
-	// Dual-track live per-device rates: sample /proc/net/nf_conntrack every 3s (6s/9s under high load)
-	// even when nlbwmon is active, so client speeds respond in real time alongside WAN speed.
+	// Dual-track live per-device rates: scale /proc/net/nf_conntrack sampling with table size
+	// to keep idle CPU low on routers with thousands of flows (#51), while WAN rates stay 3s.
 	if (mono != null) {
 		let ct_cnt = read_num('/proc/sys/net/netfilter/nf_conntrack_count') ?? 0;
-		let ct_gap = ct_cnt > 6000 ? 9 : (ct_cnt > 3500 ? 6 : CT_LIVE_INTERVAL);
+		let ct_gap = ct_cnt > 3000 ? 15 : (ct_cnt > 800 ? 12 : (ct_cnt > 300 ? 9 : CT_LIVE_INTERVAL));
 		ct_live_interval = ct_gap;
 		if ((mono - ct_last_poll_mono) >= ct_gap) {
 			if (!length(keys(lan_ip_to_mac)))

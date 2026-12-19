@@ -105,15 +105,75 @@ function query_doh_a(domain) {
 	return null;
 }
 
+function nft_popen(cmd) {
+	let p = fs.popen(cmd, 'r');
+	if (!p)
+		return '';
+	let out = p.read(8192) ?? '';
+	p.close();
+	return out;
+}
+
+function is_safe_dev(dev) {
+	return type(dev) == 'string' && match(dev, /^[A-Za-z0-9_.:-]{1,32}$/);
+}
+
+function cleanup_stale_stun_nft() {
+	let out = nft_popen('nft -a list chain inet fw4 input 2>/dev/null');
+	if (!length(out))
+		return;
+	for (let line in split(out, '\n')) {
+		if (index(line, 'maofan-stun-tmp') < 0)
+			continue;
+		let m = match(line, /# handle ([0-9]+)/);
+		if (m)
+			nft_popen('nft delete rule inet fw4 input handle ' + m[1] + ' 2>/dev/null');
+	}
+}
+
+function add_stun_nft_pinhole(wan_dev, wan_ip, local_port) {
+	let expr = '';
+	if (is_safe_dev(wan_dev))
+		expr += 'iifname \'"' + wan_dev + '"\' ';
+	if (is_ipv4_literal(wan_ip))
+		expr += 'ip daddr ' + wan_ip + ' ';
+	if (type(local_port) == 'int' && local_port > 0 && local_port <= 65535)
+		expr += 'udp dport ' + local_port + ' ';
+	else
+		expr += 'udp dport 1024-65535 ';
+	let cmd = "nft -e -a insert rule inet fw4 input " + expr + "accept comment '\"maofan-stun-tmp\"' 2>/dev/null";
+	let out = nft_popen(cmd);
+	let m = match(out, /handle ([0-9]+)/);
+	return m ? m[1] : null;
+}
+
+function del_stun_nft_pinhole(handle) {
+	if (handle)
+		nft_popen('nft delete rule inet fw4 input handle ' + handle + ' 2>/dev/null');
+}
+
+function binary_supports_pinhole() {
+	let out = trim(nft_popen("'" + STUN_BIN + "' -V 2>/dev/null"));
+	let m = match(out, /(\d+)\.(\d+)\.(\d+)/);
+	if (!m)
+		return false;
+	let maj = +m[1], min = +m[2], pat = +m[3];
+	return (maj > 1) || (maj == 1 && min > 3) || (maj == 1 && min == 3 && pat >= 1);
+}
+
+let bin_has_pinhole = null;
+
 function run_native_stun(target_host, target_port, wan_ip, wan_dev, wan_status, forced_ip) {
 	if (!match(target_host, /^[A-Za-z0-9.-]{1,253}$/))
 		return null;
+	if (bin_has_pinhole == null)
+		bin_has_pinhole = binary_supports_pinhole();
 	let args = [STUN_BIN, '-h', target_host, '-p', '' + target_port];
 	if (is_ipv4_literal(wan_ip)) {
 		push(args, '-b');
 		push(args, wan_ip);
 	}
-	if (type(wan_dev) == 'string' && match(wan_dev, /^[A-Za-z0-9_.:-]{1,32}$/)) {
+	if (is_safe_dev(wan_dev)) {
 		push(args, '-i');
 		push(args, wan_dev);
 	}
@@ -136,11 +196,16 @@ function run_native_stun(target_host, target_port, wan_ip, wan_dev, wan_status, 
 		if (i > 0) cmd += ' ';
 		cmd += "'" + args[i] + "'";
 	}
+	// Fallback pinhole only if user upgraded .ipk manually while keeping an older (<1.3.1) maofan-stun binary
+	let fallback_handle = (!bin_has_pinhole && !is_public4(wan_ip)) ? add_stun_nft_pinhole(wan_dev, wan_ip, null) : null;
 	let p = fs.popen(cmd + ' 2>/dev/null', 'r');
-	if (!p)
+	if (!p) {
+		del_stun_nft_pinhole(fallback_handle);
 		return null;
+	}
 	let out = p.read(8192) ?? '';
 	p.close();
+	del_stun_nft_pinhole(fallback_handle);
 	if (!length(trim(out)))
 		return null;
 	try {
@@ -389,16 +454,24 @@ function probe_via_ucode(target_host, target_port, wan_ip, wan_dev, wan_status) 
 				let b1 = request(s_b, dest, 0, 0, dest);
 				if (!b1)
 					die('过滤探测握手失败');
-				if (request(s_b, dest, 6, 1, dest)) {
-					out.type = 'full-cone';
-					out.note = 'NAT1（全锥形）：映射一致，允许任意外部主机主动回连';
-				} else if (request(s_b, dest, 2, 2, dest)) {
-					out.type = 'restricted';
-					out.note = 'NAT2（受限锥形）：映射一致，同 IP 换端口可回连';
-				} else {
-					out.type = 'port-restricted';
-					out.note = 'NAT3（端口受限锥形）：映射一致，仅原 IP 与原端口可回连';
+				let sb_port = s_b.sockname()?.port;
+				let ph_handle = add_stun_nft_pinhole(wan_dev, wan_ip, sb_port);
+				try {
+					if (request(s_b, dest, 6, 1, dest)) {
+						out.type = 'full-cone';
+						out.note = 'NAT1（全锥形）：映射一致，允许任意外部主机主动回连';
+					} else if (request(s_b, dest, 2, 2, dest)) {
+						out.type = 'restricted';
+						out.note = 'NAT2（受限锥形）：映射一致，同 IP 换端口可回连';
+					} else {
+						out.type = 'port-restricted';
+						out.note = 'NAT3（端口受限锥形）：映射一致，仅原 IP 与原端口可回连';
+					}
+				} catch (e) {
+					del_stun_nft_pinhole(ph_handle);
+					die(e);
 				}
+				del_stun_nft_pinhole(ph_handle);
 			}
 		} else {
 			out.note = '已获取公网 IPv4；服务器未返回完整探测所需的替代地址';
@@ -520,6 +593,8 @@ for (let b in [['stun6.gou.fan', 3478], ['stun.miwifi.com', 3478]]) {
 		push(candidates, b);
 }
 
+cleanup_stale_stun_nft();
+
 let wans_result = {};
 let all_preserved = true;
 for (let w in targets) {
@@ -531,6 +606,8 @@ for (let w in targets) {
 	if (!out.preserved)
 		all_preserved = false;
 }
+
+cleanup_stale_stun_nft();
 
 let primary_name = wan_info.primary?.name ?? targets[0].name;
 let main_entry = wans_result[primary_name] ?? wans_result[keys(wans_result)[0]];

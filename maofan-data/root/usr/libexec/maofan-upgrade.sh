@@ -127,10 +127,10 @@ log_line "环境检查通过（包管理器：${PKG_MGR}，下载工具：${FETC
 fetch_to_file() {
 	url="$1"
 	dest="$2"
-	timeout="${3:-25}"
+	timeout="${3:-15}"
 	case "$FETCH_TOOL" in
 		curl)
-			curl -fsSL --connect-timeout 8 --max-time "$timeout" -o "$dest" "$url" >/dev/null 2>&1
+			curl -fsSL --connect-timeout 5 --max-time "$timeout" -o "$dest" "$url" >/dev/null 2>&1
 			;;
 		uclient-fetch)
 			uclient-fetch -q -T "$timeout" -O "$dest" "$url" >/dev/null 2>&1
@@ -191,28 +191,61 @@ PKG1="maofan-data_${PKG_VER}_all.ipk"
 PKG2="luci-app-maofan_${PKG_VER}_all.ipk"
 PKG3="luci-theme-maofan_${PKG_VER}_all.ipk"
 BASE_URL="https://github.com/${REPO}/releases/download/${TAG_VER}"
+CDN_BASE="https://mao.fan/openwrt/theme/releases/${TAG_VER}"
+PREFERRED_CHANNEL=""
 
 log_line "目标版本：${TAG_VER}（${PKG_VER}）"
-write_state "running" 3 35 "正在下载 ${TAG_VER} 安装包与校验清单…" "$TARGET_VER"
+write_state "running" 3 28 "正在下载校验清单 SHA256SUMS.txt…" "$TARGET_VER"
 
 TMP_DIR="$(mktemp -d /tmp/maofan-upgrade-work.XXXXXX)"
+
+channel_url() {
+	ch="$1"
+	fname="$2"
+	case "$ch" in
+		maofan)  printf '%s/%s' "$CDN_BASE" "$fname" ;;
+		ghfast)  printf 'https://ghfast.top/%s/%s' "$BASE_URL" "$fname" ;;
+		ghproxy) printf 'https://gh-proxy.com/%s/%s' "$BASE_URL" "$fname" ;;
+		direct)  printf '%s/%s' "$BASE_URL" "$fname" ;;
+		*)       return 1 ;;
+	esac
+}
+
+channel_label() {
+	case "$1" in
+		maofan)  printf 'mao.fan CDN' ;;
+		ghfast)  printf 'ghfast.top 镜像' ;;
+		ghproxy) printf 'gh-proxy.com 镜像' ;;
+		direct)  printf 'GitHub 官方直连' ;;
+		*)       printf '%s' "$1" ;;
+	esac
+}
 
 download_asset() {
 	fname="$1"
 	dest="$TMP_DIR/$fname"
-	raw_url="${BASE_URL}/${fname}"
 	if [ "$USE_MIRROR" -eq 1 ]; then
-		mirrors="https://ghfast.top/ https://gh-proxy.com/ direct"
+		base_order="maofan ghfast ghproxy direct"
 	else
-		mirrors="direct https://ghfast.top/ https://gh-proxy.com/"
+		base_order="direct maofan ghfast ghproxy"
 	fi
-	for m in $mirrors; do
-		if [ "$m" = "direct" ]; then
-			try_url="$raw_url"
-		else
-			try_url="${m}${raw_url}"
-		fi
-		if fetch_to_file "$try_url" "$dest" 30 && [ -s "$dest" ]; then
+	order="$base_order"
+	if [ -n "$PREFERRED_CHANNEL" ]; then
+		order="$PREFERRED_CHANNEL $base_order"
+	fi
+	tried=""
+	for ch in $order; do
+		case " $tried " in
+			*" $ch "*) continue ;;
+		esac
+		tried="$tried $ch"
+		try_url="$(channel_url "$ch" "$fname")" || continue
+		rm -f "$dest"
+		if fetch_to_file "$try_url" "$dest" 15 && [ -s "$dest" ]; then
+			if [ "$PREFERRED_CHANNEL" != "$ch" ]; then
+				PREFERRED_CHANNEL="$ch"
+				log_line "已连通下载源：$(channel_label "$ch")"
+			fi
 			return 0
 		fi
 	done
@@ -242,20 +275,28 @@ detect_stun_arch() {
 	esac
 }
 
-# Download SHA256SUMS.txt and the 3 ipk packages
+# Download SHA256SUMS.txt and the 3 ipk packages with per-file progress updates
 log_line "下载 SHA256SUMS.txt…"
 download_asset "SHA256SUMS.txt" || fail "下载 SHA256SUMS.txt 失败（${TAG_VER} 可能尚未完成发布产物构建）"
 
-for f in "$PKG1" "$PKG2" "$PKG3"; do
-	log_line "下载 ${f}…"
-	download_asset "$f" || fail "下载 ${f} 失败，请切换加速镜像开关或检查网络后重试"
-done
+write_state "running" 3 38 "正在下载核心数据组件 (1/4)…" "$TARGET_VER"
+log_line "下载 ${PKG1}…"
+download_asset "$PKG1" || fail "下载 ${PKG1} 失败，请切换加速镜像开关或检查网络后重试"
+
+write_state "running" 3 48 "正在下载仪表盘界面 (2/4)…" "$TARGET_VER"
+log_line "下载 ${PKG2}…"
+download_asset "$PKG2" || fail "下载 ${PKG2} 失败，请切换加速镜像开关或检查网络后重试"
+
+write_state "running" 3 58 "正在下载主题外壳 (3/4)…" "$TARGET_VER"
+log_line "下载 ${PKG3}…"
+download_asset "$PKG3" || fail "下载 ${PKG3} 失败，请切换加速镜像开关或检查网络后重试"
 
 STUN_ARCH="$(detect_stun_arch)"
 STUN_ASSET=""
 STUN_DOWNLOADED=0
 if [ -n "$STUN_ARCH" ]; then
 	STUN_ASSET="maofan-stun-${STUN_ARCH}"
+	write_state "running" 3 66 "正在下载 STUN 检测工具 (4/4)…" "$TARGET_VER"
 	log_line "下载 ${STUN_ASSET}…"
 	if download_asset "$STUN_ASSET"; then
 		STUN_DOWNLOADED=1
@@ -265,7 +306,7 @@ if [ -n "$STUN_ARCH" ]; then
 fi
 
 # Step 4: Mandatory SHA-256 & archive integrity verification
-write_state "running" 4 62 "正在校验安装包 SHA-256 完整性…" "$TARGET_VER"
+write_state "running" 4 76 "正在校验安装包 SHA-256 完整性…" "$TARGET_VER"
 if command -v sha256sum >/dev/null 2>&1; then
 	: > "$TMP_DIR/verify.sums"
 	matched_pkgs=0
@@ -294,7 +335,7 @@ else
 fi
 
 # Step 5: Install packages cleanly (preserve /etc/config/maofan and active theme)
-write_state "running" 5 80 "正在安装 ${TAG_VER} 三件套并刷新缓存…" "$TARGET_VER"
+write_state "running" 5 88 "正在安装 ${TAG_VER} 三件套并刷新缓存…" "$TARGET_VER"
 
 install_via_unpack() {
 	log_line "以兼容解包模式安装三件套（${PKG_MGR}）…"

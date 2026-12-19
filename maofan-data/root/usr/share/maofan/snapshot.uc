@@ -479,16 +479,28 @@ function collect_features() {
 	let hnat_hook = lc(trim(fs.readfile('/sys/kernel/debug/hnat/hook_toggle') ?? ''));
 	let mtk_hnat_on = (hnat_hook == 'enabled') || (ta_fp == 'mediatek_hnat' && ta_mh_eth && hnat_hook != 'disabled');
 	let ta_other_hnat = (ta_fp != 'mediatek_hnat' && index(ta_fp, 'hnat') >= 0);
+	// Qualcomm IPQ NSS/PPE/ECM hardware acceleration (#54)
+	let ecm_loaded = !!fs.access('/sys/module/ecm');
+	let nss_uci = lc(trim('' + (cfg.get('nss', 'general', 'enabled') ?? '')));
+	let ecm_v4_stop = trim(fs.readfile('/sys/kernel/debug/ecm/front_end_ipv4_stop') ?? '');
+	let ecm_v6_stop = trim(fs.readfile('/sys/kernel/debug/ecm/front_end_ipv6_stop') ?? '');
+	let ecm_stopped = (ecm_v4_stop == '1' && ecm_v6_stop != '0') || (nss_uci == '0');
+	let nss_hw_present = !!(fs.access('/sys/module/qca_nss_drv') || fs.access('/sys/module/qca_nss_ppe') ||
+		fs.access('/sys/kernel/debug/ecm/ecm_nss_ipv4') || fs.access('/sys/kernel/debug/ecm/ecm_ppe_ipv4') || nss_uci == '1');
+	let nss_on = ecm_loaded && !ecm_stopped && nss_hw_present;
+	let ecm_sfe_on = ecm_loaded && !ecm_stopped && !nss_hw_present;
 
 	let offload;
 	if (hnat_hook == 'enabled')
 		offload = { enabled: true, mode: 'hw', label: '硬件加速' };
+	else if (nss_on)
+		offload = { enabled: true, mode: 'hw', label: 'NSS 硬件加速' };
 	else if (ta_has_fp && (ta_fp == 'none' || ta_fp == '0' || ta_fp == 'off' || ta_fp == 'disabled'))
 		offload = { enabled: false, mode: 'off', label: '未开启加速' };
 	else if (fw_hw || mtk_hnat_on || ta_fp == 'hw' || ta_other_hnat || ta_fp == 'flow_offloading_hw' || (ta_fp == 'flow_offloading' && ta_fo_hw))
 		offload = { enabled: true, mode: 'hw', label: '硬件加速' };
-	else if (index(ta_fp, 'shortcut_fe') >= 0 || ta_fp == 'sfe' || ta_fp == 'fast_classifier')
-		offload = { enabled: true, mode: 'sfe', label: 'SFE 加速' };
+	else if (ecm_sfe_on || index(ta_fp, 'shortcut_fe') >= 0 || ta_fp == 'sfe' || ta_fp == 'fast_classifier')
+		offload = { enabled: true, mode: 'sfe', label: ecm_sfe_on ? 'ECM 加速' : 'SFE 加速' };
 	else if (fw_sw || ta_fp == 'flow_offloading' || ta_fp == 'sw')
 		offload = { enabled: true, mode: 'sw', label: '软件流量卸载' };
 	else
@@ -501,38 +513,71 @@ function collect_features() {
 		label: cca ? (uc(cca) + (index(cca, 'bbr') == 0 ? ' 拥塞控制' : ' 算法')) : null
 	};
 
+	// Detect QiuSimons/FlowCone eBPF FullCone NAT (#57)
+	let flowcone_cfg_on = false;
+	cfg.foreach('flowcone', 'flowcone', (s) => {
+		if (s.enable_v4 == '1' || s.enable_v6 == '1' || s.enabled == '1')
+			flowcone_cfg_on = true;
+	});
+	let flowcone_on = flowcone_cfg_on && (fs.access('/var/run/flowcone.dev') || fs.access('/tmp/run/flowcone.dev'));
+
 	// When TurboACC explicitly configures fullcone, follow it instead of stale firewall.@defaults[0].fullcone
 	let fullcone = {
-		enabled: ta_has_fc ? ta_fc : fw_fc,
-		label: 'FullCone NAT'
+		enabled: flowcone_on || (ta_has_fc ? ta_fc : fw_fc),
+		label: flowcone_on ? 'FlowCone' : 'FullCone NAT',
+		provider: flowcone_on ? 'flowcone' : null
 	};
 
 	return { offload, congestion, fullcone };
 }
 let features = collect_features();
 
-// Fast per-IP active connection counter (avoid per-line IPv6 canonicalization on low-spec routers)
-// + HW_OFFLOAD detection. /proc/net/nf_conntrack already emits lowercase expanded IPv6; we keep
-// raw IP strings as keys here and check both raw and canonical keys for each known LAN client.
+// Fast per-IP active connection counter with 9s atomic cache (#52)
+// + HW_OFFLOAD detection. Avoids per-line regex/IPv6 canonicalization on low-spec routers.
+const CT_SCAN_CACHE = '/tmp/maofan-ct-scan.json';
+let self_pid = fs.readlink('/proc/self') ?? ('' + now);
 let conn_by_ip = {};
 let has_hw_offload_flows = false;
-let ct_file = fs.open('/proc/net/nf_conntrack', 'r');
-if (ct_file) {
-	let line;
-	while ((line = ct_file.read('line')) != null && length(line)) {
-		if (!has_hw_offload_flows && index(line, '[HW_OFFLOAD]') >= 0)
-			has_hw_offload_flows = true;
-		let m = match(line, /\bsrc=([0-9a-fA-F:.]+)\s+dst=([0-9a-fA-F:.]+)/);
-		if (!m)
-			continue;
-		let k1 = m[1];
-		let k2 = m[2];
-		if (length(k1))
-			conn_by_ip[k1] = (conn_by_ip[k1] ?? 0) + 1;
-		if (length(k2) && k2 != k1)
-			conn_by_ip[k2] = (conn_by_ip[k2] ?? 0) + 1;
+let ct_cache_stat = fs.stat(CT_SCAN_CACHE);
+let ct_cache = null;
+if (ct_cache_stat && (now - (ct_cache_stat.mtime ?? 0)) <= 9)
+	ct_cache = parse(fs.readfile(CT_SCAN_CACHE) ?? '');
+if (type(ct_cache?.conn_by_ip) == 'object') {
+	conn_by_ip = ct_cache.conn_by_ip;
+	has_hw_offload_flows = !!ct_cache.hw_flows;
+} else {
+	let ct_file = fs.open('/proc/net/nf_conntrack', 'r');
+	if (ct_file) {
+		let line;
+		while ((line = ct_file.read('line')) != null && length(line)) {
+			if (!has_hw_offload_flows && index(line, '[HW_OFFLOAD]') >= 0)
+				has_hw_offload_flows = true;
+			let si = index(line, 'src=');
+			if (si < 0)
+				continue;
+			let tail = substr(line, si + 4);
+			let sp1 = index(tail, ' ');
+			if (sp1 <= 0)
+				continue;
+			let k1 = substr(tail, 0, sp1);
+			let di = index(tail, 'dst=');
+			if (di > sp1) {
+				let dtail = substr(tail, di + 4);
+				let sp2 = index(dtail, ' ');
+				let k2 = sp2 > 0 ? substr(dtail, 0, sp2) : trim(dtail);
+				if (length(k1))
+					conn_by_ip[k1] = (conn_by_ip[k1] ?? 0) + 1;
+				if (length(k2) && k2 != k1)
+					conn_by_ip[k2] = (conn_by_ip[k2] ?? 0) + 1;
+			}
+		}
+		ct_file.close();
 	}
-	ct_file.close();
+	let ct_tmp = CT_SCAN_CACHE + '.' + self_pid;
+	if (fs.writefile(ct_tmp, sprintf('%J', { conn_by_ip: conn_by_ip, hw_flows: has_hw_offload_flows })))
+		fs.rename(ct_tmp, CT_SCAN_CACHE);
+	else
+		try { fs.unlink(ct_tmp); } catch (e) {}
 }
 if (features?.offload)
 	features.offload.hw_flows = has_hw_offload_flows;
@@ -631,7 +676,35 @@ for (let mac, client in online_map) {
 	});
 }
 
-let usage = parse(command('/usr/libexec/maofan-run accounting 2>/dev/null'));
+// Guard against nlbwmon 32-bit counter wraparound on PPE/NSS hardware offload (#52)
+const U32_WRAP = 4294967296;
+function clean_u32(bytes, pkts) {
+	let b = +bytes || 0;
+	let p = +pkts || 0;
+	if (p >= U32_WRAP && b >= U32_WRAP && b < p * 40) {
+		let w = int(p / U32_WRAP);
+		b -= w * U32_WRAP;
+		if (b < 0)
+			b = b % U32_WRAP;
+	}
+	return b > 0 ? b : 0;
+}
+
+const ACCT_CACHE = '/tmp/maofan-acct-cache.json';
+let usage = null;
+let acct_stat = fs.stat(ACCT_CACHE);
+if (acct_stat && (now - (acct_stat.mtime ?? 0)) <= 15)
+	usage = parse(fs.readfile(ACCT_CACHE) ?? '');
+if (usage == null) {
+	usage = parse(command('/usr/libexec/maofan-run accounting 2>/dev/null'));
+	if (usage != null) {
+		let acct_tmp = ACCT_CACHE + '.' + self_pid;
+		if (fs.writefile(acct_tmp, sprintf('%J', usage)))
+			fs.rename(acct_tmp, ACCT_CACHE);
+		else
+			try { fs.unlink(acct_tmp); } catch (e) {}
+	}
+}
 let totals = {};
 if (type(usage?.columns) == 'array') {
 	let cols = {};
@@ -643,8 +716,8 @@ if (type(usage?.columns) == 'array') {
 			continue;
 		if (!totals[mac])
 			totals[mac] = { rx: 0, tx: 0 };
-		totals[mac].rx += +row[cols.rx_bytes] || 0;
-		totals[mac].tx += +row[cols.tx_bytes] || 0;
+		totals[mac].rx += clean_u32(+row[cols.rx_bytes] || 0, +row[cols.rx_pkts] || 0);
+		totals[mac].tx += clean_u32(+row[cols.tx_bytes] || 0, +row[cols.tx_pkts] || 0);
 	}
 }
 
@@ -1214,6 +1287,19 @@ if (!accounting_available && (
 		if (rx7 > 0 || tx7 > 0)
 			totals[mac] = { rx: rx7, tx: tx7 };
 	}
+} else if (accounting_available) {
+	// Per-MAC fallback: if nlbwmon missed a client (e.g. Qualcomm NSS/ECM), fill from conntrack daily history
+	for (let mac, series in daily_by_mac) {
+		if ((totals[mac]?.rx ?? 0) > 0 || (totals[mac]?.tx ?? 0) > 0)
+			continue;
+		let rx7 = 0, tx7 = 0;
+		for (let pt in series) {
+			rx7 += (+pt[0] || 0);
+			tx7 += (+pt[1] || 0);
+		}
+		if (rx7 > 0 || tx7 > 0)
+			totals[mac] = { rx: rx7, tx: tx7 };
+	}
 }
 
 let wans_out = [];
@@ -1221,6 +1307,9 @@ for (let w in wan_info.wans) {
 	let wlat = (cache_valid && cache.wan_latencies?.[w.name]?.ip == w.gateway)
 		? cache.wan_latencies[w.name].ms
 		: ((cache_valid && w.name == iface && cache.gateway_latency_ip == w.gateway) ? cache.gateway_latency_ms : null);
+	let wlat_miss = (cache_valid && cache.wan_latencies?.[w.name]?.ip == w.gateway)
+		? (cache.wan_latencies[w.name].miss ?? 0)
+		: null;
 	let wrate = cache_valid ? (cache.wan_rates?.[w.name] ?? null) : null;
 	let wnat = match_wan_nat(raw_nat, w, stun_host);
 	push(wans_out, {
@@ -1237,6 +1326,7 @@ for (let w in wan_info.wans) {
 		ip: w.ip,
 		gateway: w.gateway,
 		gateway_latency_ms: wlat,
+		gateway_latency_miss: wlat_miss,
 		dns: w.dns,
 		ipv6: w.ipv6,
 		ipv6_addr: w.ipv6_addr,
