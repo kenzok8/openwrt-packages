@@ -29,11 +29,16 @@
 	const look_rates = look('rates', [ '5', '2' ]);
 	const look_text = look('text', [ '100', '125', '150', '200' ]);
 	const look_brand = look('brand', [ 'none', 'hostname', 'model' ]);
-	/* The dashboard's chart style, network path form and layouts, saved with
-	   it. A layout passes only in the form vantage.layout reads,
+	/* The dashboard's chart style, network path form, provider tiles and
+	   layouts, saved with it. A layout passes only in the form vantage.layout reads,
 	   'wide=hero:0:4 chart:0:2:h;mid=default' */
 	const look_chart = look('chart', [ 'overlay', 'log', 'mirror', 'mirror-split', 'lanes' ]);
 	const look_path = look('path', [ 'full', 'compact' ]);
+	/* up to three provider ids ('dns modem'), or '-' for none of them */
+	const look_providers = (() => {
+		const v = authed ? uci.get('vantage_theme', 'appearance', 'providers') : null;
+		return (type(v) == 'string' && match(v, /^(-|[a-z]{1,7}( [a-z]{1,7}){0,2})$/)) ? v : '';
+	})();
 	const look_layout = (() => {
 		/* compiled once a page, not once a layout: ucode compiles a
 		   literal each time it is reached, and these counted repeats
@@ -83,7 +88,7 @@
 	})();
 -%}
 <!DOCTYPE html>
-<html lang="{{ lang }}" data-darkmode="true" data-vt-look-theme="{{ look_theme }}" data-vt-look-login="{{ look_login }}" data-vt-look-backdrop="{{ look_backdrop }}" data-vt-look-power="{{ look_power }}" data-vt-look-unfocused="{{ look_unfocused }}" data-vt-look-units="{{ look_units }}" data-vt-look-rates="{{ look_rates }}" data-vt-look-text="{{ look_text }}" data-vt-look-brand="{{ look_brand }}" data-vt-look-chart="{{ look_chart }}" data-vt-look-path="{{ look_path }}" data-vt-look-layout="{{ look_layout }}" data-vt-look-save="{{ look_save }}">
+<html lang="{{ lang }}" data-darkmode="true" data-vt-look-theme="{{ look_theme }}" data-vt-look-login="{{ look_login }}" data-vt-look-backdrop="{{ look_backdrop }}" data-vt-look-power="{{ look_power }}" data-vt-look-unfocused="{{ look_unfocused }}" data-vt-look-units="{{ look_units }}" data-vt-look-rates="{{ look_rates }}" data-vt-look-text="{{ look_text }}" data-vt-look-brand="{{ look_brand }}" data-vt-look-chart="{{ look_chart }}" data-vt-look-path="{{ look_path }}" data-vt-look-providers="{{ look_providers }}" data-vt-look-layout="{{ look_layout }}" data-vt-look-save="{{ look_save }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

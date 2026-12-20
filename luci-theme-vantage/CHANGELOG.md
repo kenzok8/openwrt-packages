@@ -7,13 +7,21 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
-## Unreleased
+## 1.4.1 - 2026-12-20
 
+- **Pick the provider tiles** (#308). With tiles from more than three
+  packages, Customize now lists them all and lets you choose which three
+  show. Only those are polled. Until you choose, the first three by ID
+  show as before. A chosen one that is missing keeps its place.
 - **Firewall Overview** (#321). When a side router shares its only
   active LAN with a private upstream gateway, masquerading alone no
   longer marks that LAN as exposed to the internet. Check the upstream
   firewall for IPv4 and IPv6. Input warnings now explain how changing
   the policy can block access to LuCI and SSH.
+- **[Browser demo](https://anothadev.github.io/luci-theme-vantage/demo/)** (#327).
+  Try four simulated networks, open a client or inspect firewall rules
+  without installing anything. The website also lets you choose add-ons
+  and copy the install commands for your OpenWrt version.
 
 ## 1.4.0 - 2026-12-18
 

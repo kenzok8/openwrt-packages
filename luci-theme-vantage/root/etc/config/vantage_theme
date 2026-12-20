@@ -12,7 +12,8 @@
 #   option units 'bits'       the dashboard's traffic: bits or bytes
 #
 # The dashboard's Customize saves here too: its chart style (option chart), its
-# network path (option path: full, or compact with one line per node) and
+# network path (option path: full, or compact with one line per node), which
+# other packages' tiles show (option providers: up to three ids, or -) and
 # one layout per screen size (option layout_wide, layout_mid, layout_narrow and
 # the same with _wired), which are best changed there.
 
