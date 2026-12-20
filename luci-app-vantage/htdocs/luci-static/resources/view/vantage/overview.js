@@ -179,7 +179,7 @@ var TILE_SLOW_MS = 500;
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
-var VERSION = '1.4.0';                /* this package's, as its Makefile has it (tests/version.test.js) */
+var VERSION = '1.4.1';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
 var HOSTAPD_OBJ = /^[A-Za-z0-9_.-]{1,64}$/;
 
@@ -361,15 +361,22 @@ function tileCall(id) {
 
 /* The providers a session's ACL (session access without an object)
    lets it ask: the objects of its ubus part named vantage.tile.<id>
-   exactly, granted status by name (an object glob names no provider),
-   the first layout.EXTRA_MAX by id. Nothing else of the answer is read */
+   exactly, granted status by name (an object glob names no provider), in
+   id order. Nothing else of the answer is read */
 function tileIds(acl) {
 	var ubus = acl && typeof acl === 'object' && !Array.isArray(acl) ? acl.ubus : null, out = [];
 	if (!ubus || typeof ubus !== 'object' || Array.isArray(ubus)) return out;
 	Object.keys(ubus).forEach(function(obj) {
 		if (TILE_OBJ.test(obj) && Array.isArray(ubus[obj]) && ubus[obj].indexOf('status') >= 0) out.push(obj.slice(13));
 	});
-	return out.sort().slice(0, layout.EXTRA_MAX);
+	return out.sort();
+}
+
+/* Those of them this page asks, layout.EXTRA_MAX at most: the ones picked
+   under Customize (#308), or before a pick the first by id. A pick only
+   narrows what the ACL names */
+function tilesPicked(ids, pick) {
+	return (pick ? ids.filter(function(id) { return pick.indexOf(id) >= 0; }) : ids).slice(0, layout.EXTRA_MAX);
 }
 
 /* the wait after a call that took `took` ms, where over `slow` ms is
@@ -437,6 +444,7 @@ var readSorts = kit.readSorts;
 var readLayouts = kit.readLayouts;
 var readChartStyle = kit.readChartStyle;
 var readPathForm = kit.readPathForm;
+var readProviders = kit.readProviders;
 var BACKDROP_KEY = kit.BACKDROP_KEY;
 var readBackdrop = kit.readBackdrop;
 var lowPower = kit.lowPower;
@@ -622,7 +630,7 @@ var STORE_SAVE_MS = 30 * 1000;
    dotted numbers, this one and the kept one alike: anything else kept
    counts as nothing kept, and with a VERSION of another form there is
    no line. */
-var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.4.0/CHANGELOG.md';
+var NEWS_URL = 'https://github.com/anothaDev/luci-theme-vantage/blob/v1.4.1/CHANGELOG.md';
 var SEEN_KEY = 'vantage.seen.v1';
 var VERSION_FORM = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 
@@ -1090,10 +1098,13 @@ return view.extend(Object.assign({
 	   poll waits for it: its answer, late, is the next poll's */
 	askTiles: function() {
 		var self = this;
+		/* here, not in initState: the first poll comes before it */
+		if (this.tilePick === undefined) this.tilePick = readProviders();
 		if (!this.tilesMay) this.tilesMay = callAcls().then(tileIds, function() { self.tilesMay = null; return []; });
 		return this.tilesMay.then(function(ids) {
-			self.tileIds = ids;
-			var now = Date.now(), asks = ids.map(function(id) { return self.askTile(id, now); }).filter(Boolean);
+			self.tileAll = self.tilesMay ? ids : null;
+			self.tileIds = tilesPicked(ids, self.tilePick);
+			var now = Date.now(), asks = self.tileIds.map(function(id) { return self.askTile(id, now); }).filter(Boolean);
 			if (!asks.length) return null;
 			return new Promise(function(resolve) {
 				var timer = setTimeout(resolve, TILE_WAIT_MS);
@@ -1896,9 +1907,11 @@ return view.extend(Object.assign({
 	   trend item's values for the page: the same answer again (between
 	   slow polls, or a model built again: rerender) is no sample */
 	noteTiles: function(m, tiles, now) {
-		var byTile = this.st.ext, ts = this.tileState;
+		var self = this, byTile = this.st.ext, ts = this.tileState;
 		m.extra = [];
 		Object.keys(tiles || {}).forEach(function(id) {
+			/* cleared under Customize while the poll was out */
+			if (self.tileIds && self.tileIds.indexOf(id) < 0) return;
 			/* its first answer came after the poll's (which waits 2 s at
 			   most) and said it is not there: no tile (buildProvided) */
 			if (ts && ts[id] && ts[id].off) return;

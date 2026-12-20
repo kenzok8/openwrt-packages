@@ -216,6 +216,10 @@ msgstr "%s (TKIP مجاز است)"
 msgid "%s (new this session)"
 msgstr "%s (تازه در این نشست)"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
+msgid "%s (not available)"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js
 msgid "%s Gbit/s"
@@ -2583,6 +2587,10 @@ msgctxt "vantage"
 msgid "TiB"
 msgstr "TiB"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
+msgid "Tiles from other packages"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "To device"
 msgstr "به دستگاه"
@@ -2683,6 +2691,10 @@ msgstr "بالا"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Up %s"
 msgstr "روشن از %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
+msgid "Up to %d at once"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js

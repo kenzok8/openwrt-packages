@@ -229,6 +229,10 @@ msgstr "%s (TKIP разрешён)"
 msgid "%s (new this session)"
 msgstr "%s (новое в этой сессии)"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
+msgid "%s (not available)"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js
 msgid "%s Gbit/s"
@@ -2605,6 +2609,10 @@ msgctxt "vantage"
 msgid "TiB"
 msgstr "ТиБ"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
+msgid "Tiles from other packages"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "To device"
 msgstr "К устройству"
@@ -2705,6 +2713,10 @@ msgstr "Работает"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Up %s"
 msgstr "Работает %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
+msgid "Up to %d at once"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js

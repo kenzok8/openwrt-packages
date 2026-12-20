@@ -593,7 +593,7 @@ var UNSAVED_KEY = 'vantage.view.unsaved';
 function readUnsaved() {
 	var v = null;
 	try { v = JSON.parse(window.localStorage.getItem(UNSAVED_KEY) || 'null'); } catch (e) { v = null; }
-	return Array.isArray(v) ? v.filter(function(k) { return /^(chart|path|layout_(wide|mid|narrow)(_wired)?)$/.test(k); }) : [];
+	return Array.isArray(v) ? v.filter(function(k) { return /^(chart|path|providers|layout_(wide|mid|narrow)(_wired)?)$/.test(k); }) : [];
 }
 
 function writeUnsaved(list) {
@@ -685,6 +685,28 @@ function writePathForm(v) {
 		if (v === PATH_FORMS[0] && !lookAttr('data-vt-look-path')) window.localStorage.removeItem(PATH_KEY);
 		else window.localStorage.setItem(PATH_KEY, v);
 	} catch (e) {}
+}
+
+/* Which providers' tiles the page shows, picked under Customize (#308):
+   up to layout.EXTRA_MAX ids, 'dns modem', or '-' for none of them. null
+   before a pick: the first by id, as ever. Kept as the chart style is.
+   An id this login cannot ask stays in it (grid.js, pickProvider) */
+var PROVIDERS_KEY = 'vantage.providers.v1';
+var PROVIDERS_FORM = /^(-|[a-z]{1,7}( [a-z]{1,7}){0,2})$/;
+
+function readProviders() {
+	var saved = lookAttr('data-vt-look-providers'), v = null;
+	try { v = window.localStorage.getItem(PROVIDERS_KEY); } catch (e) { v = null; }
+	if (typeof v !== 'string' || !PROVIDERS_FORM.test(v)) v = null;
+	if (PROVIDERS_FORM.test(saved) && (v == null || (lookSaves() && readUnsaved().indexOf('providers') < 0))) v = saved;
+	if (v == null) return null;
+	return v === '-' ? [] : v.split(' ').filter(function(id, i, all) { return all.indexOf(id) === i; });
+}
+
+function encodeProviders(list) { return list.length ? list.join(' ') : '-'; }
+
+function writeProviders(list) {
+	try { window.localStorage.setItem(PROVIDERS_KEY, encodeProviders(list)); } catch (e) {}
 }
 
 /* The network path's backdrop the viewer picked (backdrop.STYLES). Under
@@ -826,6 +848,9 @@ return baseclass.extend({
 	writeChartStyle: writeChartStyle,
 	readPathForm: readPathForm,
 	writePathForm: writePathForm,
+	readProviders: readProviders,
+	encodeProviders: encodeProviders,
+	writeProviders: writeProviders,
 	BACKDROP_KEY: BACKDROP_KEY,
 	readBackdrop: readBackdrop,
 	writeBackdrop: writeBackdrop,

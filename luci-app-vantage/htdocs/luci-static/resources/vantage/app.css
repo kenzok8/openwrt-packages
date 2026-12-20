@@ -414,6 +414,11 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-edit-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
 .vt-app .vt-edit-hidden:empty { display: none; }
 .vt-app .vt-edit-hidden .vt-fchip .vt-ico { width: .75rem; height: .75rem; }
+.vt-app .vt-edit-providers { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .875rem; flex: 1 1 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.vt-app .vt-edit-providers[hidden] { display: none; }
+.vt-app .vt-edit-providers legend { float: left; width: auto; margin: 0; padding: 0; border: 0; font-size: var(--vt-fs-sm); color: var(--vt-text-2); }
+.vt-app .vt-edit-provider { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; margin: 0; font-size: var(--vt-fs-sm); overflow-wrap: anywhere; cursor: pointer; }
+.vt-app .vt-edit-provider:has(:disabled) { color: var(--vt-text-3); cursor: default; }
 .vt-app .vt-editbar-actions { display: flex; gap: .5rem; margin-left: auto; }
 /* the chart and network path picks wrap as one group */
 .vt-app .vt-edit-picks { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .625rem 1rem; min-width: 0; }

@@ -203,6 +203,10 @@ msgstr "%s（允许 TKIP）"
 msgid "%s (new this session)"
 msgstr "%s（本次新增）"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
+msgid "%s (not available)"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js
 msgid "%s Gbit/s"
@@ -2561,6 +2565,10 @@ msgctxt "vantage"
 msgid "TiB"
 msgstr "TiB"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
+msgid "Tiles from other packages"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "To device"
 msgstr "到设备"
@@ -2661,6 +2669,10 @@ msgstr "已上线"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Up %s"
 msgstr "已运行 %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
+msgid "Up to %d at once"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
