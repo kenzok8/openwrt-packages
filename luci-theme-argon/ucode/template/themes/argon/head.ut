@@ -20,7 +20,7 @@
 {%
 	import { access, lsdir, lstat, readfile, stat } from 'fs';
 	import { cursor } from 'uci';
-	import { accent_fill, dark_palette, appearance_modes } from 'luci.argon-palette';
+	import { dark_palette, appearance_modes } from 'luci.argon-palette';
 
 	let cfg = cursor();
 	http.prepare_content('text/html; charset=UTF-8');
@@ -36,6 +36,7 @@
 
 	const default_primary = '#5e72e4';
 	let mode = 'normal';
+	let radius_scale = '1';
 	let primary = default_primary;
 	let dark_primary = '#483d8b';
 	let blur_radius = '10';
@@ -56,6 +57,9 @@
 		let configured_mode = cfg.get_first('argon', 'global', 'mode');
 		if (configured_mode == 'normal' || configured_mode == 'dark' || configured_mode == 'light')
 			mode = configured_mode;
+		const scale = cfg.get_first('argon', 'global', 'radius_scale');
+		if (index(['0', '0.5', '1', '1.5', '2'], scale) >= 0)
+			radius_scale = scale;
 	}
 	const dark_modes = appearance_modes(dark_settings);
 	const palette = dark_palette(dark_modes.color == 'custom' ? dark_primary : primary, dark_modes.color == 'custom');
@@ -97,10 +101,9 @@
 	{% endfor %}
 	<style title="text/css">
 		:root {
+			--radius-scale: {{ radius_scale }};
 			--light-primary: {{ primary }};
-			--light-accent-fill: {{ accent_fill(primary) }};
 			--dark-primary: {{ dark_primary }};
-			--dark-accent-fill: {{ palette.accent_fill }};
 			--dark-link-color: {{ palette.link }};
 			--dark-focus-ring: {{ palette.focus }};
 			--dark-control-focus: {{ palette.control_focus }};
@@ -126,9 +129,15 @@
 	</style>
 	{% endif -%}
 	{% if (!is_login): %}
-	<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}?v={{ version.luciversion }}"></script>
-	<script src="{{ resource }}/cbi.js?v={{ version.luciversion }}"></script>
-	{# LuCI derives the cache version for all dynamically required modules from this URL. -#}
-	<script src="{{ resource }}/luci.js?v={{ version.luciversion }}-argon-{{ readfile('/www' + media + '/js-version', 16) }}"></script>
+	{%
+		// Older LuCI releases do not expose the package database timestamp.
+		const resource_version = pkgs_update_time
+			? version.luciversion + '-' + pkgs_update_time
+			: version.luciversion;
+	%}
+	<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}?v={{ resource_version }}"></script>
+	<script src="{{ resource }}/cbi.js?v={{ resource_version }}"></script>
+	{# LuCI takes the version for dynamically required modules from the first luci.js URL. -#}
+	<script src="{{ resource }}/luci.js?v={{ resource_version }}-argon-{{ readfile('/www' + media + '/js-version', 16) }}"></script>
 	{% endif %}
 </head>

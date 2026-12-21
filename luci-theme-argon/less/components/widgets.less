@@ -59,6 +59,15 @@
 // and interface-card markup, including older literal background colors.
 .zonebadge,
 .ifacebox-head {
+  // LuCI keeps its generated zone backgrounds light in both appearances.
+  &[style*="--zone-color-rgb"] {
+    color: var(--zone-custom-label-color);
+
+    strong {
+      color: inherit;
+    }
+  }
+
   &[style*="--zone-color-rgb"][style*="144, 240, 144"] {
     --zone-color-rgb: var(--zone-positive-rgb) !important;
   }
@@ -76,10 +85,6 @@
   &[style*="--zone-color-rgb"][style*="238, 238, 238"] {
     background-color: ~"rgb(var(--zone-color-rgb))" !important;
     color: var(--zone-label-color);
-
-    strong {
-      color: inherit;
-    }
   }
 }
 

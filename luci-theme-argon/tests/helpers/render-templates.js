@@ -43,6 +43,7 @@ function include_template(name, scope) {
 }
 const env = proto({
   theme: 'argon', media: '/luci-static/argon', resource: '/luci-static/resources',
+  pkgs_update_time: fixture.pkgs_update_time,
   dispatcher: { lang: 'en', build_url: (...parts) => '/cgi-bin/luci/' + join('/', parts), lookup: () => true },
   http: { prepare_content: value => push(contentTypes, value), getenv: name => '/cgi-bin/luci/',
     urlencode: value => replace(replace(replace(value, ' ', '%20'), '#', '%23'), '?', '%3F') },

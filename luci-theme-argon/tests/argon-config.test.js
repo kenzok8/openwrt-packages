@@ -13,7 +13,7 @@ String.prototype.format = function(...values) {
 String.format = format => format;
 
 function fixture(options = {}) {
-	const state = { notifications: [], reloads: 0, cleanups: [], events: [], nodes: {}, ...options };
+	const state = { notifications: [], reloads: 0, cleanups: [], events: [], nodes: {}, styles: {}, ...options };
 	const E = (tag, attrs, children) => {
 		const node = Object.assign(new EventTarget(), {
 			tag, attrs, children,
@@ -45,8 +45,8 @@ function fixture(options = {}) {
 		section() {
 			const section = { map: this, option: (type, name, title) => {
 				const option = {
-					map: this, name, title, choices: {},
-					value(key, label) { this.choices[key] = label; },
+					map: this, name, title, choices: {}, keylist: [],
+					value(key, label) { this.keylist.push(String(key)); this.choices[key] = label; },
 					depends(key, value) { this.dependency = [key, value]; },
 					cbid(section) { return 'cbid.argon.' + section + '.' + name; },
 					triggerValidation() { state.events.push('validate-' + name); },
@@ -97,10 +97,12 @@ function fixture(options = {}) {
 	};
 	const L = { dom: { callClassMethod(node, method, value) { assert.equal(method, 'setValue'); node.value = value; } }, bind: (fn, context) => fn.bind(context), resolveDefault: (promise, value) => Promise.resolve(promise).catch(() => value), resource: name => '/luci-static/resources/' + name };
 	state.window = new EventTarget();
+	state.window.getComputedStyle = () => ({ fontSize: '16px' });
 	state.view = new Function('form', 'fs', 'rpc', 'uci', 'ui', 'view', 'L', 'E', '_', 'cbi_update_table', 'location', 'document', 'branding', 'window', 'updates', source)(
 		form, fileApi, rpc, { load: () => Promise.resolve(), get: (config, section, key) => state.settings?.[key] }, ui, { extend: value => value }, L, E,
 		value => value, (table, rows) => { state.rows = rows; }, { reload() { state.reloads++; } },
-		{ getElementById: id => state.nodes[id] },
+		{ getElementById: id => state.nodes[id],
+			documentElement: { style: { setProperty(key, value) { state.styles[key] = value; } } } },
 		{ load: () => Promise.resolve({ result: 0 }), render: () => E('div', {}, []) }, state.window,
 		{ load: () => Promise.resolve({ result: 0 }), render: () => E('div', {}, []) }
 	);
@@ -118,6 +120,26 @@ test('apply starts only after saving finishes', async () => {
 	finish();
 	await task;
 	assert.deepEqual(state.events, ['save-start', 'save-complete', 'apply']);
+});
+
+test('corner radius previews proportional presets without saving', async () => {
+	const state = fixture({ settings: {} });
+	await state.render();
+	const option = state.button('radius_scale');
+	assert.equal(option.rmempty, false);
+	assert.equal(option.cfgvalue('global'), '1');
+	assert.deepEqual(option.keylist, ['0', '0.5', '1', '1.5', '2']);
+	for (const value of option.keylist) {
+		state.settings.radius_scale = value;
+		assert.equal(option.cfgvalue('global'), value);
+		assert.ok(option.choices[value].startsWith(value * 100 + '%'));
+		assert.ok(option.choices[value].includes(value === '0' ? 'Square corners' : value * 6 + 'px'));
+		option.onchange(null, 'global', value);
+		assert.equal(state.styles['--radius-scale'], value);
+	}
+	state.settings.radius_scale = 'invalid';
+	assert.equal(option.cfgvalue('global'), '1');
+	assert.deepEqual(state.events, []);
 });
 
 test('login style selector previews supported values and falls back for old configs', async () => {

@@ -1,12 +1,14 @@
 // out: false
-// Shared corner shapes. Both color modes and all viewports use this scale.
+// Scale all corners together, preserving the original proportions.
 :root {
-  --radius-small: .25rem;
-  --radius-control: .375rem;
-  --radius-menu: .5rem;
-  --radius-panel: .5rem;
-  --radius-card: .75rem;
-  --radius-dialog: 1rem;
-  --radius-pill: 999px;
+  --radius-scale: 1;
+  --radius-small: calc(.25rem * var(--radius-scale));
+  --radius-control: calc(.375rem * var(--radius-scale));
+  --radius-menu: calc(.5rem * var(--radius-scale));
+  --radius-panel: calc(.5rem * var(--radius-scale));
+  --radius-card: calc(.75rem * var(--radius-scale));
+  --radius-dialog: calc(1rem * var(--radius-scale));
+  --radius-pill: calc(999px * var(--radius-scale));
+  // Radio buttons, spinners and status indicators stay circular.
   --radius-circle: 50%;
 }

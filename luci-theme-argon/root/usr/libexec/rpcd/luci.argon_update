@@ -16,7 +16,8 @@ opkg_query() (
 	# RPC reads from racing the worker's version checks against that native lock.
 	prepare_state || exit 1
 	exec 6>"$state_dir/package-query.lock"
-	flock -w 2 6 || exit 1
+	# BusyBox flock lacks -w. Bound the wait without closing the shell's FD.
+	timeout 2 flock 6 || exit 1
 	opkg "$@"
 )
 
@@ -184,7 +185,7 @@ check_updates() {
 	prepare_state || { fail 1; return; }
 	# Separate from the installation lock. Concurrent tabs reuse the first check.
 	exec 7>"$state_dir/check.lock"
-	flock -w 15 7 || { retry_at="$(($(date +%s) + 5))"; check_failure; return; }
+	timeout 15 flock 7 || { retry_at="$(($(date +%s) + 5))"; check_failure; return; }
 	now="$(date +%s)"
 	if read_cache && [ "$now" -ge "$checked_at" ] && [ "$((now - checked_at))" -lt 300 ]; then
 		respond 0

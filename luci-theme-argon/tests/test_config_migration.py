@@ -67,6 +67,7 @@ if op != 'get': p.write_text(json.dumps(state))
     def test_new_install_uses_original_glass_and_local_background(self):
         state = self.initialize()
         self.assertEqual(state['login_style'], 'classic')
+        self.assertEqual(state['radius_scale'], '1')
         self.assertEqual(state['online_wallpaper'], 'none')
         self.assertEqual(state['blur'], '10')
         self.assertEqual(state['transparency'], '0.5')
@@ -92,7 +93,7 @@ if op != 'get': p.write_text(json.dumps(state))
         self.assertEqual(explicit['blur_dark'], original['blur_dark'])
 
     def test_existing_options_and_private_keys_are_preserved(self):
-        original = dict(login_style='centered', primary='#abcdef', blur='0',
+        original = dict(login_style='centered', radius_scale='0', primary='#abcdef', blur='0',
                         transparency='0', online_wallpaper='unsplash', use_api_key='fixture-key')
         state = self.initialize(original)
         self.assertEqual(state['unsplash_api_key'], original.pop('use_api_key'))

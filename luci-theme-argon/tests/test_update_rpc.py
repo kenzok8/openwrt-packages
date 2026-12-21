@@ -24,6 +24,12 @@ class UpdateRpcTests(unittest.TestCase):
         fakebin = self.directory / 'bin'
         fakebin.mkdir()
         scripts = {
+            # BusyBox flock supports blocking and nonblocking FD locks, but not -w.
+            'flock': '''case "$1" in
+    -w*) echo "flock: unrecognized option: w" >&2; exit 1 ;;
+esac
+command -p flock "$@"
+''',
             'apk': '''case "$1" in
 list)
     case "$3" in

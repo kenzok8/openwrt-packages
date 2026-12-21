@@ -23,9 +23,7 @@
 :root {
   color-scheme: light;
   --light-primary: #5e72e4;
-  --light-accent-fill: #596cd9;
   --dark-primary: #5a6cc5;
-  --dark-accent-fill: var(--dark-primary);
   --dark-link-color: #b0c1ff;
   --dark-focus-ring: #d3ddff;
   --dark-control-focus: #7a91ff;
@@ -42,7 +40,7 @@
   --blur-radius: var(--blur-radius-light);
   --blur-opacity: var(--blur-opacity-light);
   --primary: var(--light-primary);
-  --accent-fill: var(--light-accent-fill);
+  --accent-fill: var(--primary);
   --success: #2dce89;
   --info: #11cdef;
   --warning: #fb6340;
@@ -143,6 +141,8 @@
   --wallpaper-input-rgb: 255, 255, 255;
   --wallpaper-alpha-floor: 0.8;
   --login-text: #101828;
+  --login-brand-color: var(--primary);
+  --login-brand-font: var(--font-family-sans-serif);
   --login-input-border: #fff;
   --positive-bg: var(--primary-button-bg);
   --danger-bg: var(--danger);
@@ -183,6 +183,7 @@
   --zone-negative-rgb: 240, 144, 144;
   --zone-neutral-rgb: 238, 238, 238;
   --zone-label-color: #333;
+  --zone-custom-label-color: #32325d;
   --plugin-text-muted: #8898aa;
   --plugin-neutral: #8898aa;
   --plugin-scrollbar: #f6f9fc;
@@ -217,7 +218,6 @@
 :root[data-argon-mode="dark"] {
   color-scheme: dark;
   --primary: var(--dark-primary);
-  --accent-fill: var(--dark-accent-fill);
   --warning: #f6c177;
   --danger: #ffa9ae;
   --error-text: var(--danger);
@@ -301,6 +301,8 @@
   --wallpaper-input-rgb: 30, 30, 30;
   --wallpaper-alpha-floor: 0.75;
   --login-text: #adb5bd;
+  --login-brand-color: var(--overlay-text);
+  --login-brand-font: var(--font-family-brand);
   --login-input-border: #adb5bd;
   --danger-bg: #c73850;
   --success-bg: #028453;
@@ -357,7 +359,6 @@
   :root:not([data-argon-mode="light"]):not([data-argon-mode="dark"]) {
     color-scheme: dark;
     --primary: var(--dark-primary);
-    --accent-fill: var(--dark-accent-fill);
     --warning: #f6c177;
     --danger: #ffa9ae;
     --error-text: var(--danger);
@@ -441,6 +442,8 @@
     --wallpaper-input-rgb: 30, 30, 30;
     --wallpaper-alpha-floor: 0.75;
     --login-text: #adb5bd;
+    --login-brand-color: var(--overlay-text);
+    --login-brand-font: var(--font-family-brand);
     --login-input-border: #adb5bd;
     --danger-bg: #c73850;
     --success-bg: #028453;
@@ -503,13 +506,14 @@
   --action-gap: 0.75rem;
 }
 :root {
-  --radius-small: 0.25rem;
-  --radius-control: 0.375rem;
-  --radius-menu: 0.5rem;
-  --radius-panel: 0.5rem;
-  --radius-card: 0.75rem;
-  --radius-dialog: 1rem;
-  --radius-pill: 999px;
+  --radius-scale: 1;
+  --radius-small: calc(0.25rem * var(--radius-scale));
+  --radius-control: calc(0.375rem * var(--radius-scale));
+  --radius-menu: calc(0.5rem * var(--radius-scale));
+  --radius-panel: calc(0.5rem * var(--radius-scale));
+  --radius-card: calc(0.75rem * var(--radius-scale));
+  --radius-dialog: calc(1rem * var(--radius-scale));
+  --radius-pill: calc(999px * var(--radius-scale));
   --radius-circle: 50%;
 }
 .visually-hidden {
@@ -1287,7 +1291,7 @@ body.argon-wallpaper #maincontent {
   gap: var(--login-logo-gap);
   width: 100%;
   padding: 3.125rem var(--login-inset) 0;
-  color: var(--overlay-text);
+  color: var(--login-brand-color);
   text-decoration: none;
 }
 .login-page .login-form .brand .icon {
@@ -1299,7 +1303,7 @@ body.argon-wallpaper #maincontent {
 .login-page .login-form .brand .brand-text {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-family: var(--font-family-brand);
+  font-family: var(--login-brand-font);
   font-size: 1.25rem;
   font-weight: normal;
 }

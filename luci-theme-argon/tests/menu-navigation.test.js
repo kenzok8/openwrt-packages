@@ -42,6 +42,7 @@ function fixture() {
 	};
 	let finishLoad;
 	const loaded = new Promise(resolve => { finishLoad = resolve; });
+	const window = { matchMedia: () => mobile };
 	const menu = new Function('baseclass', 'ui', 'L', 'document', 'window', source)(
 		{ extend: object => object },
 		{
@@ -52,12 +53,12 @@ function fixture() {
 			bind: (fn, context) => fn.bind(context),
 			env: { dispatchpath: ['admin', 'status', 'overview'] }
 		},
-		document, { matchMedia: () => mobile }
+		document, window
 	);
 	let mainRenders = 0, tabRenders = 0;
 	menu.renderModeMenu = () => { mainRenders++; };
 	menu.renderTabMenu = () => { tabRenders++; };
-	return { menu, button, close, firstLink, header, mobile, sidebar, mask, content, document, loaded, finishLoad,
+	return { menu, button, close, firstLink, header, mobile, sidebar, mask, content, document, window, loaded, finishLoad,
 		mainRenders: () => mainRenders, tabRenders: () => tabRenders };
 }
 
@@ -69,6 +70,22 @@ function assertOpen(f, open) {
 	assert.equal(f.sidebar.inert, f.mobile.matches && !open);
 	assert.equal(!!f.header.inert, open);
 }
+
+test('sidebar sizing combines wrapped hostname fragments after the font loads', async () => {
+	const f = fixture();
+	const brand = { style: { setProperty(key, value) { this[key] = value; } } };
+	f.document.querySelector = selector => selector === '.sidenav-header .brand' ? brand : null;
+	f.document.fonts = { ready: Promise.resolve() };
+	f.document.createRange = () => ({
+		selectNodeContents(node) { assert.equal(node, brand); },
+		getClientRects() { return [{ width: 120 }, { width: 100 }, { width: 40 }]; }
+	});
+	f.window.getComputedStyle = () => ({ fontSize: '26px' });
+	f.menu.fitSidebarHostname();
+	assert.equal(brand.style['--hostname-ems'], undefined);
+	await f.document.fonts.ready;
+	assert.equal(brand.style['--hostname-ems'], 10);
+});
 
 test('the first sidebar tap is preserved while menu data is still loading', async () => {
 	const f = fixture();

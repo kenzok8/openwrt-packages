@@ -204,6 +204,26 @@ return view.extend({
 			return node;
 		};
 
+		o = s.option(form.ListValue, 'radius_scale', _('Corner radius'));
+		o.value('0', '0% (' + _('Square corners') + ')');
+		// Match the .375rem control radius at the browser's root font size.
+		var buttonRadius = parseFloat(window.getComputedStyle(document.documentElement).fontSize) * .375;
+		for (var scale of [0.5, 1, 1.5, 2]) {
+			var label = (scale * 100) + '%';
+			if (scale === 1)
+				label += ' (' + _('Default') + ')';
+			o.value(String(scale), label + ' · ' + _('Buttons') + ' ' + Number((buttonRadius * scale).toFixed(2)) + 'px');
+		}
+		o.default = '1';
+		o.rmempty = false;
+		o.cfgvalue = function(section_id) {
+			var value = uci.get('argon', section_id, 'radius_scale');
+			return this.keylist.includes(value) ? value : this.default;
+		};
+		o.onchange = function(ev, section_id, value) {
+			document.documentElement.style.setProperty('--radius-scale', value);
+		};
+
 		o = s.option(ColorValue, 'primary', _('Primary color'), _('A HEX color (default: #5e72e4).'));
 		o.default = '#5e72e4';
 		o.rmempty = false;

@@ -78,6 +78,10 @@ msgstr "Ikona przeglądarki"
 msgid "Built-in"
 msgstr "Wbudowane"
 
+#: htdocs/luci-static/resources/view/argon-config.js:215
+msgid "Buttons"
+msgstr "Przyciski"
+
 #: htdocs/luci-static/resources/view/argon-config.js:122
 msgid "Centered card"
 msgstr "Wyśrodkowana karta"
@@ -89,6 +93,10 @@ msgstr "Zmiany są stosowane natychmiast. Odśwież otwarte strony, aby zaktuali
 #: htdocs/luci-static/resources/view/argon-config.js:121
 msgid "Classic sidebar"
 msgstr "Klasyczny panel boczny"
+
+#: htdocs/luci-static/resources/view/argon-config.js:207
+msgid "Corner radius"
+msgstr "Promień zaokrąglenia rogów"
 
 #: htdocs/luci-static/resources/view/argon-config.js:210
 #: htdocs/luci-static/resources/view/argon-config.js:229
@@ -111,6 +119,10 @@ msgstr "Kolory trybu ciemnego"
 #: htdocs/luci-static/resources/view/argon-config.js:226
 msgid "Dark mode login panel"
 msgstr "Panel logowania w trybie ciemnym"
+
+#: htdocs/luci-static/resources/view/argon-config.js:214
+msgid "Default"
+msgstr "Domyślnie"
 
 #: htdocs/luci-static/resources/argon-sshkeys.js:33
 #: htdocs/luci-static/resources/view/argon-config.js:338
@@ -280,6 +292,10 @@ msgstr "Zapisywanie trybu motywu…"
 #: htdocs/luci-static/resources/view/argon-config.js:314
 msgid "Size"
 msgstr "Rozmiar"
+
+#: htdocs/luci-static/resources/view/argon-config.js:208
+msgid "Square corners"
+msgstr "Proste rogi"
 
 #: htdocs/luci-static/resources/view/argon-config.js:116
 msgid "Theme configuration"

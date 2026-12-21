@@ -22,18 +22,25 @@
   box-shadow: var(--sidebar-shadow);
 }
 .main-left .sidenav-header {
+  container-type: inline-size;
   padding: 1.5rem 0.5rem;
   text-align: center;
 }
 .main-left .sidenav-header .brand {
   display: block;
-  margin: 0 2rem;
   font-size: 1.8rem;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   font-family: var(--font-family-brand);
   color: var(--sidebar-brand-color);
   text-decoration: none;
   text-align: center;
   cursor: default;
+}
+@supports (font-size: 1cqi) {
+  .main-left .sidenav-header .brand {
+    font-size: clamp(1rem, calc(99cqi / var(--hostname-ems, 1)), 1.8rem);
+  }
 }
 .main-left .sidenav-header .brand .logo {
   max-width: 100%;
@@ -1160,7 +1167,7 @@ header .header-actions {
   height: 1.75rem;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: var(--radius-circle);
+  border-radius: calc(50% * var(--radius-scale));
   background: var(--surface-raised);
   color: var(--text-strong);
   cursor: pointer;
@@ -1207,7 +1214,7 @@ header .header-actions {
   max-height: calc(100dvh - 5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: calc(var(--radius-card) - var(--radius-small) - 1px);
+  padding: calc(var(--control-gap) - 1px);
   margin: 0;
   color: var(--dropdown-text);
   background: var(--surface-panel);
@@ -2199,7 +2206,7 @@ body:not(.Interfaces) .cbi-rowstyle-2:first-child {
   overscroll-behavior: contain;
   margin: 0.25rem 0;
   left: 0;
-  padding: calc(var(--radius-panel) - var(--radius-small) - 1px);
+  padding: calc(0.25rem - 1px);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-panel);
   background: var(--surface-panel);
@@ -2846,6 +2853,14 @@ code {
   padding: 0.2rem 0.5rem;
   border-radius: var(--radius-small);
 }
+.zonebadge[style*="--zone-color-rgb"],
+.ifacebox-head[style*="--zone-color-rgb"] {
+  color: var(--zone-custom-label-color);
+}
+.zonebadge[style*="--zone-color-rgb"] strong,
+.ifacebox-head[style*="--zone-color-rgb"] strong {
+  color: inherit;
+}
 .zonebadge[style*="--zone-color-rgb"][style*="144, 240, 144"],
 .ifacebox-head[style*="--zone-color-rgb"][style*="144, 240, 144"] {
   --zone-color-rgb: var(--zone-positive-rgb) !important;
@@ -2866,14 +2881,6 @@ code {
 .ifacebox-head[style*="--zone-color-rgb"][style*="238, 238, 238"] {
   background-color: rgb(var(--zone-color-rgb)) !important;
   color: var(--zone-label-color);
-}
-.zonebadge[style*="--zone-color-rgb"][style*="144, 240, 144"] strong,
-.ifacebox-head[style*="--zone-color-rgb"][style*="144, 240, 144"] strong,
-.zonebadge[style*="--zone-color-rgb"][style*="240, 144, 144"] strong,
-.ifacebox-head[style*="--zone-color-rgb"][style*="240, 144, 144"] strong,
-.zonebadge[style*="--zone-color-rgb"][style*="238, 238, 238"] strong,
-.ifacebox-head[style*="--zone-color-rgb"][style*="238, 238, 238"] strong {
-  color: inherit;
 }
 .zonebadge .ifacebadge {
   margin: 0.1rem 0.2rem;

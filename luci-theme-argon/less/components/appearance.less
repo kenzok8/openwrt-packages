@@ -34,7 +34,7 @@ header .header-actions {
     height: 1.75rem;
     padding: 0;
     border: 1px solid transparent;
-    border-radius: var(--radius-circle);
+    border-radius: calc(50% * var(--radius-scale));
     background: var(--surface-raised);
     color: var(--text-strong);
     cursor: pointer;
@@ -89,8 +89,7 @@ header .header-actions {
     max-height: calc(100dvh - 5rem);
     overflow-y: auto;
     overscroll-behavior: contain;
-    // Inset the compact options evenly, including around the rounded corners.
-    padding: calc(var(--radius-card) - var(--radius-small) - 1px);
+    padding: calc(var(--control-gap) - 1px);
     margin: 0;
     color: var(--dropdown-text);
     background: var(--surface-panel);

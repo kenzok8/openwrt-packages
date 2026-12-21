@@ -202,8 +202,25 @@ return baseclass.extend({
 	 */
 	__init__: function () {
 		this.bindSidebarToggle();
+		this.fitSidebarHostname();
 		this.patchDynamicListFocus();
 		ui.menu.load().then(L.bind(this.render, this));
+	},
+
+	fitSidebarHostname: function () {
+		const brand = document.querySelector('.sidenav-header .brand');
+		if (!brand || !document.fonts)
+			return;
+
+		// Measure the rendered text once, including any wrapped lines and fallback
+		// glyphs. The container then scales the font as the sidebar changes width.
+		document.fonts.ready.then(() => {
+			const range = document.createRange();
+			range.selectNodeContents(brand);
+			const width = Array.from(range.getClientRects()).reduce((sum, rect) => sum + rect.width, 0);
+			if (width > 0)
+				brand.style.setProperty('--hostname-ems', width / parseFloat(window.getComputedStyle(brand).fontSize));
+		});
 	},
 
 	patchDynamicListFocus: function () {
