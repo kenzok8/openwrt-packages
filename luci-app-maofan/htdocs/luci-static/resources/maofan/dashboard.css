@@ -2919,6 +2919,11 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	font-size: 13px;
 }
 
+.mf-dashboard input.mf-dr-input.is-invalid {
+	border-color: var(--mf-danger) !important;
+	box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.16) !important;
+}
+
 .mf-icon-picker {
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -3749,6 +3754,35 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	font-size: 12px;
 	padding: 2px 10px;
 	font-weight: 650;
+}
+
+.mf-row-pon {
+	align-items: center;
+}
+
+.mf-pon-val {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	flex-wrap: wrap;
+	min-width: 0;
+}
+
+.mf-pon-power {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--mf-ink);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.mf-pon-power.is-warn {
+	color: var(--mf-warn-fg);
+}
+
+.mf-pon-power.is-danger {
+	color: var(--mf-danger-fg);
 }
 
 /* NAT card bottom row with external test link */
@@ -4945,6 +4979,26 @@ html[data-darkmode="true"] .mf-sort-menu {
 }
 
 @media (max-width: 520px) {
+	/* #75 Keep clients card header aligned cleanly on two rows after base .mf-dev-head-right */
+	.mf-devices-card > .mf-card-head {
+		flex-wrap: wrap;
+		row-gap: 8px;
+	}
+	.mf-devices-card > .mf-card-head > .mf-card-title-left {
+		width: 100%;
+		justify-content: space-between;
+	}
+	.mf-devices-card > .mf-card-head > .mf-card-title-left .mf-client-tabs {
+		margin-left: auto;
+	}
+	.mf-dev-head-right {
+		width: 100%;
+		justify-content: space-between;
+		flex-wrap: nowrap;
+	}
+	.mf-dev-head-right > .mf-seg {
+		margin-left: auto;
+	}
 	.mf-reboot-btn {
 		padding: 5px 10px;
 		font-size: 11.5px;

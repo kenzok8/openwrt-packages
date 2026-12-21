@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.1';
+var VERSION = '1.3.2';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -873,7 +873,7 @@ function mount(root, api) {
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-19';
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-1';
 	document.head.appendChild(css);
 	root.classList.add('mf-dashboard');
 
@@ -2118,13 +2118,17 @@ function mount(root, api) {
 			row: add(el('div', 'mf-row mf-row-ipv6'), [el('span', 'mf-row-label', 'IPv6'), ipv6ValEl]),
 			valEl: ipv6ValEl
 		};
+		var ponValEl = el('div', 'mf-pon-val');
+		var ponRowEl = add(el('div', 'mf-row mf-row-pon'), [el('span', 'mf-row-label', '光路状态'), ponValEl]);
+		ponRowEl.style.display = 'none';
 		var internetRows = add(el('div', 'mf-internet-rows'), [
 			wanIpRow.row,
 			pubIpRow.row,
 			gwRow.row,
 			gwLatRow,
 			dnsRow.row,
-			ipv6Row.row
+			ipv6Row.row,
+			ponRowEl
 		]);
 
 		add(internetCard, [
@@ -2442,6 +2446,8 @@ function mount(root, api) {
 			gwLatPill: gwLatPill,
 			dnsEl: dnsRow.valEl,
 			ipv6El: ipv6Row.valEl,
+			ponRowEl: ponRowEl,
+			ponValEl: ponValEl,
 			devicesCard: devicesCard,
 			tabOnlineBtn: tabOnlineBtn,
 			tabOfflineBtn: tabOfflineBtn,
@@ -2689,13 +2695,14 @@ function mount(root, api) {
 		var duplexText = p.duplex === 'full' ? '全双工' : (p.duplex === 'half' ? '半双工' : '');
 		var speedText = isUsb
 			? (up ? (p.usb_gen || '已连接') : '未连接')
-			: formatPortSpeed(p.speed, up);
+			: (!(p.speed > 0) && p.speed_text ? (up ? p.speed_text : '未连接') : formatPortSpeed(p.speed, up));
 		if (isUsb) {
 			item.title = label + ' · ' + (up ? ('已连接 · ' + (p.product || 'USB 设备')) : '未插入设备');
 		} else {
 			item.title = label + ' (' + p.name + ') · ' + (up ? '已连接' : '未连接') +
-				(p.speed > 0 ? (' · ' + p.speed + ' Mbps') : '') +
-				(duplexText ? (' · ' + duplexText) : '');
+				(p.speed > 0 ? (' · ' + p.speed + ' Mbps') : (p.speed_text ? (' · ' + p.speed_text) : '')) +
+				(duplexText ? (' · ' + duplexText) : '') +
+				(p.pon_rx != null ? (' · 收光 ' + p.pon_rx.toFixed(1) + ' dBm') : '');
 		}
 		add(item, [
 			iconBox,
@@ -3112,6 +3119,37 @@ function mount(root, api) {
 			}
 		}
 
+		if (s.pon && s.pon.device) {
+			var pon = s.pon;
+			var ponStateCls = pon.registered ? 'ok' : (pon.optical_signal ? 'warn' : 'danger');
+			var ponNodes = [el('span', 'mf-badge-sm ' + ponStateCls, pon.state_label || (pon.registered ? '已注册' : '未注册'))];
+			var rxOk = typeof pon.rx_power === 'number';
+			var txOk = typeof pon.tx_power === 'number';
+			if (rxOk || txOk) {
+				var pParts = [];
+				if (rxOk) pParts.push('收 ' + (pon.rx_power > 0 ? '+' : '') + pon.rx_power.toFixed(1));
+				if (txOk) pParts.push('发 ' + (pon.tx_power > 0 ? '+' : '') + pon.tx_power.toFixed(1));
+				var pCls = 'mf-pon-power';
+				if (rxOk && (pon.rx_power < -27 || pon.rx_power > -6)) pCls += ' is-danger';
+				else if (rxOk && (pon.rx_power < -24 || pon.rx_power > -8)) pCls += ' is-warn';
+				ponNodes.push(el('span', pCls, pParts.join(' / ') + ' dBm'));
+			}
+			ui.ponValEl.replaceChildren.apply(ui.ponValEl, ponNodes);
+			var ponTips = [];
+			if (pon.mode_label) ponTips.push('制式: ' + pon.mode_label);
+			if (rxOk) ponTips.push('收光功率: ' + pon.rx_power.toFixed(2) + ' dBm');
+			if (txOk) ponTips.push('发光功率: ' + pon.tx_power.toFixed(2) + ' dBm');
+			if (typeof pon.temperature === 'number') ponTips.push('模块温度: ' + pon.temperature.toFixed(1) + '℃');
+			if (typeof pon.voltage === 'number') ponTips.push('供电电压: ' + pon.voltage.toFixed(2) + ' V');
+			if (typeof pon.tx_bias === 'number') ponTips.push('偏置电流: ' + pon.tx_bias.toFixed(1) + ' mA');
+			if (pon.llid != null) ponTips.push('LLID: ' + pon.llid);
+			if (pon.bridge) ponTips.push('桥接: ' + pon.bridge);
+			ui.ponRowEl.title = ponTips.join(' · ');
+			ui.ponRowEl.style.display = '';
+		} else {
+			ui.ponRowEl.style.display = 'none';
+		}
+
 		var status = core.ipStatus(activeWan, activeNat, s.time);
 		ui.pubIpEl.title = status.text;
 
@@ -3324,6 +3362,8 @@ function mount(root, api) {
 				return d.band + ': ' + d.temp + '℃';
 			}).join(' · ');
 			tempNodes.push(makeTempGauge('Wi-Fi', 'Wi-Fi 射频', temps.wifi, (wTip ? (wTip + ' · ') : '') + '无线射频芯片温度'));
+		} else if (temps.pon != null) {
+			tempNodes.push(makeTempGauge('光模块', '光模块温度', temps.pon, 'PON 光模块传感器温度（健康区间 < 65℃）'));
 		}
 		if (!tempNodes.length)
 			tempNodes.push(el('span', 'mf-note', '此设备未提供温度'));
