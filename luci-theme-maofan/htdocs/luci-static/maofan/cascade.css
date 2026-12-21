@@ -498,6 +498,15 @@ body > footer a:hover {
 
 /* Desktop Collapsible Mini-Rail Sidebar (68px) */
 @media (min-width: 801px) {
+	/* #73 Keep brand header and footer pinned while only the menu list scrolls, preventing Windows scrollbar shift/truncation */
+	html:not([data-nav="top"]) body > header {
+		overflow: hidden;
+	}
+	html:not([data-nav="top"]) header #topmenu.nav {
+		overflow-y: auto;
+		overflow-x: hidden;
+		min-height: 0;
+	}
 	html[data-sidebar="collapsed"]:not([data-nav="top"]) body > header {
 		width: 68px;
 		padding: 18px 10px 14px;
@@ -1110,6 +1119,28 @@ textarea:focus,
 	outline: none;
 }
 
+/* #81 Clear visual error indicator for invalid LuCI inputs */
+.cbi-input-invalid,
+input.cbi-input-invalid,
+select.cbi-input-invalid,
+textarea.cbi-input-invalid,
+.cbi-select.cbi-input-invalid,
+.cbi-dropdown.cbi-input-invalid:not(.btn):not(.cbi-button) {
+	border-color: var(--mf-danger) !important;
+	box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.14) !important;
+}
+
+.cbi-input-invalid:focus,
+input.cbi-input-invalid:focus,
+select.cbi-input-invalid:focus,
+textarea.cbi-input-invalid:focus,
+.cbi-select.cbi-input-invalid.focus,
+.cbi-dropdown.cbi-input-invalid:focus,
+.cbi-dropdown.cbi-input-invalid[open] {
+	border-color: var(--mf-danger) !important;
+	box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.24) !important;
+}
+
 /* Modern Checkboxes & iOS Toggle Switch for Form Rows */
 input[type="checkbox"] {
 	width: 16px;
@@ -1168,7 +1199,8 @@ html[data-darkmode="true"] .cbi-value-field > .cbi-checkbox > input[type="checkb
 	background: #3e4553;
 }
 
-.cbi-value-field > .cbi-checkbox > input[type="checkbox"]:checked::before {
+.cbi-value-field > .cbi-checkbox > input[type="checkbox"]:checked::before,
+html[data-darkmode="true"] .cbi-value-field > .cbi-checkbox > input[type="checkbox"]:checked::before {
 	background: #25b865;
 }
 
