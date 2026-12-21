@@ -8,7 +8,7 @@
 /* Throughput small-multiples chart: shared time axis (built once per span and
    fitted on layout/unfold/font load), SVG curves and interactive crosshair. */
 
-var POLL_S = kit.POLL_S;
+var sampleMs = kit.sampleMs;
 var WINDOW_MS = kit.WINDOW_MS;
 var icon = kit.icon;
 var svgRoot = kit.svgRoot;
@@ -69,10 +69,16 @@ var METHODS = {
 	   history point [ t, rx, tx ]: the uplink receives what clients
 	   download, a radio sends it. */
 	chartSeries: function() {
-		var m = this.m;
-		var list = [ { key: m.uplink ? lineKey(m.uplink) : 'uplink', label: m.uplink ? _('Uplink %s').format(m.uplink.dev) : _('Uplink', 'vantage'), dn: 1, up: 2 } ];
-		this.extraLines().forEach(function(x) { list.push({ key: lineKey(x), label: _('Uplink %s').format(x.dev), dn: 1, up: 2 }); });
-		m.radios.forEach(function(r) { list.push({ key: r.id, label: _('%s radio').format(r.bandLabel), dn: 2, up: 1 }); });
+		var m = this.m, st = this.st || {};
+		var list = [ { key: m.uplink ? lineKey(m.uplink) : 'uplink', label: m.uplink ? _('Uplink %s').format(m.uplink.dev) : _('Uplink', 'vantage'),
+			dn: 1, up: 2, live: !!st.uplinkRate } ];
+		this.extraLines().forEach(function(x) {
+			var key = lineKey(x);
+			list.push({ key: key, label: _('Uplink %s').format(x.dev), dn: 1, up: 2, live: !!(st.extraRates && st.extraRates[key]) });
+		});
+		m.radios.forEach(function(r) {
+			list.push({ key: r.id, label: _('%s radio').format(r.bandLabel), dn: 2, up: 1, live: !!(st.radioRates && st.radioRates[r.id]) });
+		});
 		return list;
 	},
 
@@ -91,16 +97,19 @@ var METHODS = {
 		/* history keeps only samples newer than the window, so its oldest is
 		   up to one poll short of five minutes: allow two polls, or the
 		   subtitle flips to "collecting" with a full history */
-		dm.full = dm.age >= WINDOW_MS - POLL_S * 2000;
+		var step = sampleMs();
+		dm.full = dm.age >= WINDOW_MS - 2 * step;
 		var ticks = [];
 		for (var k = 1; k * 60000 < dm.span - 20000; k++) ticks.push(k);
 		var rows = [], samples = 0;
 		this.chartMeta = { t0: dm.t0, t1: dm.t1, rows: rows };
 
 		dom.content(el.chartRows, list.map(function(s) {
-			var d = (net[s.key] || []).filter(function(p) { return p[0] >= dm.t0 - POLL_S * 1000; });
+			var d = (net[s.key] || []).filter(function(p) { return p[0] >= dm.t0 - step; });
 			var sd = series.stats(d, s.dn, dm.t0), su = series.stats(d, s.up, dm.t0);
-			var last = d.length ? d[d.length - 1] : null, fresh = !!(last && now - last[0] < POLL_S * 3000);
+			/* A recent point can predate a counter reset. Keep it on the
+			   curve and out of the live readout until a rate returns. */
+			var last = d.length ? d[d.length - 1] : null, fresh = !!(s.live && last && now - last[0] < 3 * step);
 			var g = series.chartGeom(style, sd.peak, su.peak, rateUnit()), pk = fmt.rateParts(sd.peak, su.peak);
 			samples = Math.max(samples, sd.n);
 
@@ -238,15 +247,15 @@ var METHODS = {
 		if (!meta) return;
 		var ref = this.chartRef(), span = meta.t1 - meta.t0;
 		var t = at.t != null ? at.t : meta.t0 + at.x * span;
-		var i = series.nearest(ref, t);
-		if (i < 0 || ref[i][0] < meta.t0 - 1000 || (at.x != null && Math.abs(ref[i][0] - t) > POLL_S * 2000)) { this.chartHide(); return; }
+		var i = series.nearest(ref, t), step = sampleMs();
+		if (i < 0 || ref[i][0] < meta.t0 - 1000 || (at.x != null && Math.abs(ref[i][0] - t) > 2 * step)) { this.chartHide(); return; }
 		var tp = ref[i][0], x = (tp - meta.t0) / span * 100;
 		this.ui.hover = at.t != null ? { t: tp } : at;
 		el.chartCursor.hidden = false;
 		el.chartCursor.style.left = x.toFixed(2) + '%';
 		var said = [];
 		var tipRows = meta.rows.map(function(r) {
-			var j = series.nearest(r.d, tp), p = (j >= 0 && Math.abs(r.d[j][0] - tp) < POLL_S * 1000) ? r.d[j] : null;
+			var j = series.nearest(r.d, tp), p = (j >= 0 && Math.abs(r.d[j][0] - tp) < step) ? r.d[j] : null;
 			var vd = p ? p[r.s.dn] : null, vu = p ? p[r.s.up] : null;
 			r.dotD.hidden = vd == null;
 			r.dotU.hidden = vu == null;

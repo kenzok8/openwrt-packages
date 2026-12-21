@@ -727,6 +727,9 @@ function readBackdrop() {
    left idle asks every LOW_IDLE_POLL_MS: its samples are no gaps */
 function gapMs() { return lowPower() ? LOW_IDLE_POLL_MS * 1.75 : POLL_S * 3500; }
 
+/* On a stable network Low-power takes a sample on alternate ticks. */
+function sampleMs() { return POLL_S * (lowPower() ? 2000 : 1000); }
+
 function lowPower() {
 	var root = typeof document !== 'undefined' ? document.documentElement : null;
 	return !!(root && root.getAttribute && root.getAttribute('data-vt-power') === 'low');
@@ -855,6 +858,7 @@ return baseclass.extend({
 	readBackdrop: readBackdrop,
 	writeBackdrop: writeBackdrop,
 	gapMs: gapMs,
+	sampleMs: sampleMs,
 	lowPower: lowPower,
 	movesUnfocused: movesUnfocused,
 	speedUnits: speedUnits,
