@@ -682,6 +682,254 @@ function sample_wan_counters(prev_map, cur_devs, mono, interval) {
 	};
 }
 
+function read_sys_num(path) {
+	let raw = fs.readfile(path);
+	if (raw == null)
+		return null;
+	let s = trim(raw);
+	if (!length(s))
+		return null;
+	let v = +s;
+	return v == v ? v : null;
+}
+
+function read_sys_uptime() {
+	let raw = fs.readfile('/proc/uptime');
+	if (!raw)
+		return null;
+	let parts = split(trim(raw), /\s+/);
+	let v = +parts[0];
+	return (v == v && v > 0) ? v : null;
+}
+
+function is_pon_dev(dev) {
+	return type(dev) == 'string' && !!match(lc(dev), /^pon[0-9]+$/);
+}
+
+// On shared EPON/GPON trees the OLT can continuously broadcast IPTV/multicast frames onto pon0
+// (e.g. ~850 pkt/s = ~9.6 Mbps idle RX noise). Detect sustained high multicast rate so we can
+// measure true downstream broadband throughput cleanly via physical LAN egress counters instead.
+function pon_rx_has_mcast_noise(pon_dev) {
+	let mcast = read_sys_num('/sys/class/net/' + pon_dev + '/statistics/multicast');
+	if (mcast == null || mcast <= 0)
+		return false;
+	let up = read_sys_uptime();
+	if (up != null && up >= 1 && (mcast / up) >= 20)
+		return true;
+	let rx_pkts = read_sys_num('/sys/class/net/' + pon_dev + '/statistics/rx_packets');
+	if (rx_pkts != null && rx_pkts >= 500 && mcast * 4 > rx_pkts)
+		return true;
+	return false;
+}
+
+function find_pon_bridge_members(pon_dev) {
+	let prefix = pon_dev + '.';
+	for (let brpath in (fs.glob('/sys/class/net/*/brif') ?? [])) {
+		let br = split(brpath, '/')[4];
+		if (!br || br == 'br-lan')
+			continue;
+		let has_pon = false;
+		let phys_members = [];
+		let seen = {};
+		for (let mpath in (fs.glob(brpath + '/*') ?? [])) {
+			let mname = split(mpath, '/')[6];
+			if (!mname)
+				continue;
+			if (mname == pon_dev || substr(mname, 0, length(prefix)) == prefix) {
+				has_pon = true;
+			} else {
+				let phys = strip_vlan(mname);
+				if (phys && !is_pon_dev(phys) && !seen[phys] && fs.access('/sys/class/net/' + phys + '/statistics/tx_bytes')) {
+					seen[phys] = true;
+					push(phys_members, phys);
+				}
+			}
+		}
+		if (has_pon)
+			return { bridge: br, members: phys_members };
+	}
+	return null;
+}
+
+function read_pon_lan_egress_bytes(pon_dev, br_info) {
+	let members = [];
+	let seen = {};
+	if (br_info && length(br_info.members)) {
+		members = br_info.members;
+	} else {
+		for (let p in (fs.glob('/sys/class/net/br-lan/brif/*') ?? [])) {
+			let name = strip_vlan(split(p, '/')[6]);
+			if (!name || seen[name] || is_pon_dev(name))
+				continue;
+			if (match(lc(name), /^(lo|br-|veth|docker|tun|tap|wg|tailscale|wlan|phy[0-9]|ra[0-9]|rai[0-9]|rax[0-9]|ath[0-9]|wl[0-9])/))
+				continue;
+			if (fs.access('/sys/class/net/' + name + '/statistics/tx_bytes')) {
+				seen[name] = true;
+				push(members, name);
+			}
+		}
+		for (let p in (fs.glob('/sys/class/net/lan[0-9]*') ?? [])) {
+			let name = split(p, '/')[4];
+			if (!name || seen[name] || index(name, '.') >= 0)
+				continue;
+			if (fs.access('/sys/class/net/' + name + '/statistics/tx_bytes')) {
+				seen[name] = true;
+				push(members, name);
+			}
+		}
+	}
+	if (!length(members))
+		return null;
+	let sum_tx = 0;
+	let got = false;
+	for (let m in members) {
+		let tx = read_sys_num('/sys/class/net/' + m + '/statistics/tx_bytes');
+		if (tx != null) {
+			sum_tx += tx;
+			got = true;
+		}
+	}
+	return got ? sum_tx : null;
+}
+
+function read_pon_counter_pair(pon_dev, br_info) {
+	let tx = read_sys_num('/sys/class/net/' + pon_dev + '/statistics/tx_bytes');
+	let pon_rx = read_sys_num('/sys/class/net/' + pon_dev + '/statistics/rx_bytes');
+	if (tx == null || pon_rx == null)
+		return null;
+	let rx = pon_rx;
+	if (pon_rx_has_mcast_noise(pon_dev)) {
+		let lan_egress = read_pon_lan_egress_bytes(pon_dev, br_info);
+		if (lan_egress != null)
+			rx = lan_egress;
+	}
+	return { rx: rx, tx: tx };
+}
+
+function is_phys_dev_exclusive_for_wan(pd, w, wan_info) {
+	if (type(pd) != 'string' || !match(pd, /^[A-Za-z0-9_.:-]{1,32}$/))
+		return false;
+	if (!fs.access('/sys/class/net/' + pd + '/statistics/rx_bytes'))
+		return false;
+
+	let w_l2 = type(w?.status?.device) == 'string' ? w.status.device : null;
+	let w_l3 = type(w?.device) == 'string' ? w.device : null;
+
+	// Check ALL configured/dumped interfaces (including down WANs, LAN, IPTV, VLANs)
+	for (let st in (wan_info?.dump_list ?? [])) {
+		if (!st || st.interface == w?.name || st.interface == 'loopback')
+			continue;
+		let s_l2 = type(st.device) == 'string' ? st.device : null;
+		let s_l3 = type(st.l3_device) == 'string' ? st.l3_device : null;
+		// Allow IPv6 companion sharing the exact same L2/L3 device as this WAN
+		let s_proto = lc(st.proto ?? '');
+		let is_v6_comp = (s_proto == 'dhcpv6' || s_proto == '6in4' || s_proto == '6to4' || s_proto == '6rd' || s_proto == 'dslite' || s_proto == 'map') &&
+			((s_l3 && s_l3 == w_l3) || (s_l2 && s_l2 == w_l2));
+		if (is_v6_comp)
+			continue;
+		if ((s_l2 && strip_vlan(s_l2) == pd) || (s_l3 && strip_vlan(s_l3) == pd))
+			return false;
+	}
+
+	// Reject if any other VLAN sub-interface exists on the same physical parent (e.g. eth0.1 + eth0.2)
+	for (let vp in (fs.glob('/sys/class/net/' + pd + '.*') ?? [])) {
+		let vname = split(vp, '/')[4];
+		if (vname && vname != w_l2 && vname != w_l3)
+			return false;
+	}
+
+	// Reject if any bridge includes this physical parent or a VLAN on it (e.g. br-lan -> eth0.1)
+	for (let mpath in (fs.glob('/sys/class/net/*/brif/*') ?? [])) {
+		let mname = split(mpath, '/')[6];
+		if (mname && strip_vlan(mname) == pd && mname != w_l2)
+			return false;
+	}
+
+	return true;
+}
+
+function read_wan_device_counters(wan_info) {
+	let wans = wan_info?.wans ?? [];
+	let phys_use_cnt = {};
+	for (let w in wans) {
+		let pd = w.phys_device;
+		if (type(pd) == 'string' && length(pd))
+			phys_use_cnt[pd] = (phys_use_cnt[pd] ?? 0) + 1;
+	}
+
+	let list = [];
+	let by_wan = {};
+	let seen_key = {};
+	let has_up_wan = false;
+
+	for (let w in wans) {
+		if (!w.up)
+			continue;
+		has_up_wan = true;
+		let pd = w.phys_device;
+		let rx = null, tx = null, key = null;
+
+		if (is_pon_dev(pd) && (phys_use_cnt[pd] ?? 0) <= 1 && fs.access('/sys/class/net/' + pd + '/statistics/tx_bytes')) {
+			let br_info = find_pon_bridge_members(pd);
+			let pair = read_pon_counter_pair(pd, br_info);
+			if (pair) {
+				rx = pair.rx;
+				tx = pair.tx;
+				key = pd;
+			}
+		}
+
+		if (key == null) {
+			let is_pppoe = (lc(w.proto ?? '') == 'pppoe') ||
+				(type(w.device) == 'string' && substr(w.device, 0, 6) == 'pppoe-');
+			let use_phys = is_pppoe && pd != w.device &&
+				(phys_use_cnt[pd] ?? 0) <= 1 &&
+				is_phys_dev_exclusive_for_wan(pd, w, wan_info);
+			let cdev = use_phys ? pd : w.device;
+			if (type(cdev) == 'string' && match(cdev, /^[A-Za-z0-9_.:-]{1,32}$/)) {
+				rx = read_sys_num('/sys/class/net/' + cdev + '/statistics/rx_bytes');
+				tx = read_sys_num('/sys/class/net/' + cdev + '/statistics/tx_bytes');
+				if (rx != null && tx != null)
+					key = cdev;
+			}
+		}
+
+		if (key != null && rx != null && tx != null) {
+			by_wan[w.name] = { dev: key, rx: rx, tx: tx };
+			if (!seen_key[key]) {
+				seen_key[key] = true;
+				push(list, { dev: key, rx: rx, tx: tx });
+			}
+		}
+	}
+
+	// Optical modem pure bridge mode: no L3 WAN is up (or LAN management only),
+	// but pon0 is up and bridged (e.g. br-pon = pon0.1038 + lan1).
+	let bridge_pon = null;
+	if (!has_up_wan || wan_info?.role == 'lan') {
+		for (let p in (fs.glob('/sys/class/net/pon*') ?? [])) {
+			let pdev = split(p, '/')[4];
+			if (!is_pon_dev(pdev))
+				continue;
+			let car = read_sys_num('/sys/class/net/' + pdev + '/carrier');
+			let br_info = find_pon_bridge_members(pdev);
+			if (car == 1 && br_info) {
+				let pair = read_pon_counter_pair(pdev, br_info);
+				if (pair) {
+					bridge_pon = pdev;
+					list = [{ dev: pdev, rx: pair.rx, tx: pair.tx }];
+					by_wan = {};
+					if (wan_info?.primary?.name)
+						by_wan[wan_info.primary.name] = { dev: pdev, rx: pair.rx, tx: pair.tx };
+					break;
+				}
+			}
+		}
+	}
+
+	return { list: list, by_wan: by_wan, bridge_pon: bridge_pon };
+}
+
 export {
 	parse_wan_config,
 	strip_vlan,
@@ -695,5 +943,6 @@ export {
 	resolve_wans,
 	discover_wans,
 	collect_router_ips,
-	sample_wan_counters
+	sample_wan_counters,
+	read_wan_device_counters
 };

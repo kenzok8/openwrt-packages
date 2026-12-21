@@ -31,13 +31,18 @@ function valid_mac(mac) {
 	return type(mac) == 'string' && !!match(lc(trim(mac)), /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/);
 }
 
-function clean_name(val) {
+function trim_spaces(val) {
 	if (type(val) != 'string')
 		return '';
-	let s = trim(replace(val, /[[:cntrl:]]/g, ''));
-	if (length(s) > 48)
-		s = substr(s, 0, 48);
-	return s;
+	return replace(val, /^ +| +$/g, '');
+}
+
+function valid_dhcp_hostname(val) {
+	if (type(val) != 'string')
+		return false;
+	if (!length(val))
+		return true;
+	return !!match(val, /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/);
 }
 
 function normalize_mac_list(val) {
@@ -258,12 +263,22 @@ if (MODE_ARG == 'get') {
 		if (!length(dns_mode))
 			dns_mode = length(dns_arr) ? 'custom' : 'inherit';
 
+		let dg_name = type(dg_rule.name) == 'string' ? trim_spaces(dg_rule.name) : '';
+		let native_dhcp_name = (dhcp_entry && !dhcp_entry.dg_owned && type(dhcp_entry.section.name) == 'string')
+			? trim_spaces(dhcp_entry.section.name)
+			: '';
+		let effective_name = dg_name;
+		if (length(native_dhcp_name) && !valid_dhcp_hostname(native_dhcp_name))
+			effective_name = native_dhcp_name;
+		else if (!length(effective_name) && length(native_dhcp_name))
+			effective_name = native_dhcp_name;
+
 		binding = {
 			bound: true,
 			source: 'device-gateway',
 			multi_mac: dhcp_entry ? dhcp_entry.multi_mac : false,
 			ip: type(dg_rule.ip) == 'string' ? trim(dg_rule.ip) : '',
-			name: type(dg_rule.name) == 'string' ? trim(dg_rule.name) : '',
+			name: effective_name,
 			gateway_mode: gw_mode,
 			dns_mode,
 			dns: dns_mode == 'custom' ? join(', ', dns_arr) : ''
@@ -365,7 +380,13 @@ let ip = type(req.ip) == 'string' ? trim(req.ip) : '';
 if (!valid_ipv4(ip))
 	respond({ ok: false, error: '请输入有效的 IPv4 地址（例如 192.168.1.100）' });
 
-let name = clean_name(req.name);
+let name_provided = exists(req, 'name');
+let raw_name = (type(req.name) == 'string') ? trim_spaces(req.name) : '';
+if (name_provided && req.name != null && type(req.name) != 'string')
+	respond({ ok: false, error: '主机名必须为字符串' });
+if (length(raw_name) && !valid_dhcp_hostname(raw_name))
+	respond({ ok: false, error: '主机名仅支持英文字母、数字和短横线（-），不能包含中文、空格或特殊符号（可留空）' });
+let name = raw_name;
 let conflict = check_ip_conflict(cfg, ip, mac, dg_avail);
 if (conflict)
 	respond({ ok: false, error: conflict });
@@ -403,19 +424,28 @@ if (dg_avail) {
 	let backup_dhcp = fs.readfile(DHCP_CONFIG_PATH);
 	let touched_dhcp = false;
 
-	// If a native (non-dg_owned) dhcp host already exists for this MAC, keep its IP aligned
+	// If a native (non-dg_owned) dhcp host already exists for this MAC, keep its IP & hostname aligned
+	// (including explicitly clearing an invalid legacy hostname #78).
 	let dhcp_entry = find_dhcp_host(cfg, mac);
 	if (dhcp_entry && !dhcp_entry.dg_owned) {
 		if (dhcp_entry.multi_mac) {
 			let cur_ip = type(dhcp_entry.section.ip) == 'string' ? trim(dhcp_entry.section.ip) : '';
-			if (cur_ip != ip || gw_mode != 'inherit' || dns_mode != 'inherit')
+			let cur_name = type(dhcp_entry.section.name) == 'string' ? trim_spaces(dhcp_entry.section.name) : '';
+			let sync_name = name_provided && (cur_name != name);
+			if (cur_ip != ip || sync_name || gw_mode != 'inherit' || dns_mode != 'inherit')
 				respond({ ok: false, error: '该 MAC 属于多 MAC 静态租约，请前往「DHCP/DNS」页面单独调整' });
 		} else {
 			let cur_ip = type(dhcp_entry.section.ip) == 'string' ? trim(dhcp_entry.section.ip) : '';
-			if (cur_ip != ip || (length(name) && dhcp_entry.section.name != name)) {
+			let cur_name = type(dhcp_entry.section.name) == 'string' ? trim_spaces(dhcp_entry.section.name) : '';
+			let sync_name = name_provided && (cur_name != name);
+			if (cur_ip != ip || sync_name) {
 				cfg.set('dhcp', dhcp_entry.sid, 'ip', ip);
-				if (length(name))
-					cfg.set('dhcp', dhcp_entry.sid, 'name', name);
+				if (sync_name) {
+					if (length(name))
+						cfg.set('dhcp', dhcp_entry.sid, 'name', name);
+					else
+						cfg.delete('dhcp', dhcp_entry.sid, 'name');
+				}
 				if (!cfg.commit('dhcp')) {
 					restore_file(DHCP_CONFIG_PATH, backup_dhcp);
 					respond({ ok: false, error: '更新已有系统静态租约失败' });
@@ -436,10 +466,12 @@ if (dg_avail) {
 	cfg.set('device-gateway', sid, 'enabled', '1');
 	cfg.set('device-gateway', sid, 'mac', mac);
 	cfg.set('device-gateway', sid, 'ip', ip);
-	if (length(name))
-		cfg.set('device-gateway', sid, 'name', name);
-	else
-		cfg.delete('device-gateway', sid, 'name');
+	if (name_provided) {
+		if (length(name))
+			cfg.set('device-gateway', sid, 'name', name);
+		else
+			cfg.delete('device-gateway', sid, 'name');
+	}
 	cfg.set('device-gateway', sid, 'gateway_mode', gw_mode);
 	cfg.delete('device-gateway', sid, 'gateway');
 	cfg.set('device-gateway', sid, 'dns_mode', dns_mode);
@@ -461,6 +493,16 @@ if (dg_avail) {
 		if (touched_dhcp)
 			restore_file(DHCP_CONFIG_PATH, backup_dhcp);
 		respond({ ok: false, error: res.out || '同步规则失败，已保留原配置' });
+	}
+	if (touched_dhcp) {
+		let reload_res = run_cmd('/etc/init.d/dnsmasq reload');
+		if (reload_res.rc != 0) {
+			restore_file(DG_CONFIG_PATH, backup_dg);
+			restore_file(DHCP_CONFIG_PATH, backup_dhcp);
+			run_cmd(DG_SYNC_PATH);
+			run_cmd('/etc/init.d/dnsmasq reload');
+			respond({ ok: false, error: reload_res.out || '重载 dnsmasq 失败，已恢复原配置' });
+		}
 	}
 
 	respond({
@@ -485,10 +527,14 @@ if (!sid)
 if (!dhcp_entry)
 	cfg.set('dhcp', sid, 'mac', [mac]);
 cfg.set('dhcp', sid, 'ip', ip);
-if (length(name))
-	cfg.set('dhcp', sid, 'name', name);
-else if (!dhcp_entry)
+if (name_provided) {
+	if (length(name))
+		cfg.set('dhcp', sid, 'name', name);
+	else
+		cfg.delete('dhcp', sid, 'name');
+} else if (!dhcp_entry) {
 	cfg.delete('dhcp', sid, 'name');
+}
 
 if (!cfg.commit('dhcp')) {
 	restore_file(DHCP_CONFIG_PATH, backup_dhcp);

@@ -2,7 +2,8 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
-import { discover_wans, strip_vlan } from './wan.uc';
+import { discover_wans, strip_vlan, read_wan_device_counters } from './wan.uc';
+import { collect_pon_status } from './pon.uc';
 import { query_wireless } from './wifi.uc';
 import { canon_ip } from './iputil.uc';
 
@@ -76,24 +77,15 @@ let lan = wan_info.by_name['lan'] ?? call('network.interface.lan', 'status');
 
 let counters = null;
 let wan_counters = {};
-let seen_cdev = {};
+let ctr_res = read_wan_device_counters(wan_info);
 let sum_rx = 0, sum_tx = 0, have_counters = false;
-for (let w in wan_info.wans) {
-	let wdev = w.device;
-	if (w.up && type(wdev) == 'string' && match(wdev, /^[A-Za-z0-9_.:-]{1,32}$/)) {
-		let rx = num('/sys/class/net/' + wdev + '/statistics/rx_bytes');
-		let tx = num('/sys/class/net/' + wdev + '/statistics/tx_bytes');
-		if (rx != null && tx != null) {
-			wan_counters[w.name] = { rx: rx, tx: tx };
-			if (!seen_cdev[wdev]) {
-				seen_cdev[wdev] = true;
-				sum_rx += rx;
-				sum_tx += tx;
-				have_counters = true;
-			}
-		}
-	}
+for (let item in ctr_res.list) {
+	sum_rx += item.rx;
+	sum_tx += item.tx;
+	have_counters = true;
 }
+for (let wname, cinfo in ctr_res.by_wan)
+	wan_counters[wname] = { rx: cinfo.rx, tx: cinfo.tx };
 if (have_counters)
 	counters = { rx: sum_rx, tx: sum_tx };
 
@@ -807,11 +799,23 @@ function is_physical_wired_dev(name, switch_cpu_devs) {
 	return true;
 }
 
-function collect_ports(wans, lan_status, uplink_role) {
+function collect_ports(wans, lan_status, uplink_role, pon_status) {
 	let ports = [];
 	let seen = {};
 	let wan_phys_devs = {};
 	let board_cfg = parse(fs.readfile('/etc/board.json'));
+
+	let make_wan_port = (wan_dev, label) => {
+		let is_pon = !!match(lc(wan_dev), /^pon[0-9]+$/);
+		let p = read_netdev_port(wan_dev, is_pon && label == 'WAN' ? 'PON' : label, 'wan', is_pon ? 'sfp' : 'rj45');
+		if (is_pon && pon_status && pon_status.device == wan_dev) {
+			if (pon_status.mode_label)
+				p.speed_text = pon_status.mode_label;
+			if (pon_status.rx_power != null)
+				p.pon_rx = pon_status.rx_power;
+		}
+		return p;
+	};
 
 	// Identify switch CPU devices (e.g. eth2) and SFP port masks from board.json
 	let switch_cpu_devs = {};
@@ -835,13 +839,35 @@ function collect_ports(wans, lan_status, uplink_role) {
 		}
 	}
 
+	const CELLULAR_PROTOS = {
+		wwan: true,
+		qmi: true,
+		mbim: true,
+		ncm: true,
+		modemmanager: true,
+		'3g': true,
+		gobinet: true
+	};
+
+	let is_cellular_wan = (w) => {
+		let pr = lc(trim('' + (w?.proto ?? w?.status?.proto ?? '')));
+		if (CELLULAR_PROTOS[pr])
+			return true;
+		let d = strip_vlan(w?.phys_device ?? w?.status?.device);
+		return type(d) == 'string' && !!match(d, /^(wwan|rmnet|qmi|cdc|usb|ccmni)/);
+	};
+
 	let resolve_wan_phys = (w) => {
+		if (is_cellular_wan(w))
+			return null;
 		let d = strip_vlan(w?.phys_device ?? w?.status?.device);
 		if (!d && w?.name) {
 			let uci_dev = cfg.get('network', w.name, 'device') ?? cfg.get('network', w.name, 'ifname');
 			if (type(uci_dev) == 'string')
 				d = strip_vlan(uci_dev);
 		}
+		if (type(d) == 'string' && match(d, /^(wwan|rmnet|qmi|cdc|usb|ccmni)/))
+			return null;
 		return d;
 	};
 
@@ -856,27 +882,40 @@ function collect_ports(wans, lan_status, uplink_role) {
 			let iname = s['.name'];
 			if (!iname || iname == 'loopback' || iname == 'lan')
 				return;
+			if (CELLULAR_PROTOS[lc(trim('' + (s.proto ?? '')))])
+				return;
 			let d = strip_vlan(type(s.device) == 'string' ? s.device : (type(s.ifname) == 'string' ? s.ifname : null));
-			if (type(d) == 'string' && is_physical_wired_dev(d, switch_cpu_devs))
+			if (type(d) == 'string' && !match(d, /^(wwan|rmnet|qmi|cdc|usb|ccmni)/) && is_physical_wired_dev(d, switch_cpu_devs))
 				wan_phys_devs[d] = true;
 		});
 
-		let wan_count = length(wans ?? []);
+		let wired_wans = [];
 		for (let w in (wans ?? [])) {
 			let wan_dev = resolve_wan_phys(w);
-			if (type(wan_dev) == 'string' && !seen[wan_dev] && fs.access('/sys/class/net/' + wan_dev + '/carrier') && !switch_cpu_devs[wan_dev]) {
-				let label = wan_count > 1 ? w.label : 'WAN';
-				push(ports, read_netdev_port(wan_dev, label, 'wan', 'rj45'));
-				seen[wan_dev] = true;
-			}
+			if (type(wan_dev) == 'string' && !seen[wan_dev] && fs.access('/sys/class/net/' + wan_dev + '/carrier') && !switch_cpu_devs[wan_dev])
+				push(wired_wans, { w, dev: wan_dev });
+		}
+		let wan_count = length(wired_wans);
+		for (let item in wired_wans) {
+			if (seen[item.dev])
+				continue;
+			let label = wan_count > 1 ? item.w.label : 'WAN';
+			push(ports, make_wan_port(item.dev, label));
+			seen[item.dev] = true;
 		}
 		if (!length(ports)) {
 			let fallback_wan = strip_vlan(board_cfg?.network?.wan?.device);
 			if (type(fallback_wan) == 'string' && fs.access('/sys/class/net/' + fallback_wan + '/carrier') && !switch_cpu_devs[fallback_wan]) {
-				push(ports, read_netdev_port(fallback_wan, 'WAN', 'wan', 'rj45'));
+				push(ports, make_wan_port(fallback_wan, 'WAN'));
 				seen[fallback_wan] = true;
 			}
 		}
+	}
+	// Ensure physical PON optical port is shown first even in pure bridge mode
+	if (pon_status?.device && !seen[pon_status.device] && fs.access('/sys/class/net/' + pon_status.device + '/carrier')) {
+		unshift(ports, make_wan_port(pon_status.device, 'PON'));
+		seen[pon_status.device] = true;
+		wan_phys_devs[pon_status.device] = true;
 	}
 
 	// 2. DSA / bridge / standalone LAN ports (active br-lan/brif + UCI br-lan + sysfs lan*, board.json fallback)
@@ -975,11 +1014,55 @@ function collect_ports(wans, lan_status, uplink_role) {
 	return ports;
 }
 
-let ports = collect_ports(wan_info.wans, lan, wan_info.role);
+let pon_status = collect_pon_status(now, self_pid);
+let ports = collect_ports(wan_info.wans, lan, wan_info.role, pon_status);
 
 function collect_usb_ports() {
+	let has_cellular_wan = false;
+	cfg.foreach('network', 'interface', (s) => {
+		let pr = lc(trim('' + (s.proto ?? '')));
+		if (pr == 'wwan' || pr == 'qmi' || pr == 'mbim' || pr == 'ncm' || pr == 'modemmanager' || pr == '3g' || pr == 'gobinet')
+			has_cellular_wan = true;
+	});
+
+	let usb_ctrl_key = (hub_path, hub_name) => {
+		let link = fs.readlink(hub_path);
+		if (type(link) == 'string' && length(link)) {
+			let parts = split(link, '/');
+			if (length(parts) >= 2) {
+				pop(parts);
+				return join('/', parts);
+			}
+		}
+		return hub_name;
+	};
+
+	let usb_is_cellular_modem = (dev_path, dev_name) => {
+		for (let ipath in (fs.glob(dev_path + '/' + dev_name + ':*') ?? [])) {
+			let drv = fs.readlink(ipath + '/driver');
+			if (type(drv) == 'string' && length(drv)) {
+				let dparts = split(drv, '/');
+				let dname = lc(dparts[length(dparts) - 1] ?? '');
+				if (dname == 'option' || dname == 'qmi_wwan' || dname == 'cdc_mbim' || dname == 'cdc_ncm' ||
+				    dname == 'huawei_cdc_ncm' || dname == 'qcserial' || dname == 'gobinet' || dname == 'sierra')
+					return true;
+			}
+			for (let np in (fs.glob(ipath + '/net/*') ?? [])) {
+				let nparts = split(np, '/');
+				let nname = nparts[length(nparts) - 1] ?? '';
+				if (match(nname, /^(wwan|rmnet|qmi|ccmni)/))
+					return true;
+			}
+		}
+		return false;
+	};
+
 	let hubs = [];
-	let attached = [];
+	let bus_to_ctrl = {};
+	let raw_attached = [];
+	let fixed_on_bus = {};
+	let fixed_on_bus_port = {};
+
 	for (let p in (fs.glob('/sys/bus/usb/devices/*') ?? [])) {
 		let name = split(p, '/')[5];
 		if (!name || index(name, ':') >= 0)
@@ -989,8 +1072,11 @@ function collect_usb_ports() {
 			continue;
 		let spd = num(p + '/speed');
 		if (match(name, /^usb\d+$/)) {
+			let bus = +substr(name, 3);
 			let mc = num(p + '/maxchild') ?? 1;
-			push(hubs, { name, bus: +substr(name, 3), speed: spd ?? 480, maxchild: mc > 0 ? mc : 1 });
+			let ckey = usb_ctrl_key(p, name);
+			bus_to_ctrl[bus] = ckey;
+			push(hubs, { name, bus, ctrl_key: ckey, speed: spd ?? 480, maxchild: mc > 0 ? mc : 1 });
 		} else if (match(name, /^\d+-\d+(\.\d+)*$/)) {
 			// Skip intermediate hubs when reporting attached peripherals
 			if (cls == '09')
@@ -998,10 +1084,17 @@ function collect_usb_ports() {
 			let parts = split(name, '-');
 			let bus = +parts[0];
 			let port_num = +(split(parts[1], '.')[0]);
+			let rem = lc(trim(read_str(p + '/removable') ?? ''));
+			// Skip onboard fixed modules (e.g. soldered M.2 5G/LTE modems on CPE devices #80)
+			if (rem == 'fixed' || (has_cellular_wan && rem != 'removable' && usb_is_cellular_modem(p, name))) {
+				fixed_on_bus[bus] = true;
+				fixed_on_bus_port[bus + ':' + port_num] = true;
+				continue;
+			}
 			let prod = read_str(p + '/product');
 			let mfg = read_str(p + '/manufacturer');
 			let label = prod ? (mfg && index(lc(prod), lc(mfg)) < 0 ? (mfg + ' ' + prod) : prod) : (mfg ?? ('USB 设备 ' + name));
-			push(attached, {
+			push(raw_attached, {
 				name,
 				bus,
 				port_num,
@@ -1013,37 +1106,101 @@ function collect_usb_ports() {
 	if (!length(hubs))
 		return [];
 
-	// Pair xHCI companion USB 2.0 + USB 3.x root hubs that share physical receptacles
-	let max_usb3 = 0, max_usb2 = 0, has_usb3 = false;
+	// Group companion USB 2.0 + USB 3.x root hubs ONLY when they share the same physical controller
+	let ctrl_order = [];
+	let ctrl_map = {};
 	for (let h in hubs) {
+		let g = ctrl_map[h.ctrl_key];
+		if (!g) {
+			g = { ctrl_key: h.ctrl_key, max_usb3: 0, max_usb2: 0, has_usb3: false, buses: [], has_fixed: false };
+			ctrl_map[h.ctrl_key] = g;
+			push(ctrl_order, g);
+		}
+		push(g.buses, h.bus);
+		if (fixed_on_bus[h.bus])
+			g.has_fixed = true;
 		if (h.speed >= 5000) {
-			has_usb3 = true;
-			if (h.maxchild > max_usb3) max_usb3 = h.maxchild;
+			g.has_usb3 = true;
+			if (h.maxchild > g.max_usb3) g.max_usb3 = h.maxchild;
 		} else {
-			if (h.maxchild > max_usb2) max_usb2 = h.maxchild;
+			if (h.maxchild > g.max_usb2) g.max_usb2 = h.maxchild;
 		}
 	}
-	let slot_count = max_usb3 > 0 ? max_usb3 : max_usb2;
-	if (slot_count < length(attached))
-		slot_count = length(attached);
-	if (slot_count > 4)
-		slot_count = 4;
 
-	let result = [];
-	for (let i = 1; i <= slot_count; i++) {
-		let dev_found = null;
+	let attached = [];
+	for (let a in raw_attached) {
+		a.ctrl_key = bus_to_ctrl[a.bus] ?? ('bus' + a.bus);
+		push(attached, a);
+	}
+
+	// Exclude internal-only USB2 single-port controllers dedicated to a fixed onboard module
+	// when other external USB controllers exist.
+	let active_ctrls = [];
+	for (let g in ctrl_order) {
+		if (!g.has_usb3 && g.max_usb2 == 1 && g.has_fixed && length(ctrl_order) > 1)
+			continue;
+		push(active_ctrls, g);
+	}
+	if (!length(active_ctrls))
+		active_ctrls = ctrl_order;
+
+	let raw_slots = [];
+	for (let g in active_ctrls) {
+		let sc = g.max_usb3 >= g.max_usb2 ? g.max_usb3 : g.max_usb2;
 		for (let a in attached) {
-			if (a.port_num == i) {
-				dev_found = a;
-				break;
-			}
+			if (a.ctrl_key == g.ctrl_key && a.port_num > sc)
+				sc = a.port_num;
 		}
-		if (!dev_found && slot_count == 1 && length(attached) > 0)
-			dev_found = attached[0];
-		let gen_label = has_usb3 ? 'USB 3.0' : 'USB 2.0';
+		for (let i = 1; i <= sc; i++) {
+			let slot_usb3 = (i <= g.max_usb3);
+			let dev_found = null;
+			for (let a in attached) {
+				if (a.ctrl_key == g.ctrl_key && a.port_num == i) {
+					dev_found = a;
+					break;
+				}
+			}
+			// Skip extra USB2-only port occupied solely by a fixed onboard module when other slots exist
+			if (!dev_found && !slot_usb3 && sc > 1) {
+				let is_fixed_slot = false;
+				for (let b in g.buses) {
+					if (fixed_on_bus_port[b + ':' + i]) {
+						is_fixed_slot = true;
+						break;
+					}
+				}
+				if (is_fixed_slot)
+					continue;
+			}
+			push(raw_slots, {
+				has_usb3: slot_usb3,
+				dev: dev_found
+			});
+		}
+	}
+
+	if (length(raw_slots) > 4) {
+		let picked = [];
+		for (let s in raw_slots) {
+			if (s.dev != null && length(picked) < 4)
+				push(picked, s);
+		}
+		for (let s in raw_slots) {
+			if (s.dev == null && length(picked) < 4)
+				push(picked, s);
+		}
+		raw_slots = picked;
+	}
+
+	let total_slots = length(raw_slots);
+	let result = [];
+	for (let idx = 0; idx < total_slots; idx++) {
+		let s = raw_slots[idx];
+		let dev_found = s.dev;
+		let gen_label = s.has_usb3 ? 'USB 3.0' : 'USB 2.0';
 		push(result, {
-			name: 'usb' + i,
-			label: slot_count == 1 ? gen_label : ('USB ' + i),
+			name: 'usb' + (idx + 1),
+			label: total_slots == 1 ? gen_label : ('USB ' + (idx + 1)),
 			role: 'usb',
 			media: 'usb',
 			up: dev_found != null,
@@ -1057,10 +1214,13 @@ function collect_usb_ports() {
 
 let usb_ports = collect_usb_ports();
 
-// Detect nlbwmon accounting cycle label
+// Detect nlbwmon accounting cycle label & raw interval for period-safe fallback
 let nlbw_period = '本期';
+let nlbw_interval_raw = '';
 cfg.foreach('nlbwmon', 'nlbwmon', (s) => {
 	let iv = trim('' + (s.database_interval ?? ''));
+	if (length(iv))
+		nlbw_interval_raw = iv;
 	if (iv == '1' || match(iv, /^(\d+-\d+-\d+\/1m|\d+)$/))
 		nlbw_period = '本月';
 	else if (iv == '1d')
@@ -1288,17 +1448,53 @@ if (!accounting_available && (
 			totals[mac] = { rx: rx7, tx: tx7 };
 	}
 } else if (accounting_available) {
-	// Per-MAC fallback: if nlbwmon missed a client (e.g. Qualcomm NSS/ECM), fill from conntrack daily history
-	for (let mac, series in daily_by_mac) {
-		if ((totals[mac]?.rx ?? 0) > 0 || (totals[mac]?.tx ?? 0) > 0)
-			continue;
-		let rx7 = 0, tx7 = 0;
-		for (let pt in series) {
-			rx7 += (+pt[0] || 0);
-			tx7 += (+pt[1] || 0);
+	// Per-MAC period-safe fallback: only sum daily ledger days that belong to the active nlbwmon
+	// accounting period so cross-month (e.g. 1st of month) or 1d cycles never pull prior-period bytes.
+	let cycle_start = null;
+	let iv = nlbw_interval_raw;
+	if (iv == '1d') {
+		cycle_start = today_key;
+	} else if (iv == '' || iv == '1' || match(iv, /^\d+-\d+-0?1\/1m$/)) {
+		cycle_start = substr(today_key, 0, 8) + '01';
+	} else {
+		let bm = match(iv, /^([1-9]|[12][0-9]|3[01])$/) ?? match(iv, /^\d+-\d+-0?([1-9]|[12][0-9]|3[01])\/1m$/);
+		if (bm) {
+			let bday = +bm[1];
+			let lt_now = localtime(now);
+			if (lt_now.mday >= bday) {
+				cycle_start = sprintf('%04d-%02d-%02d', lt_now.year, lt_now.mon, bday);
+			} else {
+				let py = lt_now.mon == 1 ? (lt_now.year - 1) : lt_now.year;
+				let pm = lt_now.mon == 1 ? 12 : (lt_now.mon - 1);
+				cycle_start = sprintf('%04d-%02d-%02d', py, pm, bday);
+			}
 		}
-		if (rx7 > 0 || tx7 > 0)
-			totals[mac] = { rx: rx7, tx: tx7 };
+	}
+
+	for (let mac, series in daily_by_mac) {
+		let cur_rx = totals[mac]?.rx ?? 0;
+		let cur_tx = totals[mac]?.tx ?? 0;
+		if (cycle_start == null) {
+			// Unknown custom period start (e.g. 14d or negative month-end day):
+			// only fall back to today's bytes when nlbwmon missed this client (0 bytes), never bleeding prior days.
+			if (cur_rx > 0 || cur_tx > 0)
+				continue;
+			let t0 = today_totals[mac];
+			let trx = t0?.rx ?? 0;
+			let ttx = t0?.tx ?? 0;
+			if (trx > 0 || ttx > 0)
+				totals[mac] = { rx: trx, tx: ttx };
+		} else {
+			let rx_p = 0, tx_p = 0;
+			for (let i = 0; i < length(daily_dates); i++) {
+				if (daily_dates[i] >= cycle_start && series[i]) {
+					rx_p += (+series[i][0] || 0);
+					tx_p += (+series[i][1] || 0);
+				}
+			}
+			if (rx_p > cur_rx || tx_p > cur_tx)
+				totals[mac] = { rx: rx_p > cur_rx ? rx_p : cur_rx, tx: tx_p > cur_tx ? tx_p : cur_tx };
+		}
 	}
 }
 
@@ -1407,8 +1603,10 @@ let response = {
 	temperatures: {
 		cpu: cpu_temp,
 		wifi: wifi_temp,
+		pon: pon_status?.temperature ?? null,
 		wifi_details: wifi_temps
 	},
+	pon: pon_status,
 	features,
 	connections: {
 		count: num('/proc/sys/net/netfilter/nf_conntrack_count'),

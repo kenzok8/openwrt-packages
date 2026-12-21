@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
 import { sample_conntrack_flow, prune_conntrack_flows } from './conntrack-accounting.uc';
-import { discover_wans, sample_wan_counters } from './wan.uc';
+import { discover_wans, sample_wan_counters, read_wan_device_counters } from './wan.uc';
 import { query_wireless } from './wifi.uc';
 import { canon_ip } from './iputil.uc';
 
@@ -260,6 +260,115 @@ let ct_live_prev_mono = null;
 let lan_ip_to_mac = {};
 let lan_self_ip = null;
 let lan_self_ips = {};
+let hw_port_offload_on = false;
+let hw_port_last_scan_mono = -60;
+let hw_port_mac_to_dev = {};
+let hw_port_prev = {};
+let hw_port_credited = {};
+
+function parse_hex_int(s) {
+	let t = lc(trim('' + (s ?? '')));
+	if (substr(t, 0, 2) == '0x')
+		t = substr(t, 2);
+	if (!length(t) || !match(t, /^[0-9a-f]+$/))
+		return null;
+	let v = 0;
+	for (let i = 0; i < length(t); i++) {
+		let c = ord(t, i);
+		v = v * 16 + (c >= 97 ? (c - 87) : (c - 48));
+	}
+	return v;
+}
+
+function is_hw_offload_configured() {
+	let on = false;
+	cfg.foreach('firewall', 'defaults', (s) => {
+		if (s.flow_offloading_hw == '1')
+			on = true;
+	});
+	if (on)
+		return true;
+	if (fs.access('/sys/kernel/debug/ppe/bind') || fs.access('/sys/kernel/debug/hnat') || fs.access('/sys/kernel/debug/ecm'))
+		return true;
+	return false;
+}
+
+// Discover physical wired LAN bridge ports that have exactly ONE non-local client MAC behind them.
+// Under NPU/PPE hardware offload (e.g. Airoha AN7581 where ppe/bind and nf_conntrack report 0 bytes),
+// these exclusive 1-to-1 physical port counters accurately measure that client's offloaded traffic
+// without ever misattributing multi-device switch ports.
+function discover_exclusive_lan_ports() {
+	let lan = ubus_call('network.interface.lan', 'status');
+	let br = lan?.l3_device ?? lan?.device ?? 'br-lan';
+	if (type(br) != 'string' || !match(br, /^[A-Za-z0-9_-]{1,32}$/))
+		return {};
+	let brif_dir = '/sys/class/net/' + br + '/brif';
+	if (!fs.access(brif_dir))
+		return {};
+
+	let port_no_to_dev = {};
+	let dev_allowed = {};
+	for (let p in (fs.glob(brif_dir + '/*') ?? [])) {
+		let dev = split(p, '/')[6];
+		if (!dev || index(dev, '.') >= 0)
+			continue;
+		if (match(dev, /^(pon|br-|wl|ra|apcli|phy|ath|wlan|veth|docker|tailscale|wg|tun|tap|lo)/))
+			continue;
+		let ddir = '/sys/class/net/' + dev;
+		if (fs.access(ddir + '/wireless') || fs.access(ddir + '/phy80211'))
+			continue;
+		if (trim(fs.readfile(ddir + '/carrier') ?? '') != '1')
+			continue;
+		let pno = parse_hex_int(fs.readfile(p + '/port_no'));
+		if (pno != null && pno > 0)
+			port_no_to_dev[pno] = dev;
+		dev_allowed[dev] = true;
+	}
+	if (!length(keys(dev_allowed)))
+		return {};
+
+	let dev_macs = {};
+	let add_fdb = (dev, mac) => {
+		if (!dev || !dev_allowed[dev] || !mac)
+			return;
+		let m = lc(mac);
+		if (!match(m, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/))
+			return;
+		let b0 = parse_hex_int(substr(m, 0, 2));
+		if (b0 == null || (b0 & 1) != 0)
+			return;
+		if (!dev_macs[dev])
+			dev_macs[dev] = {};
+		dev_macs[dev][m] = true;
+	};
+
+	let out = run_command('brctl showmacs ' + br + ' 2>/dev/null');
+	if (length(trim(out))) {
+		for (let line in split(out, '\n')) {
+			let parts = split(trim(line), /\s+/);
+			if (length(parts) >= 3 && match(parts[0], /^\d+$/) && parts[2] == 'no')
+				add_fdb(port_no_to_dev[+parts[0]], parts[1]);
+		}
+	} else {
+		let bout = run_command('bridge fdb show br ' + br + ' 2>/dev/null');
+		for (let line in split(bout, '\n')) {
+			let t = trim(line);
+			if (!length(t) || index(t, 'permanent') >= 0 || index(t, 'self') >= 0 || index(t, 'local') >= 0)
+				continue;
+			let parts = split(t, /\s+/);
+			if (length(parts) >= 3 && parts[1] == 'dev')
+				add_fdb(parts[2], parts[0]);
+		}
+	}
+
+	let excl = {};
+	for (let dev, mset in dev_macs) {
+		let mlist = keys(mset);
+		if (length(mlist) == 1)
+			excl[mlist[0]] = dev;
+	}
+	return excl;
+}
 
 function probe_all_gateways(mono, wan_info) {
 	let active = {};
@@ -591,6 +700,7 @@ function poll_conntrack_accounting(mono, now) {
 
 	let is_warmup = !ct_live_initialized;
 	let has_any_bytes = false;
+	let saw_hw_offload = false;
 	let step_deltas = {};
 	let ct_canon_cache = {};
 	let ct_canon = (ip) => {
@@ -610,6 +720,8 @@ function poll_conntrack_accounting(mono, now) {
 		let tline = trim(line);
 		if (!length(tline))
 			continue;
+		if (!saw_hw_offload && index(tline, '[HW_OFFLOAD]') >= 0)
+			saw_hw_offload = true;
 		let parts = split(tline, /\s+/);
 		let plen = length(parts);
 		if (plen < 12)
@@ -697,12 +809,66 @@ function poll_conntrack_accounting(mono, now) {
 	let acct_now = trim(fs.readfile('/proc/sys/net/netfilter/nf_conntrack_acct') ?? '');
 	let ok = has_any_bytes || acct_now == '1';
 	if (ok) {
+		if (mono != null && (mono - hw_port_last_scan_mono) >= 15) {
+			hw_port_last_scan_mono = mono;
+			hw_port_offload_on = saw_hw_offload || is_hw_offload_configured();
+			hw_port_mac_to_dev = hw_port_offload_on ? discover_exclusive_lan_ports() : {};
+		} else if (saw_hw_offload && !hw_port_offload_on) {
+			hw_port_offload_on = true;
+			hw_port_last_scan_mono = mono ?? 0;
+			hw_port_mac_to_dev = discover_exclusive_lan_ports();
+		}
+
+		let hw_port_used = {};
+		let ct_daily_updated = false;
+		let tk = date_key(now);
+		if (hw_port_offload_on && mono != null) {
+			let next_prev = {};
+			for (let mac, dev in hw_port_mac_to_dev) {
+				let base = '/sys/class/net/' + dev + '/statistics/';
+				let cur_rx = read_num(base + 'tx_bytes'); // router TX -> client download
+				let cur_tx = read_num(base + 'rx_bytes'); // router RX <- client upload
+				if (cur_rx == null || cur_tx == null)
+					continue;
+				let prev = hw_port_prev[dev];
+				next_prev[dev] = { rx: cur_rx, tx: cur_tx, mono: mono, mac: mac };
+				if (is_warmup || !prev || prev.mac != mac)
+					continue;
+				let dt_p = mono - prev.mono;
+				let pdrx = cur_rx - prev.rx;
+				let pdtx = cur_tx - prev.tx;
+				if (dt_p >= 1.0 && dt_p <= 60.0 && pdrx >= 0 && pdtx >= 0 &&
+				    pdrx <= dt_p * 2147483648 && pdtx <= dt_p * 2147483648) {
+					let ct_pair = step_deltas[mac] ?? [0, 0];
+					let eff_rx = pdrx > ct_pair[0] ? pdrx : ct_pair[0];
+					let eff_tx = pdtx > ct_pair[1] ? pdtx : ct_pair[1];
+					step_deltas[mac] = [eff_rx, eff_tx];
+					hw_port_used[mac] = true;
+					if (eff_rx > 0 || eff_tx > 0) {
+						if (!daily_days[tk])
+							daily_days[tk] = {};
+						let acc = daily_days[tk][mac] ?? [0, 0];
+						acc[0] += eff_rx;
+						acc[1] += eff_tx;
+						daily_days[tk][mac] = acc;
+						let cr = hw_port_credited[mac] ?? [0, 0];
+						cr[0] += eff_rx;
+						cr[1] += eff_tx;
+						hw_port_credited[mac] = cr;
+						daily_dirty = true;
+						ct_daily_updated = true;
+					}
+				}
+			}
+			hw_port_prev = next_prev;
+		} else {
+			hw_port_prev = {};
+		}
+
 		if (!is_warmup && ct_live_prev_mono != null) {
 			let dt_live = mono - ct_live_prev_mono;
 			if (dt_live >= 1.0 && dt_live <= 60.0) {
 				let touched = {};
-				let ct_daily_updated = false;
-				let tk = date_key(now);
 				for (let mac, pair in step_deltas) {
 					touched[mac] = true;
 					let rx_rate = int(pair[0] / dt_live + 0.5);
@@ -718,7 +884,7 @@ function poll_conntrack_accounting(mono, now) {
 
 					// Per-MAC conntrack fallback for daily totals when nlbwmon is active
 					// but has no record for this client (e.g. Qualcomm NSS/ECM offload).
-					if (nlbw_available && (pair[0] > 0 || pair[1] > 0)) {
+					if (!hw_port_used[mac] && nlbw_available && (pair[0] > 0 || pair[1] > 0)) {
 						let nlbw_cur = prev_totals?.[mac];
 						if (!nlbw_cur || ((nlbw_cur.rx ?? 0) == 0 && (nlbw_cur.tx ?? 0) == 0)) {
 							if (!daily_days[tk])
@@ -938,28 +1104,18 @@ while (running) {
 	wan_up_devices = wan_info.up_devices;
 	wan_device = primary?.device ?? null;
 
-	let cur_devs = [];
-	let seen_dev = {};
-	for (let w in wan_info.wans) {
-		let dev = w.device;
-		if (!w.up || type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_.:-]{1,32}$/) || seen_dev[dev])
-			continue;
-		seen_dev[dev] = true;
-		let rx = read_num('/sys/class/net/' + dev + '/statistics/rx_bytes');
-		let tx = read_num('/sys/class/net/' + dev + '/statistics/tx_bytes');
-		if (rx != null && tx != null)
-			push(cur_devs, { dev: dev, rx: rx, tx: tx });
-	}
+	let ctr = read_wan_device_counters(wan_info);
+	let cur_devs = ctr.list;
 
 	if (length(cur_devs) && mono != null) {
 		let res = sample_wan_counters(prev_wan_counters, cur_devs, mono, interval);
 		prev_wan_counters = res.next_prev;
 
 		let next_rates = {};
-		for (let w in wan_info.wans) {
-			if (w.up && w.device && res.per_dev[w.device]) {
-				let r = res.per_dev[w.device];
-				next_rates[w.name] = { time: now, rx: r.rx, tx: r.tx };
+		for (let wname, cinfo in ctr.by_wan) {
+			if (cinfo?.dev && res.per_dev[cinfo.dev]) {
+				let r = res.per_dev[cinfo.dev];
+				next_rates[wname] = { time: now, rx: r.rx, tx: r.tx };
 			}
 		}
 		wan_rates = next_rates;
@@ -1102,6 +1258,12 @@ while (running) {
 							devices[mac] = entry;
 						}
 
+						let cr = hw_port_credited[mac];
+						if (cr) {
+							drx = drx > cr[0] ? (drx - cr[0]) : 0;
+							dtx = dtx > cr[1] ? (dtx - cr[1]) : 0;
+							delete hw_port_credited[mac];
+						}
 						if (drx > 0 || dtx > 0) {
 							let acc = day_bucket[mac] ?? [0, 0];
 							acc[0] += drx;
@@ -1110,6 +1272,7 @@ while (running) {
 							day_changed = true;
 						}
 					}
+					hw_port_credited = {};
 					if (!ct_live_ready)
 						device_updated = now;
 					if (day_changed) {
