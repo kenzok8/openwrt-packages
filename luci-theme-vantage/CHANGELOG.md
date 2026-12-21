@@ -7,6 +7,17 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## Unreleased
+
+- **Low-power router.** On a stable network the dashboard now samples
+  CPU, traffic and switch counters every 10 seconds after startup.
+  It still checks links and routes every 5 seconds while you watch,
+  and refreshes the dashboard on a change. Standard mode is unchanged.
+- **Traffic rates.** A counter reset clears the old uplink, port,
+  Wi-Fi client or WireGuard rate until the next valid measurement.
+  Duplicate readings keep the previous rate. The switch chip's
+  20-second fallback window is unchanged.
+
 ## 1.4.1 - 2026-12-20
 
 - **Pick the provider tiles** (#308). With tiles from more than three

@@ -1352,6 +1352,8 @@ legend { font-size: var(--fs-md); font-weight: 600; padding: 0; margin-bottom: v
 	align-items: start;
 	padding: .375rem 0;
 }
+/* PassWall sets these rows to flex. Keep the form's responsive columns. */
+#app_version > .cbi-value:has(> .cbi-value-field > .app-update-actions) { display: grid; }
 .cbi-value > .cbi-value-title {
 	padding-top: calc((var(--ctl-h) - 1.5em) / 2);   /* 1.5em: one line at line-height 1.5 */
 	color: var(--text);

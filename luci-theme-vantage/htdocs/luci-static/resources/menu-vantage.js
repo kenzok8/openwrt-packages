@@ -3040,11 +3040,15 @@ return baseclass.extend({
 		if (this.hasMenuPage('network', 'vantage_aps')) pkgs.push('luci-app-vantage-aps');
 		if (this.hasMenuPage('system', 'vantage_updater')) pkgs.push('luci-app-vantage-updater');
 		if (this.pkgManager() === 'opkg') return 'opkg update && opkg upgrade ' + pkgs.join(' ');
-		/* Only file installs need their hash replaced. Respect version constraints
-		   and stop if a menu entry outlived its package. */
-		return 'apk update && (for p in ' + pkgs.join(' ') +
-			'; do apk info -e "$p" >/dev/null || exit 1; if grep -q "^$p><" /etc/apk/world; ' +
-			'then apk add --upgrade -- "$p"; else apk upgrade -- "$p"; fi || exit 1; done)';
+		/* Check the entire list before apk add can remove a file install's
+		   hash pin. Keep the two passes on the same subshell arguments. */
+		return 'apk update && (set -- ' + pkgs.join(' ') +
+			'; for p; do apk info -e "$p" >/dev/null || exit 1; ' +
+			'policy=$(apk policy "$p") || exit 1; ' +
+			'printf "%s\\n" "$policy" | grep \'^    [^[:space:]]\' | grep -qv \'^    lib/apk/db/installed$\' || ' +
+			'{ echo "No Vantage repository source for $p. Check the Vantage feed and retry." >&2; exit 1; }; done; ' +
+			'for p; do if grep -q "^$p><" /etc/apk/world; then apk add --upgrade -- "$p"; ' +
+			'else apk upgrade -- "$p"; fi || exit 1; done)';
 	},
 
 	copyCommand(text, btn) {
