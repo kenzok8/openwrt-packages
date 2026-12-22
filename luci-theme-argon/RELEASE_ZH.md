@@ -1,5 +1,10 @@
 # Master 分支的更新日志
 
+## v3.2.3 [ 2026.12.22 ]
+
+- GitHub Release: https://github.com/jerrykuku/luci-theme-argon/releases/tag/v3.2.3
+- 详细更新内容请以 Release 页面为准。
+
 ## v3.2.2 [ 2026.12.14 ]
 
 - GitHub Release: https://github.com/jerrykuku/luci-theme-argon/releases/tag/v3.2.2

@@ -122,6 +122,13 @@ test('OpenClash primary buttons and selected tabs keep white text on the theme c
 	assert.match(tabs, /background: var\(--accent-fill\) !important;/);
 });
 
+test('the shared light palette opts out of browser auto-darkening while both dark modes stay native', () => {
+	const css = fs.readFileSync(path.join(__dirname, '../htdocs/luci-static/argon/css/base.css'), 'utf8');
+	assert.match(css, /:root\s*\{[^}]*color-scheme: only light;/);
+	assert.match(css, /:root\[data-argon-mode="dark"\]\s*\{[^}]*color-scheme: dark;/);
+	assert.match(css, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-argon-mode="light"\]\)[^{]*\{[^}]*color-scheme: dark;/);
+});
+
 test('light login hostnames use regular text in the theme color and dark mode keeps the brand face', () => {
 	const css = fs.readFileSync(path.join(__dirname, '../htdocs/luci-static/argon/css/base.css'), 'utf8');
 	const light = css.match(/:root\s*\{[^}]*\}/)[0];

@@ -22,6 +22,7 @@
  */
 :root {
   color-scheme: light;
+  color-scheme: only light;
   --light-primary: #5e72e4;
   --dark-primary: #5a6cc5;
   --dark-link-color: #b0c1ff;

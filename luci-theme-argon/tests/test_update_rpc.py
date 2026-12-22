@@ -144,7 +144,9 @@ elif op=='validate':
     if not isinstance(root,(dict,list)): raise ValueError('invalid root')
 ''')
         shim = self.directory / 'jshn.sh'
-        shim.write_text(f'''fixture_json() {{ printf '%s' "$FIXTURE_JSON" | python3 '{helper}' "$FIXTURE_PATH" "$@"; }}
+        # Real jshn state is local to each RPC shell, even when they share a cache.
+        shim.write_text(f'''fixture_prefix='{self.directory}/namespace-'$$
+fixture_json() {{ printf '%s' "$FIXTURE_JSON" | python3 '{helper}' "$FIXTURE_PATH" "$@"; }}
 json_load() {{ FIXTURE_JSON=$1; FIXTURE_PATH='[]'; fixture_json validate >/dev/null 2>&1; }}
 json_load_file() {{ json_load "$(cat "$1")"; }}
 json_init() {{ FIXTURE_JSON='{{}}'; FIXTURE_PATH='[]'; }}
@@ -159,12 +161,12 @@ json_add_object() {{ FIXTURE_JSON=$(fixture_json add object "$1" ''); json_selec
 json_close_object() {{ json_select ..; }}
 json_set_namespace() {{
  [ "$#" -lt 2 ] || export "$2=${{FIXTURE_NAMESPACE:-base}}"
- printf '%s' "$FIXTURE_JSON" > '{self.directory}/namespace-'"${{FIXTURE_NAMESPACE:-base}}"'.json'
- printf '%s' "$FIXTURE_PATH" > '{self.directory}/namespace-'"${{FIXTURE_NAMESPACE:-base}}"'.path'
+ printf '%s' "$FIXTURE_JSON" > "$fixture_prefix-${{FIXTURE_NAMESPACE:-base}}.json"
+ printf '%s' "$FIXTURE_PATH" > "$fixture_prefix-${{FIXTURE_NAMESPACE:-base}}.path"
  FIXTURE_NAMESPACE=${{1:-base}}
- if [ -f '{self.directory}/namespace-'"$FIXTURE_NAMESPACE"'.json' ]; then
-   FIXTURE_JSON=$(cat '{self.directory}/namespace-'"$FIXTURE_NAMESPACE"'.json')
-   FIXTURE_PATH=$(cat '{self.directory}/namespace-'"$FIXTURE_NAMESPACE"'.path')
+ if [ -f "$fixture_prefix-$FIXTURE_NAMESPACE.json" ]; then
+   FIXTURE_JSON=$(cat "$fixture_prefix-$FIXTURE_NAMESPACE.json")
+   FIXTURE_PATH=$(cat "$fixture_prefix-$FIXTURE_NAMESPACE.path")
  else json_init; fi
 }}
 
@@ -295,6 +297,20 @@ json_dump() {{ printf '%s\\n' "$FIXTURE_JSON"; }}
         self.assertGreater(result['checked_at'], 1)
         self.assertNotIn('url', result)
 
+    def test_fixture_namespaces_are_private_to_each_rpc_shell(self):
+        # Interleave two callers deterministically while the first has saved its state.
+        script = """
+        . "$1"
+        json_init
+        json_add_string caller first
+        json_set_namespace upgrade_status
+        sh -ec '. "$1"; json_init; json_set_namespace upgrade_status' sh "$1"
+        json_set_namespace base
+        json_dump
+        """
+        output = subprocess.check_output(['sh', '-ec', script, 'sh', self.directory / 'jshn.sh'], text=True)
+        self.assertEqual(json.loads(output), {'caller': 'first'})
+
     def test_parallel_opkg_queries_do_not_lose_versions_to_the_native_database_lock(self):
         self.env.update(APK_VERSION='', OPKG_VERSION='3.0.0-1', OPKG_QUERY_GUARD='1')
         self.assertTrue(self.call('check')['can_upgrade'])
@@ -304,6 +320,7 @@ json_dump() {{ printf '%s\\n' "$FIXTURE_JSON"; }}
         outputs = [process.communicate(timeout=20) for process in processes]
         for process, (output, errors) in zip(processes, outputs):
             self.assertEqual(process.returncode, 0, errors)
+            self.assertTrue(output.strip(), errors)
             result = json.loads(output)
             self.assertEqual(result['current_version'], '3.0.0-1')
             self.assertTrue(result['can_upgrade'])
