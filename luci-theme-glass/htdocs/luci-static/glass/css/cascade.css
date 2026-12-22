@@ -83,6 +83,22 @@
   --z-toast: 700;
   /* ---- Background ---- */
   --bg-gradient: linear-gradient(135deg, #b8c4d0 0%, #d5dce5 50%, #ddd5cc 100%);
+  /* ---- LuCI standard theme variables (consumed by luci-mod-dashboard and apps) ---- */
+  --background-color-high: var(--color-bg-elevated);
+  --background-color-medium: var(--color-bg-secondary);
+  --background-color-low: var(--color-bg);
+  --text-color-high: var(--color-text);
+  --text-color-medium: var(--color-text-secondary);
+  --text-color-low: var(--color-text-tertiary);
+  --border-color-high: var(--color-border-strong);
+  --border-color-medium: var(--color-border);
+  --border-color-low: var(--color-separator);
+  --primary-color-high: var(--color-primary);
+  --primary-color-low: var(--color-primary-active);
+  --success-color-high: var(--color-success);
+  --warn-color-high: var(--color-warning);
+  --error-color-high: var(--color-danger);
+  --info-color-high: var(--color-info);
 }
 /* ==========================================================================
    Normalize / Reset — luci-theme-glass
@@ -914,6 +930,116 @@ body.has-sub-nav #content-wrap {
 /* ==========================================================================
    Components — CBI forms, tables, buttons, inputs, dropdowns
    ========================================================================== */
+/* ---- Status label badges ---- */
+.label {
+  display: inline-block;
+  padding: 0.15em 0.65em;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.label.success {
+  background: color-mix(in srgb, var(--color-success) 16%, transparent);
+  color: var(--color-success);
+}
+.label.warning {
+  background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+  color: var(--color-warning);
+}
+.label.error,
+.label.danger {
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-danger);
+}
+.label.info {
+  background: color-mix(in srgb, var(--color-info) 18%, transparent);
+  color: var(--color-info);
+}
+.label.primary {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-primary);
+}
+/* Dark-mode warning yellow is hard to read on a light halo — deepen text there */
+[data-darkmode="true"] .label.warning {
+  color: var(--color-warning);
+}
+/* ---- luci-mod-dashboard coordination ---- */
+.Dashboard {
+  --dashboard-gap: var(--space-xl);
+}
+.Dashboard .cbi-section {
+  margin-bottom: 0;
+  overflow-x: visible;
+}
+.Dashboard .cbi-section .cbi-section {
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* KPI cards: the glass section padding plus the 56px icon squeezed the
+   text column until values broke mid-word. Tighter padding and a value
+   that shrinks instead of wrapping keep every card readable. */
+.Dashboard .dashboard-kpi-row > .cbi-section,
+.Dashboard .dashboard-kpi.cbi-section {
+  padding: var(--space-lg);
+}
+.Dashboard .dashboard-kpi {
+  gap: 10px;
+}
+.Dashboard .dashboard-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+}
+.Dashboard .dashboard-kpi-icon::after {
+  inset: 10px;
+}
+.Dashboard .dashboard-kpi-value {
+  font-size: 1.25rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Dashboard .dashboard-temperature .dashboard-kpi-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Chart and table cards breathe like ordinary sections but keep grid gaps consistent */
+.Dashboard .dashboard-charts > .cbi-section,
+.Dashboard > .cbi-section {
+  padding: var(--space-lg);
+}
+/* The first heading needs only the card inset. Later headings, including
+   IPv6 after the IPv4 table, keep the standalone section spacing. */
+.Dashboard .dashboard-charts > .cbi-section,
+.Dashboard .cbi-section[data-tab="internet"][data-tab-active="true"] {
+  padding-top: var(--space-md);
+}
+:is(#maincontent, #view) .Dashboard .dashboard-charts > .cbi-section > h3:first-child,
+:is(#maincontent, #view) .Dashboard [data-tab="internet"] > :first-child > :first-child > h3:first-child {
+  margin-top: 0;
+}
+/* Dashboard cards with no content at all (no interface data, empty
+   sections) must not render as blank glass bars. */
+.Dashboard .cbi-section:empty,
+.Dashboard .cbi-section:not(:has(*)) {
+  display: none;
+}
+/* Status badges inside section headings align with the title text */
+.Dashboard h3 .label,
+.cbi-section h3 .label {
+  vertical-align: 0.1em;
+  margin-left: 0.2em;
+}
 /* ---- CBI Sections ---- */
 .cbi-section {
   background: var(--glass-bg);

@@ -100,6 +100,23 @@ select {
 .cbi-button-reset:active {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 1px 2px rgba(0, 0, 0, 0.2);
 }
+/* luci-mod-dashboard reads LuCI's palette variables on .Dashboard; in dark
+   mode the fallbacks are illegible, so map them onto the dark glass palette. */
+:root[data-darkmode="true"] .Dashboard {
+  --text-color-high: var(--color-text);
+  --background-color-medium: var(--color-bg-secondary);
+  --border-color-medium: var(--color-border-strong);
+  --primary-color-high: var(--glass-accent-text, var(--color-primary));
+  --dashboard-text-muted: var(--color-text-secondary);
+}
+:root[data-darkmode="true"] .Dashboard .dashboard-kpi-text > small {
+  color: var(--color-text-secondary);
+}
+:root[data-darkmode="true"] .Dashboard .dashboard-kpi,
+:root[data-darkmode="true"] .Dashboard .dashboard-chart {
+  background-color: var(--glass-bg-strong);
+  background-color: color-mix(in srgb, var(--color-bg) 76%, var(--glass-bg));
+}
 /* Sidebar */
 #sidebar {
   background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.07) 20%, rgba(240, 248, 255, 0.08) 45%, rgba(255, 255, 255, 0.06) 70%, rgba(230, 240, 255, 0.07) 100%);

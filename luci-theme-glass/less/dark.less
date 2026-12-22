@@ -163,6 +163,25 @@ select {
   }
 }
 
+/* luci-mod-dashboard reads LuCI's palette variables on .Dashboard; in dark
+   mode the fallbacks are illegible, so map them onto the dark glass palette. */
+:root[data-darkmode="true"] .Dashboard {
+  --text-color-high: var(--color-text);
+  --background-color-medium: var(--color-bg-secondary);
+  --border-color-medium: var(--color-border-strong);
+  --primary-color-high: var(--glass-accent-text, var(--color-primary));
+  --dashboard-text-muted: var(--color-text-secondary);
+
+  .dashboard-kpi-text > small {
+    color: var(--color-text-secondary);
+  }
+
+  .dashboard-kpi,
+  .dashboard-chart {
+    background-color: var(--glass-bg-strong);
+    background-color: color-mix(in srgb, var(--color-bg) 76%, var(--glass-bg));
+  }
+}
 /* Sidebar */
 #sidebar {
   background-image: linear-gradient(

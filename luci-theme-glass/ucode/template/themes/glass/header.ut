@@ -9,6 +9,14 @@
   import { getuid, getspnam } from 'luci.core';
 
   const glass_version = trim(readfile('/usr/share/ucode/luci/template/themes/glass/version')) ?? '?';
+  /* Cache-bust the stylesheet URL with a fingerprint of the css itself:
+     the plain version string never changes between patched builds, so
+     browsers kept serving stale cascade.css. Sampling keeps it cheap. */
+  const glass_css_text = readfile('/www/luci-static/glass/css/cascade.css') ?? '';
+  let glass_css_hash = length(glass_css_text);
+  for (let i = 0; i < length(glass_css_text); i += 97)
+    glass_css_hash = (glass_css_hash * 33 + ord(substr(glass_css_text, i, 1))) % 4294967296;
+  const glass_css_ver = sprintf('%s-%x', glass_version, glass_css_hash);
   const boardinfo = ubus.call('system', 'board');
   const hostname = striptags(boardinfo?.hostname ?? 'OpenWrt');
 
@@ -99,7 +107,7 @@
   <meta name="theme-color" id="meta-theme-color" content="{{ glass_mode == 'dark' ? '#2c2e3a' : '#f5f5f7' }}">
   <title>{{ hostname }}{{ node?.title ? ` - ${striptags(node.title)}` : '' }} - LuCI</title>
   <link rel="icon" href="{{ media }}/img/glass-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ media }}/css/cascade.css">
+  <link rel="stylesheet" href="{{ media }}/css/cascade.css?v={{ glass_css_ver }}">
   <style id="dark-styles" media="{% if (glass_mode == 'dark'): %}all{% elif (glass_mode == 'light'): %}not all{% else %}(prefers-color-scheme: dark){% endif %}">
     {{ dark_css }}
   </style>
