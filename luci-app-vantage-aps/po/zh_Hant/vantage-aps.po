@@ -1,0 +1,436 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-vantage-aps\n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: zh_Hant\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d days ago"
+msgstr "%d 天前"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d h ago"
+msgstr "%d 小時前"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d min ago"
+msgstr "%d 分鐘前"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d routers can already read this access point. Revoke one first."
+msgstr "已有 %d 台路由器可以讀取此存取點。請先撤銷其中一台。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%d s ago"
+msgstr "%d 秒前"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%s will no longer be able to read this access point, from its next fetch on."
+msgstr "從下一次擷取起，%s 將無法再讀取此存取點。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%s will no longer show on this dashboard. Its access point keeps this router's key until you revoke it there."
+msgstr "%s 將不再顯示在此儀表板上。在該存取點上撤銷之前，它會保留此路由器的金鑰。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "%s, SSH port %d"
+msgstr "%s，SSH 連接埠 %d"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "A Dropbear listener on this device runs a command of its own for every login (ForceCommand in /etc/config/dropbear). The routers below are still let in, and through that listener their keys run that command as root instead of the report. Remove the command, or revoke the routers."
+msgstr "此裝置上的某個 Dropbear 接聽程式會在每次登入時執行自己的指令（/etc/config/dropbear 中的 ForceCommand）。下方的路由器仍獲准進入，且經由該接聽程式，它們的金鑰會以 root 身分執行該指令，而不是報告。請移除該指令，或撤銷這些路由器。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "A router you let in can fetch this device's report (its Wi-Fi networks, clients and wired hosts) over SSH, and nothing else."
+msgstr "獲准的路由器可以透過 SSH 讀取此裝置的報告（其 Wi-Fi 網路、用戶端和有線主機），除此之外什麼也做不了。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Access point %s, SSH port %d."
+msgstr "存取點 %s，SSH 連接埠 %d。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Access point %s."
+msgstr "存取點 %s。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+#: luci-app-vantage-aps/root/usr/share/luci/menu.d/luci-app-vantage-aps.json
+msgid "Access points"
+msgstr "存取點"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Access points on this dashboard"
+msgstr "此儀表板上的存取點"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Add access point"
+msgstr "新增存取點"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Add an access point"
+msgstr "新增存取點"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Address of the access point"
+msgstr "存取點的位址"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "An access point's SSH must be on and reachable from this device; this page cannot pair one that is not."
+msgstr "存取點的 SSH 必須已開啟，且此裝置能夠連到它；否則此頁面無法與其配對。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Cancel"
+msgstr "取消"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Check the address"
+msgstr "請檢查位址"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Check the reply and the address: the address must be an IPv4 or IPv6 address, without a port."
+msgstr "請檢查回覆碼和位址：位址必須是 IPv4 或 IPv6 位址，不含連接埠。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Copied"
+msgstr "已複製"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Copy"
+msgstr "複製"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Copy this access point's reply"
+msgstr "複製此存取點的回覆碼"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Copy this router's code"
+msgstr "複製此路由器的配對碼"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Could not read the pairing state. Reload the page; if that does not help, reinstall luci-app-vantage-aps."
+msgstr "無法讀取配對狀態。請重新載入頁面；若仍無效，請重新安裝 luci-app-vantage-aps。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Done"
+msgstr "完成"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Dropbear has no Ed25519 host key yet, so pairing is off. Restarting Dropbear creates one."
+msgstr "Dropbear 尚無 Ed25519 主機金鑰，因此無法配對。重新啟動 Dropbear 會產生一個。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Dropbear's settings on this device (root login off, a forced command or its own host key files) keep a router from reading it, so pairing is off."
+msgstr "此裝置上 Dropbear 的設定（禁止 root 登入、強制指令或自訂主機金鑰檔案）使路由器無法讀取它，因此無法配對。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Dropbear, the SSH server routers read this device through, is not installed, so pairing is off."
+msgstr "未安裝 Dropbear（路由器藉以讀取此裝置的 SSH 伺服器），因此無法配對。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Dropbear, the SSH server, is not running, so pairing is off. Start it under System → Startup."
+msgstr "SSH 伺服器 Dropbear 未執行，因此無法配對。請在「系統 → 啟動項目」中啟動它。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "For a router you already let in: paste it there, under Add an access point."
+msgstr "供已獲准的路由器使用：在該路由器的「新增存取點」下貼上。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Getting this router's code…"
+msgstr "正在取得此路由器的配對碼…"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It answered with another SSH host key than the one paired. If it was reset or reinstalled, remove it and pair it again."
+msgstr "它回傳的 SSH 主機金鑰與配對時的不同。如果它已重設或重新安裝，請將其移除並重新配對。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It could not be read."
+msgstr "無法讀取它。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It did not answer in time."
+msgstr "它未及時回應。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It refused this router's key: it was probably revoked there. Pair it again to read it."
+msgstr "它拒絕了此路由器的金鑰：可能已在該裝置上被撤銷。請重新配對以讀取它。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "It sent a report this router cannot read. Update Vantage on it."
+msgstr "它傳送的報告此路由器無法讀取。請更新它上面的 Vantage。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Its SSH key"
+msgstr "其 SSH 金鑰"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Let a router read this access point"
+msgstr "允許路由器讀取此存取點"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Let the router read"
+msgstr "允許該路由器讀取"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "No access points yet. Add one to see its clients on this dashboard."
+msgstr "尚無存取點。新增一個即可在此儀表板上查看其用戶端。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "No live state"
+msgstr "無即時狀態"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "No router can read this access point."
+msgstr "沒有路由器可以讀取此存取點。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Not known while this device's SSH keys cannot be read."
+msgstr "此裝置的 SSH 金鑰無法讀取，暫時無從得知。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Not known while this router's list of access points (/etc/vantage/aps.json) cannot be read."
+msgstr "此路由器的存取點清單（/etc/vantage/aps.json）無法讀取，暫時無從得知。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Not reporting"
+msgstr "未回報"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Offline"
+msgstr "離線"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Offline, last report %s"
+msgstr "離線，上次報告 %s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "On the access point, open Network → Access points and paste it under “Let a router read this access point”."
+msgstr "在存取點上開啟「網路 → 存取點」，並貼到「允許路由器讀取此存取點」下。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Pair access points with a router so its dashboard shows their Wi-Fi and wired clients. Both need Vantage; nothing is shared until a code is pasted on each."
+msgstr "將存取點與路由器配對，路由器的儀表板即可顯示其 Wi-Fi 和有線用戶端。兩者都需要安裝 Vantage；在雙方各自貼上對方的配對碼或回覆碼之前，不會分享任何內容。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Paired access points"
+msgstr "已配對的存取點"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Paste it on the router, in the form that showed its code."
+msgstr "在路由器上顯示其配對碼的表單中貼上。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Paste the access point's reply"
+msgstr "貼上存取點的回覆碼"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Paste the router's code"
+msgstr "貼上路由器的配對碼"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Remove"
+msgstr "刪除"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Remove %s"
+msgstr "移除 %s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Remove access point"
+msgstr "移除存取點"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Reporting"
+msgstr "回報中"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Reporting, %s"
+msgstr "回報中，%s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Revoke"
+msgstr "撤銷"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Revoke %s"
+msgstr "撤銷 %s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Revoke router"
+msgstr "撤銷路由器"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Router %s."
+msgstr "路由器 %s。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Routers that can read this access point"
+msgstr "可讀取此存取點的路由器"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "SSH on this device is not ready for pairing."
+msgstr "此裝置上的 SSH 尚未準備好配對。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Select and copy it"
+msgstr "請選取並複製"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Show this access point's reply again"
+msgstr "再次顯示此存取點的回覆碼"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "That is not a router's code. Copy the whole line from the router, starting with vantage-router."
+msgstr "這不是路由器的配對碼。請從路由器複製以 vantage-router 開頭的整行。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "That is not an access point's reply. Copy the whole line from the access point, starting with vantage-ap."
+msgstr "這不是存取點的回覆碼。請從存取點複製以 vantage-ap 開頭的整行。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "That is this device's own reply. Paste the reply of the access point you want to add."
+msgstr "這是此裝置自己的回覆碼。請貼上要新增的存取點的回覆碼。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The access point could not be added."
+msgstr "無法新增該存取點。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The access point is removed, but this device could not shut down the service that read it. Try again."
+msgstr "存取點已移除，但此裝置無法關閉讀取它的服務。請重試。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The access point is saved, but this device could not set up the service that reads it. Try again."
+msgstr "存取點已儲存，但此裝置無法設定讀取它的服務。請重試。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The access point's reply"
+msgstr "存取點的回覆碼"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The device did not do it. Reload the page and try again."
+msgstr "裝置未執行該操作。請重新載入頁面後重試。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The network it was paired on: this router looks for it there when its address changes"
+msgstr "配對時它所在的網路：其位址變更時，此路由器會在該網路中尋找它"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The request failed: %s"
+msgstr "請求失敗：%s"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The router could not be let in."
+msgstr "無法允許該路由器讀取。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The router shows it under Network → Access points → Add an access point."
+msgstr "路由器在「網路 → 存取點 → 新增存取點」中顯示它。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "The router's code"
+msgstr "路由器的配對碼"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This access point is already on this dashboard."
+msgstr "此存取點已在此儀表板上。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This access point's reply"
+msgstr "此存取點的回覆碼"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This dashboard already reads %d access points. Remove one first."
+msgstr "此儀表板已讀取 %d 個存取點。請先移除其中一個。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device could not make its SSH key. Try again."
+msgstr "此裝置無法產生其 SSH 金鑰。請重試。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device could not save the access point. Try again."
+msgstr "此裝置無法儲存該存取點。請重試。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device could not save the change. Try again."
+msgstr "此裝置無法儲存變更。請重試。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device could not update its SSH keys. Try again."
+msgstr "此裝置無法更新其 SSH 金鑰。請重試。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device has no IPv4 address on its lan interface for a router to reach it at, so pairing is off."
+msgstr "此裝置的 lan 介面沒有可供路由器連線的 IPv4 位址，因此無法配對。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device has no SSH client (dbclient), so it cannot read access points."
+msgstr "此裝置沒有 SSH 用戶端（dbclient），因此無法讀取存取點。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device reads each access point over SSH and shows it on its dashboard."
+msgstr "此裝置透過 SSH 讀取每個存取點，並將其顯示在儀表板上。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device's Dropbear ignores key restrictions; letting a router in would give it full access, so pairing is off."
+msgstr "此裝置的 Dropbear 會忽略金鑰限制；允許路由器讀取將使其獲得完整存取權限，因此無法配對。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This device's SSH keys (/etc/dropbear/authorized_keys) cannot be read, or are larger than 256 KiB. Which routers can read this device is not known, so pairing is off."
+msgstr "無法讀取此裝置的 SSH 金鑰（/etc/dropbear/authorized_keys），或其大小超過 256 KiB。無從得知哪些路由器可以讀取此裝置，因此無法配對。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This does not look like an access point's reply yet."
+msgstr "這看起來還不像存取點的回覆碼。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This is a router's code: paste it on the access point instead."
+msgstr "這是路由器的配對碼：請改在存取點上貼上。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This is an access point's reply: paste it on the router instead."
+msgstr "這是存取點的回覆碼：請改在路由器上貼上。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This router cannot connect to it. Check that it is on and that its SSH port is reachable from here."
+msgstr "此路由器無法連線到它。請檢查它是否已開機，以及從這裡能否連到其 SSH 連接埠。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This router has no key yet. Close this form and open it again to make one."
+msgstr "此路由器尚無金鑰。請關閉此表單並重新開啟以產生一個。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This router's code"
+msgstr "此路由器的配對碼"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "This router's key is already in this device's SSH keys, added by hand. Remove it under System → Administration → SSH-Keys first."
+msgstr "此路由器的金鑰已被手動加入此裝置的 SSH 金鑰中。請先在「系統 → 管理 → SSH 金鑰」中將其移除。"
+
+#: luci-app-vantage-aps/root/usr/share/rpcd/acl.d/luci-app-vantage-aps.json
+msgid "Vantage access points: pair this device with others over SSH (luci.vantage.pair). As a router: creates this device's own SSH key for reading access points, keeps the paired ones in /etc/vantage and starts the collector service. As an access point: adds or removes a router's key in /etc/dropbear/authorized_keys, limited to the read-only report command. Whoever holds this group can let a router read this device: give it to administrators only"
+msgstr "Vantage 存取點：透過 SSH 將此裝置與其他裝置配對（luci.vantage.pair）。作為路由器：產生此裝置用於讀取存取點的 SSH 金鑰，將已配對的存取點儲存在 /etc/vantage 中並啟動收集服務。作為存取點：在 /etc/dropbear/authorized_keys 中新增或移除路由器的金鑰，且僅限於唯讀的報告指令。持有此權限群組者可以允許路由器讀取此裝置：請僅授予管理員"
+
+#: luci-app-vantage-aps/root/usr/share/rpcd/acl.d/luci-app-vantage-aps.json
+msgid "Vantage dashboard: the access points this router is paired with (vantage.collector report: their SSIDs, stations and wired hosts). Whoever holds this group sees the clients of those access points, and each call makes the router's collector log in to them over SSH for their read-only report. Not part of the dashboard's own group: grant it with luci-app-vantage to a login that may see the access points too"
+msgstr "Vantage 儀表板：與此路由器配對的存取點（vantage.collector report：其 SSID、站點和有線主機）。持有此權限群組者可以看到這些存取點的用戶端，且每次呼叫都會使路由器的收集服務透過 SSH 登入這些存取點以取得唯讀報告。它不屬於儀表板自身的權限群組：如需讓某個登入帳號同時看到存取點，請將其與 luci-app-vantage 一併授予"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Vantage's access point add-on is not installed on it. Install luci-app-vantage-aps there again."
+msgstr "其上未安裝 Vantage 的存取點附加元件。請在該裝置上重新安裝 luci-app-vantage-aps。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Waiting for its first report"
+msgstr "等待首次報告"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "Where this router reaches it. Change it only if the access point's own address is not reachable from here."
+msgstr "此路由器連到它所用的位址。僅當從這裡無法連到存取點自身的位址時才變更。"
+
+#: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
+msgid "network %s"
+msgstr "網路 %s"
