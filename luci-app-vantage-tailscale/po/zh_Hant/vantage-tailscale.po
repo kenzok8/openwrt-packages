@@ -1,0 +1,95 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-vantage-tailscale\n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: zh_Hant\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "DERP region"
+msgstr "DERP 區域"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Devices online"
+msgstr "線上裝置"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Exit node"
+msgstr "出口節點"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "In a state this tile does not know"
+msgstr "處於此卡片無法辨識的狀態"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Logged out"
+msgstr "已登出"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Offered as an exit node"
+msgstr "已提供為出口節點"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Peers online"
+msgstr "線上對等點"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Routes from other devices"
+msgstr "來自其他裝置的路由"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Starting"
+msgstr "啟動中"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Stopped"
+msgstr "已停止"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Subnet routes"
+msgstr "子網路路由"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Tailscale"
+msgstr "Tailscale"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "The exit node is offline"
+msgstr "出口節點已離線"
+
+#: luci-app-vantage-tailscale/root/usr/share/rpcd/acl.d/vantage-tile-tailnet.json
+msgid "Vantage dashboard: the Tailscale tile (vantage.tile.tailnet status: this router's tailnet as tailscaled reports it, its state, addresses, routes and the devices online; no login link, no keys). Read-only. Not part of the dashboard's own group: grant it with luci-app-vantage to a login that may see the tailnet too"
+msgstr "Vantage 儀表板：Tailscale 卡片（vantage.tile.tailnet status：tailscaled 回報的此路由器 tailnet，包括其狀態、位址、路由及線上裝置；不含登入連結與金鑰）。唯讀。不屬於儀表板自身的群組：請搭配 luci-app-vantage 授予可檢視 tailnet 的登入帳號"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Waiting for approval in the admin console"
+msgstr "正在等待管理主控台核准"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "Warnings"
+msgstr "警告"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "tailscaled did not answer in time"
+msgstr "tailscaled 未及時回應"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "tailscaled does not let this tile read its status"
+msgstr "tailscaled 不允許此卡片讀取其狀態"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "tailscaled is not running"
+msgstr "tailscaled 未執行"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "tailscaled sent an answer that could not be read"
+msgstr "tailscaled 傳送的回應無法讀取"
+
+#: luci-app-vantage-tailscale/root/usr/share/ucode/vantage/tailnet.uc
+msgid "tailscaled sent more than this tile reads"
+msgstr "tailscaled 傳送的內容超出此卡片可讀取的範圍"
