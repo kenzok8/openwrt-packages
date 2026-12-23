@@ -1456,7 +1456,11 @@ function switches() {
 const methods = {
 	wireless: {
 		call: function() {
-			let reply = connect()?.call('network.wireless', 'status');
+			// rpcd keeps this VM alive across dashboard polls.
+			const conn = connect();
+			let reply = conn?.call('network.wireless', 'status');
+			conn?.disconnect();
+
 			let out = {};
 
 			// no object, or one that skipped every radio (netifd has no
