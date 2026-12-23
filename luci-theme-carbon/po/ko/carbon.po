@@ -7,6 +7,10 @@ msgstr ""
 msgid "%d cores"
 msgstr "%d코어"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "%d custom device names."
+msgstr "사용자 지정 기기 이름 %d개."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "%d device"
@@ -66,6 +70,10 @@ msgstr "1 / 5 / 15분 평균 부하: %s · %s · %s"
 msgid "1 / 5 / 15 min load: %s · %s · %s (%d cores)"
 msgstr "1 / 5 / 15분 평균 부하: %s · %s · %s (%d코어)"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "1 custom device name."
+msgstr "사용자 지정 기기 이름 1개."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "1 min average"
 msgstr "1분 평균"
@@ -106,6 +114,10 @@ msgstr "시스템에 추가"
 msgid "Added"
 msgstr "추가됨"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "All custom device names cleared."
+msgstr "모든 사용자 지정 기기 이름이 삭제되었습니다."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "All settings"
 msgstr "모든 설정"
@@ -134,6 +146,10 @@ msgstr "모양"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Auto"
 msgstr "자동"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Automatic name"
+msgstr "자동 이름"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Back"
@@ -193,6 +209,14 @@ msgstr "개요에 표시할 패널과 섹션 구성을 선택합니다. 이 라�
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear"
 msgstr "지우기"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all"
+msgstr "모두 삭제"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all custom device names?"
+msgstr "모든 사용자 지정 기기 이름을 삭제할까요?"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear filter"
@@ -309,12 +333,29 @@ msgid "Details"
 msgstr "상세 목록"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Detected name"
+msgstr "감지된 이름"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Device name"
+msgstr "기기 이름"
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Device names"
+msgstr "기기 이름"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds"
 msgstr "기기 통신 속도"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds use existing traffic statistics. Only traffic observed by this router is included."
 msgstr "기기 속도는 기존 트래픽 통계를 사용합니다. 이 라우터에서 관측한 트래픽만 포함됩니다."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Devices will return to their detected names."
+msgstr "기기가 자동으로 감지된 이름으로 돌아갑니다."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
@@ -328,6 +369,10 @@ msgstr "DHCP 임대"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Discovered devices"
 msgstr "발견된 기기"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Done"
+msgstr "완료"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Double NAT"
@@ -349,6 +394,14 @@ msgstr "다운로드 미러"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Downloading update…"
 msgstr "업데이트 다운로드 중…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device"
+msgstr "기기 편집"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device name"
+msgstr "기기 이름 편집"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Enter an HTTPS mirror prefix such as https://mirror.example.com/ (letters, digits and . _ ~ % + - only)."
@@ -395,6 +448,10 @@ msgstr "GbE PHY"
 msgid "GitHub (opens in a new tab)"
 msgstr "GitHub(새 탭에서 열기)"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Give connected devices custom names and icons by MAC address. Saved on this router without modifying DHCP static leases, and kept across theme and firmware upgrades."
+msgstr "MAC 주소별로 연결된 기기에 사용자 지정 이름과 아이콘을 지정합니다. DHCP 고정 임대를 수정하지 않고 라우터에 저장되며 테마 및 펌웨어 업그레이드 후에도 유지됩니다."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Hidden network"
@@ -411,6 +468,10 @@ msgstr "높음"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "가정용 Wi-Fi"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Icon"
+msgstr "아이콘"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
@@ -539,12 +600,17 @@ msgid "Logo saved."
 msgstr "로고를 저장했습니다."
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Manage"
 msgstr "관리"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Maximum %d menu items."
 msgstr "메뉴 항목은 최대 %d개입니다."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Maximum of %d custom device names reached."
+msgstr "사용자 지정 기기 이름은 최대 %d개까지 저장할 수 있습니다."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "May include offline devices."
@@ -571,6 +637,14 @@ msgid "Multi-WAN"
 msgstr "멀티 WAN"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Name cannot contain control or invisible characters."
+msgstr "이름에는 제어 문자나 보이지 않는 문자를 포함할 수 없습니다."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Name must be at most %d characters."
+msgstr "이름은 최대 %d자까지 입력할 수 있습니다."
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Need more settings? Switch to"
 msgstr "설정이 더 필요하신가요? 전환:"
 
@@ -590,6 +664,14 @@ msgstr "네트워크 토폴로지"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No configured pages are currently installed."
 msgstr "설정된 페이지 중 현재 설치된 항목이 없습니다."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "No custom device names yet."
+msgstr "아직 사용자 지정 기기 이름이 없습니다."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "No custom device names."
+msgstr "사용자 지정 기기 이름이 없습니다."
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "No default route"
@@ -767,6 +849,7 @@ msgstr "라우터 개요"
 msgid "Save"
 msgstr "저장"
 
+#: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved."
 msgstr "저장했습니다."
@@ -783,6 +866,10 @@ msgstr "저장했습니다. 다운로드는 GitHub를 직접 사용합니다."
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saving…"
 msgstr "저장 중…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Search by name or MAC…"
+msgstr "이름 또는 MAC 검색…"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Search pages or plugins…"
@@ -861,6 +948,10 @@ msgstr "저장소"
 msgid "Switch to Carbon theme to customize the simple menu."
 msgstr "간편 메뉴를 사용자 지정하려면 Carbon 테마로 전환하세요."
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Switch to Carbon theme to manage custom device names."
+msgstr "사용자 지정 기기 이름을 관리하려면 Carbon 테마로 전환하세요."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "System"
 msgstr "시스템"
@@ -909,6 +1000,10 @@ msgstr "업데이트가 중단되었습니다. 다시 시도하기 전에 설치
 msgid "The uploaded file did not reach the router. Try again."
 msgstr "업로드한 파일이 라우터에 도착하지 않았습니다. 다시 시도하세요."
 
+#: htdocs/luci-static/carbon/carbon.js
+msgid "This device uses a private MAC address. Set Wi-Fi private address to Fixed on the device so the name stays linked."
+msgstr "이 기기는 비공개 MAC 주소를 사용하고 있습니다. 이름이 유지되도록 기기에서 비공개 Wi‑Fi 주소를 «고정»으로 설정하세요."
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "This SVG contains scripts, event handlers, links or embedded documents and was rejected. Save it as a plain SVG or PNG."
 msgstr "이 SVG에는 스크립트, 이벤트 핸들러, 링크 또는 포함된 문서가 있어 거부되었습니다. 일반 SVG 또는 PNG로 저장하세요."
@@ -924,6 +1019,11 @@ msgstr "TV"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Unable to access update state storage."
 msgstr "업데이트 상태 저장소에 접근할 수 없습니다."
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Unable to save device name."
+msgstr "기기 이름을 저장할 수 없습니다."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Unavailable"

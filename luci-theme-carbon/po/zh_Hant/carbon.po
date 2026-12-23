@@ -7,6 +7,10 @@ msgstr ""
 msgid "%d cores"
 msgstr "%d 核心"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "%d custom device names."
+msgstr "已自訂 %d 台裝置名稱。"
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "%d device"
@@ -66,6 +70,10 @@ msgstr "1 / 5 / 15 分鐘平均負載：%s · %s · %s"
 msgid "1 / 5 / 15 min load: %s · %s · %s (%d cores)"
 msgstr "1 / 5 / 15 分鐘平均負載：%s · %s · %s（%d 核心 CPU）"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "1 custom device name."
+msgstr "已自訂 1 台裝置名稱。"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "1 min average"
 msgstr "1 分鐘平均"
@@ -106,6 +114,10 @@ msgstr "新增至「系統」"
 msgid "Added"
 msgstr "已新增"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "All custom device names cleared."
+msgstr "已清除所有自訂裝置名稱。"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "All settings"
 msgstr "全部設定"
@@ -134,6 +146,10 @@ msgstr "外觀"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Auto"
 msgstr "自動"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Automatic name"
+msgstr "自動名稱"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Back"
@@ -193,6 +209,14 @@ msgstr "選擇概覽頁顯示的面板並調整各區塊順序。設定儲存在
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear"
 msgstr "清除"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all"
+msgstr "全部清除"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all custom device names?"
+msgstr "清除所有自訂裝置名稱？"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear filter"
@@ -309,12 +333,29 @@ msgid "Details"
 msgstr "詳細清單"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Detected name"
+msgstr "偵測名稱"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Device name"
+msgstr "裝置名稱"
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Device names"
+msgstr "裝置名稱"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds"
 msgstr "裝置網速"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds use existing traffic statistics. Only traffic observed by this router is included."
 msgstr "裝置網速讀取既有流量統計，僅包含本機觀測到的流量。"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Devices will return to their detected names."
+msgstr "裝置將恢復為自動偵測的名稱。"
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
@@ -328,6 +369,10 @@ msgstr "DHCP 租約"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Discovered devices"
 msgstr "已發現裝置"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Done"
+msgstr "完成"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Double NAT"
@@ -349,6 +394,14 @@ msgstr "下載鏡像"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Downloading update…"
 msgstr "正在下載更新…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device"
+msgstr "編輯裝置"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device name"
+msgstr "編輯裝置名稱"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Enter an HTTPS mirror prefix such as https://mirror.example.com/ (letters, digits and . _ ~ % + - only)."
@@ -395,6 +448,10 @@ msgstr "GbE PHY"
 msgid "GitHub (opens in a new tab)"
 msgstr "GitHub（在新分頁開啟）"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Give connected devices custom names and icons by MAC address. Saved on this router without modifying DHCP static leases, and kept across theme and firmware upgrades."
+msgstr "依 MAC 位址為連線裝置設定自訂名稱與圖示。儲存在路由器設定中，不會修改 DHCP 靜態租約，升級主題或保留設定升級韌體後仍會保留。"
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Hidden network"
@@ -411,6 +468,10 @@ msgstr "高負載"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "家用無線"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Icon"
+msgstr "圖示"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
@@ -539,12 +600,17 @@ msgid "Logo saved."
 msgstr "Logo 已儲存。"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Manage"
 msgstr "管理"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Maximum %d menu items."
 msgstr "最多可新增 %d 個選單項目。"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Maximum of %d custom device names reached."
+msgstr "最多可自訂 %d 台裝置名稱。"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "May include offline devices."
@@ -571,6 +637,14 @@ msgid "Multi-WAN"
 msgstr "多埠監控"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Name cannot contain control or invisible characters."
+msgstr "名稱不能包含控制字元或不可見字元。"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Name must be at most %d characters."
+msgstr "名稱最多 %d 個字元。"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Need more settings? Switch to"
 msgstr "需要更多設定？切換到"
 
@@ -590,6 +664,14 @@ msgstr "網路拓撲"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No configured pages are currently installed."
 msgstr "目前沒有已安裝的設定頁面。"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "No custom device names yet."
+msgstr "尚未自訂裝置名稱。"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "No custom device names."
+msgstr "未自訂裝置名稱。"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "No default route"
@@ -767,6 +849,7 @@ msgstr "路由器概覽"
 msgid "Save"
 msgstr "儲存"
 
+#: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved."
 msgstr "已儲存。"
@@ -783,6 +866,10 @@ msgstr "已儲存。下載將直接使用 GitHub。"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saving…"
 msgstr "正在儲存…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Search by name or MAC…"
+msgstr "依名稱或 MAC 搜尋…"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Search pages or plugins…"
@@ -861,6 +948,10 @@ msgstr "儲存空間"
 msgid "Switch to Carbon theme to customize the simple menu."
 msgstr "請切換至 Carbon 主題以自訂簡易選單。"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Switch to Carbon theme to manage custom device names."
+msgstr "請切換至 Carbon 主題以管理自訂裝置名稱。"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "System"
 msgstr "系統"
@@ -909,6 +1000,10 @@ msgstr "更新已中斷，請確認目前版本後再試一次。"
 msgid "The uploaded file did not reach the router. Try again."
 msgstr "上傳的檔案沒有送達路由器，請再試一次。"
 
+#: htdocs/luci-static/carbon/carbon.js
+msgid "This device uses a private MAC address. Set Wi-Fi private address to Fixed on the device so the name stays linked."
+msgstr "此裝置正在使用私有 MAC 位址。請在裝置上將 Wi‑Fi 私有位址設為「固定」，避免位址變更後名稱失效。"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "This SVG contains scripts, event handlers, links or embedded documents and was rejected. Save it as a plain SVG or PNG."
 msgstr "此 SVG 含有指令碼、事件處理、連結或內嵌文件，已被拒絕。請另存為一般 SVG 或 PNG。"
@@ -924,6 +1019,11 @@ msgstr "電視"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Unable to access update state storage."
 msgstr "無法存取更新狀態目錄。"
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Unable to save device name."
+msgstr "無法儲存裝置名稱。"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Unavailable"

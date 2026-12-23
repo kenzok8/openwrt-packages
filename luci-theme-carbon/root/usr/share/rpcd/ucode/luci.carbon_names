@@ -1,0 +1,470 @@
+// Carbon theme: custom device names and optional built-in device type icons.
+// Licensed under the Apache License 2.0.
+//
+// ubus object luci.carbon_names, loaded by rpcd-mod-ucode:
+//   list  - read saved MAC -> { name, type } entries from /etc/config/carbon.
+//   set   - validate and save/update/delete one MAC entry (at most 256).
+//   reset - remove all saved device entries without touching other carbon sections.
+//
+// Imports only uci and fs (no netlink dependency), so it loads cleanly on every
+// OpenWrt / ImmortalWrt 23.05+ firmware with ucode LuCI.
+
+'use strict';
+
+import { cursor } from 'uci';
+import { access, readfile, writefile } from 'fs';
+
+const CONFIG = 'carbon';
+const CONFIG_FILE = '/etc/config/carbon';
+const CONFIG_OVERRIDE = '/var/run/uci/carbon';
+const MAX_DEVICES = 256;
+const NAME_MAX = 48;
+const NAME_MAX_UNITS = 192;
+const NAME_MAX_BYTES = 384;
+const WRITE_TRIES = 3;
+
+const TYPES = {
+	phone: true,
+	tablet: true,
+	pc: true,
+	tv: true,
+	speaker: true,
+	game: true,
+	printer: true,
+	camera: true,
+	nas: true,
+	iot: true
+};
+
+// Precompiled patterns (avoid per-call musl regex compilation cost).
+const RE_MAC_COLON = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
+const RE_MAC_DASH = /^[0-9a-f]{2}(-[0-9a-f]{2}){5}$/;
+const RE_MAC_DOTS = /^[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}$/;
+const RE_MAC_BARE = /^[0-9a-f]{12}$/;
+const RE_DASHES = /-/g;
+const RE_DOTS = /\./g;
+const RE_COLONS = /:/g;
+
+function norm_mac(v) {
+	if (type(v) != 'string')
+		return null;
+
+	let h = lc(trim(v)), mac = null;
+
+	if (match(h, RE_MAC_COLON))
+		mac = h;
+	else if (match(h, RE_MAC_DASH))
+		mac = replace(h, RE_DASHES, ':');
+	else if (match(h, RE_MAC_DOTS) || match(h, RE_MAC_BARE)) {
+		h = replace(h, RE_DOTS, '');
+		mac = substr(h, 0, 2) + ':' + substr(h, 2, 2) + ':' + substr(h, 4, 2) + ':' +
+		      substr(h, 6, 2) + ':' + substr(h, 8, 2) + ':' + substr(h, 10, 2);
+	}
+
+	if (!mac || mac == '00:00:00:00:00:00' || mac == 'ff:ff:ff:ff:ff:ff')
+		return null;
+
+	return (hex(substr(mac, 0, 2)) & 1) ? null : mac;
+}
+
+function is_forbidden_cp(cp) {
+	return cp <= 0x1f ||
+		(cp >= 0x7f && cp <= 0x9f) ||
+		cp == 0x00ad ||
+		cp == 0x061c ||
+		(cp >= 0x200b && cp <= 0x200f) ||
+		(cp >= 0x202a && cp <= 0x202e) ||
+		(cp >= 0x2060 && cp <= 0x206f) ||
+		cp == 0xfeff;
+}
+
+function is_space_cp(cp) {
+	return cp == 0x20 ||
+		cp == 0xa0 ||
+		cp == 0x1680 ||
+		(cp >= 0x2000 && cp <= 0x200a) ||
+		cp == 0x202f ||
+		cp == 0x205f ||
+		cp == 0x3000;
+}
+
+// Strict RFC 3629 UTF-8 decoder -> [ [ cp, byte_offset, byte_len ], ... ] or null.
+function decode_utf8(s) {
+	let n = length(s), i = 0, out = [];
+
+	while (i < n) {
+		let b0 = ord(s, i), cp, step;
+
+		if (b0 < 0x80) {
+			cp = b0;
+			step = 1;
+		}
+		else if (b0 >= 0xc2 && b0 <= 0xdf) {
+			if (i + 1 >= n)
+				return null;
+
+			let b1 = ord(s, i + 1);
+
+			if ((b1 & 0xc0) != 0x80)
+				return null;
+
+			cp = ((b0 & 0x1f) << 6) | (b1 & 0x3f);
+			step = 2;
+		}
+		else if (b0 >= 0xe0 && b0 <= 0xef) {
+			if (i + 2 >= n)
+				return null;
+
+			let b1 = ord(s, i + 1), b2 = ord(s, i + 2);
+
+			if ((b1 & 0xc0) != 0x80 || (b2 & 0xc0) != 0x80)
+				return null;
+
+			if ((b0 == 0xe0 && b1 < 0xa0) || (b0 == 0xed && b1 >= 0xa0))
+				return null;
+
+			cp = ((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f);
+			step = 3;
+		}
+		else if (b0 >= 0xf0 && b0 <= 0xf4) {
+			if (i + 3 >= n)
+				return null;
+
+			let b1 = ord(s, i + 1), b2 = ord(s, i + 2), b3 = ord(s, i + 3);
+
+			if ((b1 & 0xc0) != 0x80 || (b2 & 0xc0) != 0x80 || (b3 & 0xc0) != 0x80)
+				return null;
+
+			if ((b0 == 0xf0 && b1 < 0x90) || (b0 == 0xf4 && b1 >= 0x90))
+				return null;
+
+			cp = ((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f);
+			step = 4;
+		}
+		else {
+			return null;
+		}
+
+		push(out, [ cp, i, step ]);
+		i += step;
+	}
+
+	return out;
+}
+
+function validate_name(raw) {
+	if (raw == null)
+		return { ok: true, value: '' };
+
+	if (type(raw) != 'string')
+		return { ok: false, error: 'invalid_name' };
+
+	if (length(raw) > NAME_MAX_BYTES)
+		return { ok: false, error: 'name_too_long' };
+
+	let cps = decode_utf8(raw);
+
+	if (cps == null)
+		return { ok: false, error: 'invalid_name' };
+
+	let units = 0;
+
+	for (let c in cps) {
+		if (is_forbidden_cp(c[0]))
+			return { ok: false, error: 'invalid_name' };
+
+		units += (c[0] > 0xffff) ? 2 : 1;
+
+		if (units > NAME_MAX_UNITS)
+			return { ok: false, error: 'name_too_long' };
+	}
+
+	let out = '', count = 0, pending = false;
+
+	for (let c in cps) {
+		if (is_space_cp(c[0])) {
+			pending = true;
+			continue;
+		}
+
+		if (pending && count) {
+			out += ' ';
+			count++;
+		}
+
+		pending = false;
+		out += substr(raw, c[1], c[2]);
+		count++;
+
+		if (count > NAME_MAX)
+			return { ok: false, error: 'name_too_long' };
+	}
+
+	return { ok: true, value: out };
+}
+
+function validate_type(raw) {
+	if (raw == null || raw == '' || raw == 'auto')
+		return { ok: true, value: '' };
+
+	if (type(raw) != 'string' || !TYPES[raw])
+		return { ok: false, error: 'invalid_type' };
+
+	return { ok: true, value: raw };
+}
+
+function build_entry(name, dtype) {
+	if (name == '' && dtype == '')
+		return null;
+
+	let e = {};
+
+	if (name != '')
+		e.name = name;
+
+	if (dtype != '')
+		e.type = dtype;
+
+	return e;
+}
+
+function section_id(mac) {
+	return 'dev_' + replace(mac, RE_COLONS, '');
+}
+
+function list_devices() {
+	let devices = {}, count = 0;
+
+	if (!access(CONFIG_FILE))
+		return { devices, count, max: MAX_DEVICES };
+
+	let uci = cursor();
+
+	if (!uci.load(CONFIG_FILE))
+		return { devices, count, max: MAX_DEVICES };
+
+	uci.foreach(CONFIG, 'device', (s) => {
+		let mac = norm_mac(s.mac);
+
+		if (!mac || (mac in devices))
+			return;
+
+		let vn = (s.name != null) ? validate_name(s.name) : { ok: true, value: '' };
+		let vt = (s.type != null) ? validate_type(s.type) : { ok: true, value: '' };
+		let name = vn.ok ? vn.value : '';
+		let dtype = vt.ok ? vt.value : '';
+		let entry = build_entry(name, dtype);
+
+		if (!entry)
+			return;
+
+		if (count >= MAX_DEVICES)
+			return false;
+
+		devices[mac] = entry;
+		count++;
+	});
+
+	return { devices, count, max: MAX_DEVICES };
+}
+
+// Direct path-based UCI commit with optimistic retry so concurrent commits to
+// other /etc/config/carbon sections are never overwritten and unrelated staged
+// CLI changes in /tmp/.uci/carbon are never pulled in or reverted.
+function write_config(once, create, missing_reply) {
+	if (access(CONFIG_OVERRIDE))
+		return { ok: false, error: 'state' };
+
+	for (let n = 0; n < WRITE_TRIES; n++) {
+		if (!access(CONFIG_FILE)) {
+			if (!create)
+				return missing_reply;
+
+			if (writefile(CONFIG_FILE, '') == null)
+				return { ok: false, error: 'state' };
+		}
+
+		let r = once();
+
+		if (r != null)
+			return r;
+	}
+
+	return { ok: false, error: 'state' };
+}
+
+function store_device(mac, name, dtype) {
+	let text = readfile(CONFIG_FILE);
+
+	if (type(text) != 'string')
+		return { ok: false, error: 'state' };
+
+	let uci = cursor();
+
+	if (!uci.load(CONFIG_FILE))
+		return { ok: false, error: 'state' };
+
+	let id = section_id(mac), mine = [], taken = false, total = 0;
+
+	uci.foreach(CONFIG, null, (s) => {
+		if (s['.name'] == id && (s['.type'] != 'device' || norm_mac(s.mac) != mac))
+			taken = true;
+
+		if (s['.type'] != 'device')
+			return;
+
+		total++;
+
+		if (norm_mac(s.mac) == mac)
+			push(mine, s);
+	});
+
+	let sid = mine[0]?.['.name'], ok = true, op, new_count = total;
+
+	if (name == '' && dtype == '') {
+		if (!sid)
+			return { ok: true, op: 'none', mac, entry: null, count: total };
+
+		for (let s in mine)
+			ok = uci.delete(CONFIG, s['.name']) && ok;
+
+		op = 'delete';
+		new_count = total - length(mine);
+	}
+	else {
+		if (sid) {
+			let cur_name = (type(mine[0].name) == 'string') ? mine[0].name : '';
+			let cur_type = (type(mine[0].type) == 'string') ? mine[0].type : '';
+
+			if (length(mine) == 1 && mine[0].mac == mac && cur_name == name && cur_type == dtype)
+				return { ok: true, op: 'none', mac, entry: build_entry(name, dtype), count: total };
+
+			for (let s in slice(mine, 1))
+				ok = uci.delete(CONFIG, s['.name']) && ok;
+
+			new_count = total - (length(mine) - 1);
+			op = 'set';
+		}
+		else {
+			if (total >= MAX_DEVICES)
+				return { ok: false, error: 'too_many' };
+
+			if (taken)
+				return { ok: false, error: 'state' };
+
+			sid = id;
+			ok = uci.set(CONFIG, sid, 'device');
+			new_count = total + 1;
+			op = 'add';
+		}
+
+		ok = ok && uci.set(CONFIG, sid, 'mac', mac);
+
+		if (name != '')
+			ok = ok && uci.set(CONFIG, sid, 'name', name);
+		else if (mine[0]?.name != null)
+			ok = ok && uci.delete(CONFIG, sid, 'name');
+
+		if (dtype != '')
+			ok = ok && uci.set(CONFIG, sid, 'type', dtype);
+		else if (mine[0]?.type != null)
+			ok = ok && uci.delete(CONFIG, sid, 'type');
+	}
+
+	if (!ok)
+		return { ok: false, error: 'state' };
+
+	if (readfile(CONFIG_FILE) != text)
+		return null;
+
+	if (!uci.commit(CONFIG))
+		return { ok: false, error: 'state' };
+
+	return { ok: true, op, mac, entry: build_entry(name, dtype), count: new_count };
+}
+
+function set_device(args) {
+	let mac = norm_mac(args.mac);
+
+	if (!mac)
+		return { ok: false, error: 'invalid_mac' };
+
+	let vn = validate_name(args.name);
+
+	if (!vn.ok)
+		return vn;
+
+	let vt = validate_type(args.type);
+
+	if (!vt.ok)
+		return vt;
+
+	let create = (vn.value != '' || vt.value != '');
+	return write_config(
+		() => store_device(mac, vn.value, vt.value),
+		create,
+		{ ok: true, op: 'none', mac, entry: null, count: 0 }
+	);
+}
+
+function reset_devices() {
+	return write_config(() => {
+		let text = readfile(CONFIG_FILE);
+
+		if (type(text) != 'string')
+			return { ok: false, error: 'state' };
+
+		let uci = cursor();
+
+		if (!uci.load(CONFIG_FILE))
+			return { ok: false, error: 'state' };
+
+		let sids = [];
+
+		uci.foreach(CONFIG, 'device', (s) => {
+			push(sids, s['.name']);
+		});
+
+		if (!length(sids))
+			return { ok: true, count: 0 };
+
+		let ok = true;
+
+		for (let sid in sids)
+			ok = uci.delete(CONFIG, sid) && ok;
+
+		if (!ok)
+			return { ok: false, error: 'state' };
+
+		if (readfile(CONFIG_FILE) != text)
+			return null;
+
+		if (!uci.commit(CONFIG))
+			return { ok: false, error: 'state' };
+
+		return { ok: true, count: 0 };
+	}, false, { ok: true, count: 0 });
+}
+
+const methods = {
+	list: {
+		call: function() {
+			return list_devices();
+		}
+	},
+
+	set: {
+		args: { mac: 'mac', name: 'name', type: 'type' },
+		call: function(req) {
+			return set_device(req?.args ?? {});
+		}
+	},
+
+	reset: {
+		call: function() {
+			return reset_devices();
+		}
+	}
+};
+
+return { 'luci.carbon_names': methods };

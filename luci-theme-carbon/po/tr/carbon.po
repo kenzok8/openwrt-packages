@@ -7,6 +7,10 @@ msgstr ""
 msgid "%d cores"
 msgstr "%d çekirdek"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "%d custom device names."
+msgstr "%d özel cihaz adı."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "%d device"
@@ -66,6 +70,10 @@ msgstr "1 / 5 / 15 dk yük: %s · %s · %s"
 msgid "1 / 5 / 15 min load: %s · %s · %s (%d cores)"
 msgstr "1 / 5 / 15 dk yük: %s · %s · %s (%d çekirdek)"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "1 custom device name."
+msgstr "1 özel cihaz adı."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "1 min average"
 msgstr "1 dk ortalaması"
@@ -106,6 +114,10 @@ msgstr "Sisteme ekle"
 msgid "Added"
 msgstr "Eklendi"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "All custom device names cleared."
+msgstr "Tüm özel cihaz adları temizlendi."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "All settings"
 msgstr "Tüm ayarlar"
@@ -134,6 +146,10 @@ msgstr "Görünüm"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Auto"
 msgstr "Otomatik"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Automatic name"
+msgstr "Otomatik ad"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Back"
@@ -193,6 +209,14 @@ msgstr "Genel bakış sayfasında hangi panellerin görüneceğini seçin ve bö
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear"
 msgstr "Temizle"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all"
+msgstr "Tümünü temizle"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all custom device names?"
+msgstr "Tüm özel cihaz adları temizlensin mi?"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear filter"
@@ -309,12 +333,29 @@ msgid "Details"
 msgstr "Ayrıntılar"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Detected name"
+msgstr "Algılanan ad"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Device name"
+msgstr "Cihaz adı"
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Device names"
+msgstr "Cihaz adları"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds"
 msgstr "Cihaz hızları"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds use existing traffic statistics. Only traffic observed by this router is included."
 msgstr "Cihaz hızları mevcut trafik istatistiklerini kullanır. Yalnızca bu yönlendiricinin gözlemlediği trafik dahil edilir."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Devices will return to their detected names."
+msgstr "Cihazlar algılanan adlarına dönecek."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
@@ -328,6 +369,10 @@ msgstr "DHCP kirası"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Discovered devices"
 msgstr "Algılanan cihazlar"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Done"
+msgstr "Bitti"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Double NAT"
@@ -349,6 +394,14 @@ msgstr "İndirme yansısı"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Downloading update…"
 msgstr "Güncelleme indiriliyor…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device"
+msgstr "Cihazı düzenle"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device name"
+msgstr "Cihaz adını düzenle"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Enter an HTTPS mirror prefix such as https://mirror.example.com/ (letters, digits and . _ ~ % + - only)."
@@ -395,6 +448,10 @@ msgstr "GbE PHY"
 msgid "GitHub (opens in a new tab)"
 msgstr "GitHub (yeni sekmede açılır)"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Give connected devices custom names and icons by MAC address. Saved on this router without modifying DHCP static leases, and kept across theme and firmware upgrades."
+msgstr "Bağlı cihazlara MAC adresine göre özel adlar ve simgeler atayın. Statik DHCP kiralarını değiştirmeden bu yönlendiricide saklanır ve tema veya yazılım güncellemelerinde korunur."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Hidden network"
@@ -411,6 +468,10 @@ msgstr "Yüksek"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "Ev Wi-Fi"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Icon"
+msgstr "Simge"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
@@ -539,12 +600,17 @@ msgid "Logo saved."
 msgstr "Logo kaydedildi."
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Manage"
 msgstr "Yönet"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Maximum %d menu items."
 msgstr "En fazla %d menü öğesi."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Maximum of %d custom device names reached."
+msgstr "En fazla %d özel cihaz adı sınırına ulaşıldı."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "May include offline devices."
@@ -571,6 +637,14 @@ msgid "Multi-WAN"
 msgstr "Çoklu WAN"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Name cannot contain control or invisible characters."
+msgstr "Ad denetim veya görünmez karakterler içeremez."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Name must be at most %d characters."
+msgstr "Ad en fazla %d karakter olabilir."
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Need more settings? Switch to"
 msgstr "Daha fazla ayar mı gerekiyor? Geçin:"
 
@@ -590,6 +664,14 @@ msgstr "Ağ topolojisi"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No configured pages are currently installed."
 msgstr "Yapılandırılan sayfaların hiçbiri şu anda yüklü değil."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "No custom device names yet."
+msgstr "Henüz özel cihaz adı yok."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "No custom device names."
+msgstr "Özel cihaz adı yok."
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "No default route"
@@ -767,6 +849,7 @@ msgstr "Yönlendirici özeti"
 msgid "Save"
 msgstr "Kaydet"
 
+#: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved."
 msgstr "Kaydedildi."
@@ -783,6 +866,10 @@ msgstr "Kaydedildi. İndirmeler doğrudan GitHub'ı kullanır."
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saving…"
 msgstr "Kaydediliyor…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Search by name or MAC…"
+msgstr "Ad veya MAC ile ara…"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Search pages or plugins…"
@@ -861,6 +948,10 @@ msgstr "Depolama"
 msgid "Switch to Carbon theme to customize the simple menu."
 msgstr "Basit menüyü özelleştirmek için Carbon temasına geçin."
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Switch to Carbon theme to manage custom device names."
+msgstr "Özel cihaz adlarını yönetmek için Carbon temasına geçin."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "System"
 msgstr "Sistem"
@@ -909,6 +1000,10 @@ msgstr "Güncelleme yarıda kesildi. Yeniden denemeden önce kurulu sürümü de
 msgid "The uploaded file did not reach the router. Try again."
 msgstr "Yüklenen dosya yönlendiriciye ulaşmadı. Tekrar deneyin."
 
+#: htdocs/luci-static/carbon/carbon.js
+msgid "This device uses a private MAC address. Set Wi-Fi private address to Fixed on the device so the name stays linked."
+msgstr "Bu cihaz özel MAC adresi kullanıyor. Adın bağlı kalması için cihazda özel Wi‑Fi adresini «Sabit» olarak ayarlayın."
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "This SVG contains scripts, event handlers, links or embedded documents and was rejected. Save it as a plain SVG or PNG."
 msgstr "Bu SVG betik, olay işleyicisi, bağlantı veya gömülü belge içerdiği için reddedildi. Düz SVG veya PNG olarak kaydedin."
@@ -924,6 +1019,11 @@ msgstr "TV"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Unable to access update state storage."
 msgstr "Güncelleme durumu deposuna erişilemiyor."
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Unable to save device name."
+msgstr "Cihaz adı kaydedilemedi."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Unavailable"

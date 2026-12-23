@@ -7,6 +7,10 @@ msgstr ""
 msgid "%d cores"
 msgstr "%d core"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "%d custom device names."
+msgstr "%d nomi dispositivo personalizzati."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "%d device"
@@ -66,6 +70,10 @@ msgstr "Carico 1 / 5 / 15 min: %s · %s · %s"
 msgid "1 / 5 / 15 min load: %s · %s · %s (%d cores)"
 msgstr "Carico 1 / 5 / 15 min: %s · %s · %s (%d core)"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "1 custom device name."
+msgstr "1 nome dispositivo personalizzato."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "1 min average"
 msgstr "Media di 1 min"
@@ -106,6 +114,10 @@ msgstr "Aggiungi a Sistema"
 msgid "Added"
 msgstr "Aggiunto"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "All custom device names cleared."
+msgstr "Tutti i nomi dispositivo personalizzati sono stati cancellati."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "All settings"
 msgstr "Tutte le impostazioni"
@@ -134,6 +146,10 @@ msgstr "Aspetto"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Auto"
 msgstr "Automatico"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Automatic name"
+msgstr "Nome automatico"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Back"
@@ -193,6 +209,14 @@ msgstr "Scegli quali pannelli mostrare in Panoramica e disponili in sezioni. Sal
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear"
 msgstr "Cancella"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all"
+msgstr "Cancella tutto"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all custom device names?"
+msgstr "Cancellare tutti i nomi dispositivo personalizzati?"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear filter"
@@ -309,12 +333,29 @@ msgid "Details"
 msgstr "Dettagli"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Detected name"
+msgstr "Nome rilevato"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Device name"
+msgstr "Nome dispositivo"
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Device names"
+msgstr "Nomi dispositivi"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds"
 msgstr "Velocità dei dispositivi"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds use existing traffic statistics. Only traffic observed by this router is included."
 msgstr "La velocità usa le statistiche di traffico esistenti. Include solo il traffico osservato da questo router."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Devices will return to their detected names."
+msgstr "I dispositivi torneranno ai loro nomi rilevati."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
@@ -328,6 +369,10 @@ msgstr "Lease DHCP"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Discovered devices"
 msgstr "Dispositivi rilevati"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Done"
+msgstr "Fine"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Double NAT"
@@ -349,6 +394,14 @@ msgstr "Mirror di download"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Downloading update…"
 msgstr "Download dell’aggiornamento…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device"
+msgstr "Modifica dispositivo"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device name"
+msgstr "Modifica nome dispositivo"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Enter an HTTPS mirror prefix such as https://mirror.example.com/ (letters, digits and . _ ~ % + - only)."
@@ -395,6 +448,10 @@ msgstr "PHY GbE"
 msgid "GitHub (opens in a new tab)"
 msgstr "GitHub (si apre in una nuova scheda)"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Give connected devices custom names and icons by MAC address. Saved on this router without modifying DHCP static leases, and kept across theme and firmware upgrades."
+msgstr "Assegna nomi e icone personalizzati ai dispositivi connessi tramite indirizzo MAC. Salvato su questo router senza modificare i lease DHCP statici e mantenuto dopo gli aggiornamenti del tema o del firmware."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Hidden network"
@@ -411,6 +468,10 @@ msgstr "Alto"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "Wi-Fi casa"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Icon"
+msgstr "Icona"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
@@ -539,12 +600,17 @@ msgid "Logo saved."
 msgstr "Logo salvato."
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Manage"
 msgstr "Gestisci"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Maximum %d menu items."
 msgstr "Massimo %d voci di menu."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Maximum of %d custom device names reached."
+msgstr "Limite massimo di %d nomi personalizzati raggiunto."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "May include offline devices."
@@ -571,6 +637,14 @@ msgid "Multi-WAN"
 msgstr "Multi-WAN"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Name cannot contain control or invisible characters."
+msgstr "Il nome non può contenere caratteri di controllo o invisibili."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Name must be at most %d characters."
+msgstr "Il nome può contenere al massimo %d caratteri."
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Need more settings? Switch to"
 msgstr "Servono più impostazioni? Passa alla"
 
@@ -590,6 +664,14 @@ msgstr "Topologia di rete"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No configured pages are currently installed."
 msgstr "Nessuna delle pagine configurate è attualmente installata."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "No custom device names yet."
+msgstr "Nessun nome dispositivo personalizzato."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "No custom device names."
+msgstr "Nessun nome dispositivo personalizzato."
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "No default route"
@@ -767,6 +849,7 @@ msgstr "Panoramica router"
 msgid "Save"
 msgstr "Salva"
 
+#: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved."
 msgstr "Salvato."
@@ -783,6 +866,10 @@ msgstr "Salvato. I download usano direttamente GitHub."
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saving…"
 msgstr "Salvataggio…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Search by name or MAC…"
+msgstr "Cerca per nome o MAC…"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Search pages or plugins…"
@@ -861,6 +948,10 @@ msgstr "Archiviazione"
 msgid "Switch to Carbon theme to customize the simple menu."
 msgstr "Passa al tema Carbon per personalizzare il menu semplice."
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Switch to Carbon theme to manage custom device names."
+msgstr "Passa al tema Carbon per gestire i nomi dispositivo personalizzati."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "System"
 msgstr "Sistema"
@@ -909,6 +1000,10 @@ msgstr "L’aggiornamento è stato interrotto. Controlla la versione installata 
 msgid "The uploaded file did not reach the router. Try again."
 msgstr "Il file caricato non è arrivato al router. Riprova."
 
+#: htdocs/luci-static/carbon/carbon.js
+msgid "This device uses a private MAC address. Set Wi-Fi private address to Fixed on the device so the name stays linked."
+msgstr "Questo dispositivo utilizza un indirizzo MAC privato. Imposta l’indirizzo Wi‑Fi privato su «Fisso» sul dispositivo per mantenere associato il nome."
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "This SVG contains scripts, event handlers, links or embedded documents and was rejected. Save it as a plain SVG or PNG."
 msgstr "Questo SVG contiene script, gestori di eventi, link o documenti incorporati ed è stato rifiutato. Salvalo come SVG semplice o PNG."
@@ -924,6 +1019,11 @@ msgstr "TV"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Unable to access update state storage."
 msgstr "Impossibile accedere all’archivio dello stato di aggiornamento."
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Unable to save device name."
+msgstr "Impossibile salvare il nome del dispositivo."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Unavailable"

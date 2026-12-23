@@ -124,6 +124,7 @@ Carbon becomes the default theme. Refresh the page, then **log out and log in on
 | Language | bottom-left of the sidebar (changes LuCI's language, same as *System → Language*; a list when more than two are installed) |
 | Live traffic interface | picker in each *Live Traffic* card: *Auto* follows the WAN; any interface or network device (e.g. an xPON port such as `pon0` that also carries IPTV) can be picked; add up to four cards in *Customize* |
 | Customize dashboard | *Customize* button under the dashboard (or reset in System → Carbon Theme Settings → Dashboard layout); saved in UCI (`/etc/config/carbon`) |
+| Custom device names & icons | edit icon next to any device in *Discovered devices* (manage offline entries or clear all in System → Carbon Theme Settings → Device names); saved in UCI (`/etc/config/carbon`) without modifying DHCP static leases |
 | Check and install theme updates | System → Carbon Theme Settings (Simple and Pro modes) |
 | Custom logo | System → Carbon Theme Settings → Logo (*Restore default* undoes it) |
 | Content width | System → Carbon Theme Settings → Content width (*Standard* keeps a uniform width across pages; *Full width* fills the screen, saved in UCI) |

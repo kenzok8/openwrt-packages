@@ -21,6 +21,10 @@ const setContentWidth = call('set_content_width', [ 'width' ]);
 const setDashboard = call('set_dashboard', [ 'action', 'hero', 'topology', 'sections', 'monitor', 'tiles', 'details' ]);
 const setSimpleMenu = call('set_simple_menu', [ 'action', 'common', 'system' ]);
 const setLogo = call('logo', [ 'action' ]);
+const callNames = (method, params) => rpc.declare({ object: 'luci.carbon_names', method: method, params: params, expect: { '': {} }, reject: true });
+const listDeviceNames = callNames('list');
+const setDeviceName = callNames('set', [ 'mac', 'name', 'type' ]);
+const resetDeviceNames = callNames('reset');
 
 /* Must match the rpcd backend and its ACL (the only file cgi-upload may write). */
 const LOGO_UPLOAD = '/tmp/carbon-logo.upload';
@@ -34,8 +38,15 @@ const MIRROR_RE = /^https:\/\/[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5
 /* Theme strings: Carbon's bundled catalogue when the theme is active, otherwise
    LuCI's (luci-i18n-carbon-* packages built from po/). */
 const N_ = s => s;
-const tr = (s, ...args) => (window.Carbon && typeof window.Carbon.t === 'function') ?
-	window.Carbon.t(s, ...args) : (args.length ? _(s).format(...args) : _(s));
+const tr = (s, ...args) => {
+	if (window.Carbon && typeof window.Carbon.t === 'function')
+		return window.Carbon.t(s, ...args);
+	const out = String(_(s));
+	if (!args.length) return out;
+	if (typeof out.format === 'function') return out.format(...args);
+	let i = 0;
+	return out.replace(/%[sd]/g, (m) => (i < args.length ? String(args[i++]) : m));
+};
 /* backend error codes → messages */
 const errors = {
 	/* updates */
@@ -358,6 +369,128 @@ function simpleMenuSection(data) {
 	});
 }
 
+function deviceNamesSection(data) {
+	const canManage = !!(window.Carbon && typeof window.Carbon.openDeviceNamesManager === 'function' && window.Carbon.deviceNames);
+	const deniedRe = /denied|forbidden|403|-32002|ubus code 6/i;
+	const mapErr = (e) => {
+		const msg = String(e && (e.message || e.code || e) || '');
+		if (deniedRe.test(msg)) {
+			const err = new Error('denied');
+			err.code = 'denied';
+			throw err;
+		}
+		throw e;
+	};
+	const adapter = {
+		load: () => listDeviceNames().then((res) => (res && typeof res.devices === 'object' ? res.devices : {})).catch(() => ({})),
+		save: (mac, name, type) => setDeviceName(mac, name, type).then((res) => {
+			if (res && (res.ok === false || res.error)) {
+				const err = new Error(res.error || 'state');
+				err.code = res.error || 'state';
+				throw err;
+			}
+			return res;
+		}, mapErr),
+		reset: () => resetDeviceNames().then((res) => {
+			if (res && (res.ok === false || res.error)) {
+				const err = new Error(res.error || 'state');
+				err.code = res.error || 'state';
+				throw err;
+			}
+			return res;
+		}, mapErr)
+	};
+	if (canManage) {
+		if (!window.Carbon.deviceNames.hasAdapter())
+			window.Carbon.deviceNames.configure(adapter);
+		if (data.device_names && typeof data.device_names === 'object')
+			window.Carbon.deviceNames.set(data.device_names, true);
+	}
+
+	let count = data.device_names && typeof data.device_names === 'object'
+		? Object.keys(data.device_names).length
+		: (canManage ? window.Carbon.deviceNames.count(window.Carbon.deviceNames.get()) : 0);
+	let busy = false;
+	const state = note();
+	const countText = (n) => n === 0 ? tr('No custom device names.') : (n === 1 ? tr('1 custom device name.') : tr('%d custom device names.', n));
+
+	const manageButton = E('button', {
+		'type': 'button',
+		'class': 'cbi-button cbi-button-action',
+		'click': () => {
+			if (window.Carbon && typeof window.Carbon.openDeviceNamesManager === 'function')
+				window.Carbon.openDeviceNamesManager(manageButton, { adapter: adapter });
+		}
+	}, tr('Manage'));
+
+	async function doClearAll() {
+		if (busy || !writable() || count === 0) return;
+		busy = true;
+		manageButton.disabled = clearButton.disabled = true;
+		state.textContent = tr('Saving…');
+		try {
+			if (canManage)
+				await window.Carbon.deviceNames.resetAll(adapter);
+			else
+				await adapter.reset();
+			count = 0;
+			state.textContent = tr('All custom device names cleared.');
+		}
+		catch (e) {
+			state.textContent = (e && e.code === 'denied') || deniedRe.test(String(e && e.message || e))
+				? message('logo_denied')
+				: tr('Unable to save device name.');
+		}
+		finally {
+			busy = false;
+			manageButton.disabled = !canManage || !writable();
+			clearButton.disabled = count === 0 || !writable();
+		}
+	}
+
+	const clearButton = E('button', {
+		'type': 'button',
+		'class': 'cbi-button cbi-button-reset',
+		'click': () => {
+			if (busy || !writable() || count === 0) return;
+			if (typeof ui.showModal === 'function' && typeof ui.hideModal === 'function') {
+				ui.showModal(tr('Clear all custom device names?'), [
+					E('p', {}, tr('Devices will return to their detected names.')),
+					E('div', { 'class': 'right' }, [
+						E('button', { 'type': 'button', 'class': 'cbi-button', 'click': ui.hideModal }, tr('Cancel')), ' ',
+						E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-negative', 'click': () => { ui.hideModal(); return doClearAll(); } }, tr('Clear all'))
+					])
+				]);
+			}
+			else {
+				return doClearAll();
+			}
+		}
+	}, tr('Clear all'));
+
+	const paintState = () => {
+		state.textContent = !canManage
+			? countText(count) + ' ' + tr('Switch to Carbon theme to manage custom device names.')
+			: countText(count);
+		manageButton.disabled = busy || !canManage || !writable();
+		clearButton.disabled = busy || count === 0 || !writable();
+	};
+	if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+		document.addEventListener('carbon:device-names-change', (e) => {
+			if (e && e.detail && typeof e.detail.count === 'number') {
+				count = e.detail.count;
+				paintState();
+			}
+		});
+	}
+	paintState();
+	return row({
+		title: tr('Device names'), status: state,
+		tip: tr('Give connected devices custom names and icons by MAC address. Saved on this router without modifying DHCP static leases, and kept across theme and firmware upgrades.'),
+		control: actions([manageButton, clearButton])
+	});
+}
+
 /* ---- download mirror for online updates ---- */
 function mirrorSection(data) {
 	const input = E('input', {
@@ -487,8 +620,15 @@ function updateSections(data) {
 
 return view.extend({
 	load() {
-		return Promise.all([status(), ui.menu.load().catch(() => null)]).then(([data, tree]) =>
-			Object.assign({}, data, { home_info: home.inspect(tree) }));
+		return Promise.all([
+			status(),
+			ui.menu.load().catch(() => null),
+			listDeviceNames().catch(() => null)
+		]).then(([data, tree, namesRes]) =>
+			Object.assign({}, data, {
+				home_info: home.inspect(tree),
+				device_names: namesRes && typeof namesRes.devices === 'object' ? namesRes.devices : null
+			}));
 	},
 	render(data) {
 		const updates = updateSections(data);
@@ -498,7 +638,7 @@ return view.extend({
 		return E('div', { 'class': 'cbi-map cb-update' }, [
 			E('h2', {}, tr('Carbon Theme Settings')),
 			group(tr('Appearance'), [...(customHome ? [homeSection(data)] : []), logoSection(data), widthSection(data)]),
-			group(tr('Customize'), [dashboardSection(data), simpleMenuSection(data)]),
+			group(tr('Customize'), [dashboardSection(data), simpleMenuSection(data), deviceNamesSection(data)]),
 			group(tr('Updates'), [updates.main, updates.notes, mirrorSection(data), updates.log])
 		]);
 	},

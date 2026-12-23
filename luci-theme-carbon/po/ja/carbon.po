@@ -7,6 +7,10 @@ msgstr ""
 msgid "%d cores"
 msgstr "%d コア"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "%d custom device names."
+msgstr "%d 台のカスタムデバイス名があります。"
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "%d device"
@@ -66,6 +70,10 @@ msgstr "1 / 5 / 15 分平均負荷: %s · %s · %s"
 msgid "1 / 5 / 15 min load: %s · %s · %s (%d cores)"
 msgstr "1 / 5 / 15 分平均負荷: %s · %s · %s（%d コア）"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "1 custom device name."
+msgstr "1 台のカスタムデバイス名があります。"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "1 min average"
 msgstr "1 分平均"
@@ -106,6 +114,10 @@ msgstr "システムに追加"
 msgid "Added"
 msgstr "追加済み"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "All custom device names cleared."
+msgstr "すべてのカスタムデバイス名を削除しました。"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "All settings"
 msgstr "すべての設定"
@@ -134,6 +146,10 @@ msgstr "外観"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Auto"
 msgstr "自動"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Automatic name"
+msgstr "自動名称"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Back"
@@ -193,6 +209,14 @@ msgstr "概要ページに表示するパネルとセクション構成を選択
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear"
 msgstr "クリア"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all"
+msgstr "すべて削除"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all custom device names?"
+msgstr "すべてのカスタムデバイス名を削除しますか？"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear filter"
@@ -309,12 +333,29 @@ msgid "Details"
 msgstr "詳細リスト"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Detected name"
+msgstr "検出された名前"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Device name"
+msgstr "デバイス名"
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Device names"
+msgstr "デバイス名"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds"
 msgstr "端末の通信速度"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds use existing traffic statistics. Only traffic observed by this router is included."
 msgstr "端末の通信速度は既存の通信統計を使用します。このルーターで観測された通信のみが対象です。"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Devices will return to their detected names."
+msgstr "デバイスは自動検出された名前に戻ります。"
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
@@ -328,6 +369,10 @@ msgstr "DHCP リース"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Discovered devices"
 msgstr "検出したデバイス"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Done"
+msgstr "完了"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Double NAT"
@@ -349,6 +394,14 @@ msgstr "ダウンロードミラー"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Downloading update…"
 msgstr "更新をダウンロードしています…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device"
+msgstr "デバイスを編集"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device name"
+msgstr "デバイス名を編集"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Enter an HTTPS mirror prefix such as https://mirror.example.com/ (letters, digits and . _ ~ % + - only)."
@@ -395,6 +448,10 @@ msgstr "GbE PHY"
 msgid "GitHub (opens in a new tab)"
 msgstr "GitHub（新しいタブで開く）"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Give connected devices custom names and icons by MAC address. Saved on this router without modifying DHCP static leases, and kept across theme and firmware upgrades."
+msgstr "接続されたデバイスに MAC アドレスごとのカスタム名とアイコンを設定します。DHCP 静的リースを変更せずにルーターへ保存され、テーマやファームウェア更新後も維持されます。"
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Hidden network"
@@ -411,6 +468,10 @@ msgstr "高負荷"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "ホーム Wi-Fi"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Icon"
+msgstr "アイコン"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
@@ -539,12 +600,17 @@ msgid "Logo saved."
 msgstr "ロゴを保存しました。"
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Manage"
 msgstr "管理"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Maximum %d menu items."
 msgstr "メニュー項目は最大 %d 件です。"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Maximum of %d custom device names reached."
+msgstr "カスタムデバイス名は最大 %d 件までです。"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "May include offline devices."
@@ -571,6 +637,14 @@ msgid "Multi-WAN"
 msgstr "マルチ WAN"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Name cannot contain control or invisible characters."
+msgstr "名前に制御文字や不可視文字は使用できません。"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Name must be at most %d characters."
+msgstr "名前は %d 文字以内で入力してください。"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Need more settings? Switch to"
 msgstr "さらに設定が必要ですか？切り替え："
 
@@ -590,6 +664,14 @@ msgstr "ネットワークトポロジ"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No configured pages are currently installed."
 msgstr "設定されたページは現在インストールされていません。"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "No custom device names yet."
+msgstr "カスタムデバイス名はまだありません。"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "No custom device names."
+msgstr "カスタムデバイス名はありません。"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "No default route"
@@ -767,6 +849,7 @@ msgstr "ルーター概要"
 msgid "Save"
 msgstr "保存"
 
+#: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved."
 msgstr "保存しました。"
@@ -783,6 +866,10 @@ msgstr "保存しました。ダウンロードは GitHub を直接使います�
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saving…"
 msgstr "保存しています…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Search by name or MAC…"
+msgstr "名前または MAC で検索…"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Search pages or plugins…"
@@ -861,6 +948,10 @@ msgstr "ストレージ"
 msgid "Switch to Carbon theme to customize the simple menu."
 msgstr "シンプルメニューをカスタマイズするには Carbon テーマに切り替えてください。"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Switch to Carbon theme to manage custom device names."
+msgstr "カスタムデバイス名を管理するには Carbon テーマに切り替えてください。"
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "System"
 msgstr "システム"
@@ -909,6 +1000,10 @@ msgstr "更新が中断されました。再試行する前にインストール
 msgid "The uploaded file did not reach the router. Try again."
 msgstr "アップロードしたファイルがルーターに届きませんでした。もう一度お試しください。"
 
+#: htdocs/luci-static/carbon/carbon.js
+msgid "This device uses a private MAC address. Set Wi-Fi private address to Fixed on the device so the name stays linked."
+msgstr "このデバイスはプライベート MAC アドレスを使用しています。名前を維持するには、デバイス側でプライベート Wi‑Fi アドレスを「固定」に設定してください。"
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "This SVG contains scripts, event handlers, links or embedded documents and was rejected. Save it as a plain SVG or PNG."
 msgstr "この SVG にはスクリプト、イベントハンドラー、リンク、または埋め込み文書が含まれているため拒否されました。通常の SVG または PNG として保存し直してください。"
@@ -924,6 +1019,11 @@ msgstr "テレビ"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Unable to access update state storage."
 msgstr "更新状態の保存先にアクセスできません。"
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Unable to save device name."
+msgstr "デバイス名を保存できませんでした。"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Unavailable"

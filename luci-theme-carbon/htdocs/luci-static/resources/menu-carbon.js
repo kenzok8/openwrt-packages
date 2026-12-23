@@ -40,6 +40,39 @@ const callSetSimpleMenu = rpc.declare({
 	params: [ 'action', 'common', 'system' ],
 	expect: { '': {} }, reject: true
 });
+const callListDeviceNames = rpc.declare({
+	object: 'luci.carbon_names', method: 'list',
+	expect: { '': {} }, reject: true
+});
+const callSetDeviceName = rpc.declare({
+	object: 'luci.carbon_names', method: 'set',
+	params: [ 'mac', 'name', 'type' ],
+	expect: { '': {} }, reject: true
+});
+const callResetDeviceNames = rpc.declare({
+	object: 'luci.carbon_names', method: 'reset',
+	expect: { '': {} }, reject: true
+});
+
+const deviceNamesAdapter = {
+	load: () => callListDeviceNames().then((res) => (res && typeof res.devices === 'object' ? res.devices : {})).catch(() => ({})),
+	save: (mac, name, type) => callSetDeviceName(mac, name, type).then((res) => {
+		if (res && (res.ok === false || res.error)) {
+			const err = new Error(res.error || 'state');
+			err.code = res.error || 'state';
+			throw err;
+		}
+		return res;
+	}, mapRpcError),
+	reset: () => callResetDeviceNames().then((res) => {
+		if (res && (res.ok === false || res.error)) {
+			const err = new Error(res.error || 'state');
+			err.code = res.error || 'state';
+			throw err;
+		}
+		return res;
+	}, mapRpcError)
+};
 
 const mapRpcError = (err) => {
 	const msg = String(err && (err.message || err.code || err) || '');
@@ -154,6 +187,7 @@ const provider = {
 	leases: () => callLeases().then((r) => (r && Array.isArray(r.dhcp_leases)) ? r : null),
 	wireless: () => callLuciWireless().then(parseWireless).catch(() => callWireless().then(parseWireless)),
 	hostHints: () => callHostHints(),
+	deviceNames: () => deviceNamesAdapter.load(),
 	/* associated Wi‑Fi stations of the given AP interfaces */
 	stations: (ifnames) => Promise.all((ifnames || []).map((dev) => callAssoc(dev)
 		.then((list) => Array.isArray(list) ? list.map((st) => Object.assign({ ifname: dev }, st)) : null)
@@ -282,6 +316,9 @@ return baseclass.extend({
 				return;
 			}
 		}
+
+		if (C.deviceNames && typeof C.deviceNames.configure === 'function')
+			C.deviceNames.configure(deviceNamesAdapter);
 
 		C.initShell({
 			logoutUrl: known[root.name + '/logout'] ? L.url(root.name, 'logout') : null,
@@ -413,7 +450,9 @@ return baseclass.extend({
 				if (app && app.dataset)
 					delete app.dataset.dashboard;
 				return res;
-			}, mapRpcError)
+			}, mapRpcError),
+			saveDeviceName: (mac, name, type) => deviceNamesAdapter.save(mac, name, type),
+			resetDeviceNames: () => deviceNamesAdapter.reset()
 		});
 
 		/* LuCI's own status widgets stay below the dashboard. While they are

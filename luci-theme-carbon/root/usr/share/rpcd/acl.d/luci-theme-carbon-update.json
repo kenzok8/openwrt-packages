@@ -1,9 +1,17 @@
 {
   "luci-theme-carbon-update": {
     "description": "Carbon theme settings: check releases, install verified theme updates, choose a download mirror and set a custom logo",
-    "read": { "ubus": { "luci.carbon_update": [ "status", "check" ] } },
+    "read": {
+      "ubus": {
+        "luci.carbon_update": [ "status", "check" ],
+        "luci.carbon_names": [ "list" ]
+      }
+    },
     "write": {
-      "ubus": { "luci.carbon_update": [ "upgrade", "configure", "logo", "set_default_home", "set_content_width", "set_dashboard", "set_simple_menu" ] },
+      "ubus": {
+        "luci.carbon_update": [ "upgrade", "configure", "logo", "set_default_home", "set_content_width", "set_dashboard", "set_simple_menu" ],
+        "luci.carbon_names": [ "set", "reset" ]
+      },
       "file": { "/tmp/carbon-logo.upload": [ "write" ] }
     }
   }

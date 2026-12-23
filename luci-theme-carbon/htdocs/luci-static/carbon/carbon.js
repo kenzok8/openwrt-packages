@@ -283,7 +283,8 @@
 		printer: '<path d="M7 9V4h10v5"/><rect x="3.5" y="9" width="17" height="7.5" rx="2"/><path d="M7 14h10v6H7z"/>',
 		camera: '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 10.5l5-3v9l-5-3"/>',
 		nas: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M5 9.5h14M5 15h14"/><circle cx="15.5" cy="6.5" r=".8" fill="currentColor" stroke="none"/><circle cx="15.5" cy="12.2" r=".8" fill="currentColor" stroke="none"/>',
-		iot: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/>'
+		iot: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/>',
+		pencil: '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/><path d="M14.5 5.5l4 4"/>'
 	};
 	const icon = C.icon = (name) =>
 		'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -2876,13 +2877,295 @@
 	}
 
 	/* ------------------------------------------------------------------
-	 * Device brand recognition (data in brands.js, loaded on demand)
+	 * Custom device names & optional built-in device type icons
+	 * Keyed by canonical unicast MAC, persisted in /etc/config/carbon on
+	 * routers (via luci.carbon_names) and localStorage in static preview.
 	 * ------------------------------------------------------------------ */
 	const TYPE_LABEL = {
 		phone: N_('Phone'), tablet: N_('Tablet'), pc: N_('Computer'), tv: N_('TV'), speaker: N_('Speaker'),
 		game: N_('Game console'), printer: N_('Printer'), camera: N_('Camera'), nas: N_('Storage'), iot: N_('Smart device')
 	};
 	const TYPE_GLYPH = { game: 'gamepad' };
+	const DEVICE_TYPES = Object.keys(TYPE_LABEL);
+
+	const DN_MAX_DEVICES = 256;
+	const DN_NAME_MAX = 48;
+	const DN_NAME_RAW_UNITS = 192;
+	const DN_STORAGE_KEY = 'carbon.deviceNames';
+	const DN_COLON = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
+	const DN_DASH = /^[0-9a-f]{2}(-[0-9a-f]{2}){5}$/;
+	const DN_DOTS = /^[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}$/;
+	const DN_BARE = /^[0-9a-f]{12}$/;
+	const DN_FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/;
+	const DN_LONE_SURR = /[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/;
+	const DN_SPACES = /[\u0020\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+/g;
+
+	let dnMap = null;
+	let dnLoaded = false;
+	let dnLoadPromise = null;
+	let dnAdapter = null;
+	const dnListeners = new Set();
+
+	function dnError(code) {
+		const err = new Error(code);
+		err.code = code;
+		return err;
+	}
+
+	function dnEmit(map) {
+		const count = Object.keys(map).length;
+		dnListeners.forEach((fn) => { try { fn(map, count); } catch (e) { /* ignore */ } });
+		if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+			try { document.dispatchEvent(new CustomEvent('carbon:device-names-change', { detail: { map: map, count: count } })); }
+			catch (e) { /* ignore */ }
+		}
+	}
+
+	const deviceNames = C.deviceNames = {
+		MAX_DEVICES: DN_MAX_DEVICES,
+		NAME_MAX: DN_NAME_MAX,
+		TYPES: DEVICE_TYPES.slice(),
+
+		normMac(mac) {
+			if (typeof mac !== 'string') return null;
+			let h = mac.trim().toLowerCase(), m = null;
+			if (DN_COLON.test(h)) m = h;
+			else if (DN_DASH.test(h)) m = h.replace(/-/g, ':');
+			else if (DN_DOTS.test(h) || DN_BARE.test(h)) {
+				h = h.replace(/\./g, '');
+				m = h.slice(0, 2) + ':' + h.slice(2, 4) + ':' + h.slice(4, 6) + ':' +
+					h.slice(6, 8) + ':' + h.slice(8, 10) + ':' + h.slice(10, 12);
+			}
+			if (!m || m === '00:00:00:00:00:00' || m === 'ff:ff:ff:ff:ff:ff') return null;
+			return (parseInt(m.slice(0, 2), 16) & 1) === 1 ? null : m;
+		},
+
+		isPrivateMac(mac) {
+			const m = deviceNames.normMac(mac);
+			return !!m && (parseInt(m.slice(0, 2), 16) & 2) === 2;
+		},
+
+		validateName(raw) {
+			if (raw == null) return { ok: true, value: '' };
+			if (typeof raw !== 'string') return { ok: false, error: 'invalid_name' };
+			if (raw.length > DN_NAME_RAW_UNITS) return { ok: false, error: 'name_too_long' };
+			if (DN_FORBIDDEN.test(raw) || DN_LONE_SURR.test(raw)) return { ok: false, error: 'invalid_name' };
+			const s = raw.replace(DN_SPACES, ' ').trim();
+			if (!s) return { ok: true, value: '' };
+			if (Array.from(s).length > DN_NAME_MAX) return { ok: false, error: 'name_too_long' };
+			return { ok: true, value: s };
+		},
+
+		validateType(raw) {
+			if (raw == null || raw === '' || raw === 'auto') return { ok: true, value: '' };
+			if (typeof raw !== 'string' || DEVICE_TYPES.indexOf(raw) < 0) return { ok: false, error: 'invalid_type' };
+			return { ok: true, value: raw };
+		},
+
+		normalizeMap(raw) {
+			const out = {};
+			if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+			let n = 0;
+			const keys = Object.keys(raw);
+			for (let i = 0; i < keys.length && n < DN_MAX_DEVICES; i++) {
+				const k = keys[i];
+				const v = raw[k];
+				const m = deviceNames.normMac(k);
+				if (!m || !v || typeof v !== 'object' || Object.prototype.hasOwnProperty.call(out, m)) continue;
+				const vn = v.name != null ? deviceNames.validateName(v.name) : { ok: true, value: '' };
+				const vt = v.type != null ? deviceNames.validateType(v.type) : { ok: true, value: '' };
+				const name = vn.ok ? vn.value : '';
+				const dtype = vt.ok ? vt.value : '';
+				if (!name && !dtype) continue;
+				const entry = {};
+				if (name) entry.name = name;
+				if (dtype) entry.type = dtype;
+				out[m] = entry;
+				n++;
+			}
+			return out;
+		},
+
+		entries(map) {
+			const src = map && typeof map === 'object' ? map : {};
+			return Object.keys(src).map((mac) => {
+				const e = src[mac] || {};
+				return { mac: mac, name: e.name || '', type: e.type || '' };
+			}).sort((a, b) => {
+				const ka = a.name || a.mac, kb = b.name || b.mac;
+				return ka.localeCompare(kb, C.locale || undefined, { sensitivity: 'base' }) || a.mac.localeCompare(b.mac);
+			});
+		},
+
+		count(map) {
+			return map && typeof map === 'object' ? Object.keys(map).length : 0;
+		},
+
+		readLocal() {
+			const raw = store.get(DN_STORAGE_KEY, '');
+			if (!raw) return {};
+			try { return deviceNames.normalizeMap(JSON.parse(raw)); }
+			catch (e) { return {}; }
+		},
+
+		writeLocal(map) {
+			const clean = deviceNames.normalizeMap(map);
+			if (!Object.keys(clean).length) {
+				try { window.localStorage.removeItem(DN_STORAGE_KEY); } catch (e) { /* ignore */ }
+				return clean;
+			}
+			store.set(DN_STORAGE_KEY, JSON.stringify(clean));
+			return clean;
+		},
+
+		configure(adapter) {
+			const hadAdapter = !!dnAdapter;
+			dnAdapter = adapter && typeof adapter === 'object' ? adapter : null;
+			if (!dnAdapter) {
+				dnLoaded = false;
+				dnLoadPromise = null;
+				return;
+			}
+			if (!hadAdapter) {
+				dnLoaded = false;
+				dnLoadPromise = null;
+				dnMap = {};
+				if (dnListeners.size > 0) deviceNames.ensureLoaded();
+			}
+		},
+
+		hasAdapter() {
+			return !!dnAdapter;
+		},
+
+		get() {
+			if (dnMap == null) {
+				dnMap = dnAdapter ? {} : deviceNames.readLocal();
+				if (!dnAdapter) dnLoaded = true;
+			}
+			return dnMap;
+		},
+
+		getEntry(mac) {
+			const m = deviceNames.normMac(mac);
+			if (!m) return null;
+			const map = deviceNames.get();
+			return Object.prototype.hasOwnProperty.call(map, m) ? map[m] : null;
+		},
+
+		set(rawMap, silent) {
+			const clean = deviceNames.normalizeMap(rawMap);
+			dnMap = clean;
+			dnLoaded = true;
+			if (!dnAdapter) deviceNames.writeLocal(clean);
+			if (!silent) dnEmit(clean);
+			return clean;
+		},
+
+		ensureLoaded() {
+			if (dnLoaded) return Promise.resolve(deviceNames.get());
+			if (dnLoadPromise) return dnLoadPromise;
+			if (dnAdapter && typeof dnAdapter.load === 'function') {
+				dnLoadPromise = Promise.resolve().then(() => dnAdapter.load()).then(
+					(res) => {
+						const raw = res && typeof res === 'object' && res.devices && typeof res.devices === 'object' ? res.devices : res;
+						return deviceNames.set(raw || {}, false);
+					},
+					() => {
+						dnLoaded = true;
+						if (dnMap == null) dnMap = {};
+						return dnMap;
+					}
+				);
+				return dnLoadPromise;
+			}
+			dnMap = deviceNames.readLocal();
+			dnLoaded = true;
+			return Promise.resolve(dnMap);
+		},
+
+		async saveEntry(mac, name, dtype, adapterOverride) {
+			const m = deviceNames.normMac(mac);
+			if (!m) throw dnError('invalid_mac');
+			const vn = deviceNames.validateName(name);
+			if (!vn.ok) throw dnError(vn.error);
+			const vt = deviceNames.validateType(dtype);
+			if (!vt.ok) throw dnError(vt.error);
+			const activeAdapter = adapterOverride || dnAdapter;
+			if (activeAdapter && typeof activeAdapter.save === 'function') {
+				const res = await activeAdapter.save(m, vn.value, vt.value);
+				if (res && (res.ok === false || res.error)) throw dnError(res.error || 'state');
+				const next = Object.assign({}, deviceNames.get());
+				if (vn.value || vt.value) {
+					const entry = {};
+					if (vn.value) entry.name = vn.value;
+					if (vt.value) entry.type = vt.value;
+					next[m] = entry;
+				}
+				else {
+					delete next[m];
+				}
+				dnMap = next;
+				dnLoaded = true;
+				dnEmit(next);
+				return { ok: true, mac: m, entry: next[m] || null, count: Object.keys(next).length };
+			}
+			const next = Object.assign({}, deviceNames.get());
+			const exists = Object.prototype.hasOwnProperty.call(next, m);
+			if (vn.value || vt.value) {
+				if (!exists && Object.keys(next).length >= DN_MAX_DEVICES) throw dnError('too_many');
+				const entry = {};
+				if (vn.value) entry.name = vn.value;
+				if (vt.value) entry.type = vt.value;
+				next[m] = entry;
+			}
+			else {
+				delete next[m];
+			}
+			dnMap = deviceNames.writeLocal(next);
+			dnLoaded = true;
+			dnEmit(dnMap);
+			return { ok: true, mac: m, entry: dnMap[m] || null, count: Object.keys(dnMap).length };
+		},
+
+		async resetAll(adapterOverride) {
+			const activeAdapter = adapterOverride || dnAdapter;
+			if (activeAdapter && typeof activeAdapter.reset === 'function') {
+				const res = await activeAdapter.reset();
+				if (res && (res.ok === false || res.error)) throw dnError(res.error || 'state');
+				dnMap = {};
+				dnLoaded = true;
+				dnEmit(dnMap);
+				return { ok: true, count: 0 };
+			}
+			dnMap = deviceNames.writeLocal({});
+			dnLoaded = true;
+			dnEmit(dnMap);
+			return { ok: true, count: 0 };
+		},
+
+		subscribe(fn) {
+			if (typeof fn !== 'function') return () => {};
+			dnListeners.add(fn);
+			return () => dnListeners.delete(fn);
+		},
+
+		errorMessage(code) {
+			if (code === 'denied')
+				return t('Permission denied. Log out and log in again once after updating Carbon, then retry.');
+			if (code === 'name_too_long')
+				return t('Name must be at most %d characters.', DN_NAME_MAX);
+			if (code === 'invalid_name')
+				return t('Name cannot contain control or invisible characters.');
+			if (code === 'too_many')
+				return t('Maximum of %d custom device names reached.', DN_MAX_DEVICES);
+			return t('Unable to save device name.');
+		}
+	};
+
+	/* ------------------------------------------------------------------
+	 * Device brand recognition (data in brands.js, loaded on demand)
+	 * ------------------------------------------------------------------ */
 
 	let brandsPromise = null, hostRules = null, ouiMap = null;
 
@@ -2912,35 +3195,53 @@
 		});
 	}
 
-	/* → { key, brand, type, priv } — brand/type may be null */
-	C.identify = function (hostname, mac) {
+	/* → { key, brand, type, priv, customType } — brand/type may be null */
+	C.identify = function (hostname, mac, custom) {
 		const data = C.BRAND_DATA;
-		const res = { key: null, brand: null, type: null, priv: false };
+		const res = { key: null, brand: null, type: null, priv: false, customType: false };
 		const m = String(mac || '').toLowerCase().replace(/[^0-9a-f]/g, '');
 		/* locally administered bit → randomised "private Wi‑Fi address" */
 		res.priv = m.length === 12 && (parseInt(m[1], 16) & 2) === 2;
-		if (!data) return res;
-		if (!hostRules) buildIndex(data);
-
-		const host = String(hostname || '');
-		for (const r of hostRules) {
-			if (r[0].test(host)) {
-				res.key = r[1];
-				res.type = r[2];
-				break;
+		const cName = custom && typeof custom.name === 'string' ? custom.name : '';
+		const cType = custom && typeof custom.type === 'string' && Object.prototype.hasOwnProperty.call(TYPE_LABEL, custom.type) ? custom.type : '';
+		if (data) {
+			if (!hostRules) buildIndex(data);
+			const findHost = (s) => {
+				if (!s) return null;
+				for (const r of hostRules) {
+					if (r[0].test(s)) return { key: r[1], type: r[2] };
+				}
+				return null;
+			};
+			const mAlias = findHost(cName);
+			const mHost = findHost(String(hostname || ''));
+			if (mAlias && mAlias.key) {
+				res.key = mAlias.key;
+				res.type = mAlias.type;
+			}
+			else if (mHost && mHost.key) {
+				res.key = mHost.key;
+				res.type = (mAlias && mAlias.type) || mHost.type;
+			}
+			else {
+				res.type = (mAlias && mAlias.type) || (mHost && mHost.type) || null;
+			}
+			if (!res.key && m.length === 12 && !res.priv) {
+				const k = ouiMap.get(parseInt(m.slice(0, 6), 16));
+				if (k) res.key = k;
+			}
+			if (res.key && data.brands[res.key]) {
+				res.brand = data.brands[res.key];
+				if (!res.brand.n) {          /* chip-vendor hint only, e.g. Intel Wi‑Fi → computer */
+					res.type = res.type || (res.brand.g === 'pc' ? 'pc' : null);
+					res.brand = null;
+					res.key = null;
+				}
 			}
 		}
-		if (!res.key && m.length === 12 && !res.priv) {
-			const k = ouiMap.get(parseInt(m.slice(0, 6), 16));
-			if (k) res.key = k;
-		}
-		if (res.key && data.brands[res.key]) {
-			res.brand = data.brands[res.key];
-			if (!res.brand.n) {          /* chip-vendor hint only, e.g. Intel Wi‑Fi → computer */
-				res.type = res.type || (res.brand.g === 'pc' ? 'pc' : null);
-				res.brand = null;
-				res.key = null;
-			}
+		if (cType) {
+			res.type = cType;
+			res.customType = true;
 		}
 		return res;
 	};
@@ -3026,7 +3327,7 @@
 			if (!MAC_RE.test(mac) || mac === '00:00:00:00:00:00') return null;
 			let d = byMac.get(mac);
 			if (!d) {
-				d = { macaddr: mac, hostname: '', ipaddr: '', ip6addr: '', expires: null, lease: false, active: false, wifi: null, wifiIfname: null, port: null, gateway: false };
+				d = { macaddr: mac, hostname: '', alias: '', aliasType: '', ipaddr: '', ip6addr: '', expires: null, lease: false, active: false, wifi: null, wifiIfname: null, port: null, gateway: false };
 				byMac.set(mac, d);
 				list.push(d);
 			}
@@ -3073,12 +3374,24 @@
 			d.port = f.port;
 		});
 		const hints = src.hints || {};
+		const aliases = src.aliases && typeof src.aliases === 'object' ? src.aliases : null;
 		list.forEach((d) => {
 			const hint = hints[d.macaddr.toUpperCase()] || hints[d.macaddr];
-			if (!hint) return;
-			d.hostname = d.hostname || cleanHostname(hint.name);
-			d.ipaddr = d.ipaddr || firstAddr(hint.ipaddrs || hint.ipv4);
-			d.ip6addr = d.ip6addr || firstAddr(hint.ip6addrs || hint.ipv6);
+			if (hint) {
+				d.hostname = d.hostname || cleanHostname(hint.name);
+				d.ipaddr = d.ipaddr || firstAddr(hint.ipaddrs || hint.ipv4);
+				d.ip6addr = d.ip6addr || firstAddr(hint.ip6addrs || hint.ipv6);
+			}
+			if (aliases) {
+				const a = Object.prototype.hasOwnProperty.call(aliases, d.macaddr) ? aliases[d.macaddr]
+					: (Object.prototype.hasOwnProperty.call(aliases, d.macaddr.toUpperCase()) ? aliases[d.macaddr.toUpperCase()] : null);
+				if (a && typeof a === 'object') {
+					const vn = a.name != null ? deviceNames.validateName(a.name) : { ok: true, value: '' };
+					const vt = a.type != null ? deviceNames.validateType(a.type) : { ok: true, value: '' };
+					d.alias = vn.ok ? vn.value : '';
+					d.aliasType = vt.ok ? vt.value : '';
+				}
+			}
 		});
 		return list.sort((a, b) => (!a.ipaddr - !b.ipaddr) || (ipNum(a.ipaddr) - ipNum(b.ipaddr)) || a.macaddr.localeCompare(b.macaddr));
 	};
@@ -3151,6 +3464,8 @@
 
 	/* avatar element for a device */
 	function deviceAvatar(l, id) {
+		if (id.customType && id.type)
+			return h('span', { class: 'cb-avatar cb-type', title: t(TYPE_LABEL[id.type]), html: icon(TYPE_GLYPH[id.type] || id.type) });
 		const b = id.brand;
 		if (b) {
 			const cls = 'cb-avatar cb-avatar-brand' + (b.inv ? ' inv' : '');
@@ -3164,12 +3479,581 @@
 		if (id.type)
 			return h('span', { class: 'cb-avatar cb-type', title: t(TYPE_LABEL[id.type]), html: icon(TYPE_GLYPH[id.type] || id.type) });
 
-		const host = cleanHostname(l.hostname);
+		const host = cleanHostname(l.alias) || cleanHostname(l.hostname);
 		const key = (l.macaddr || host || '').toLowerCase();
 		const color = COLORS[AVATAR_COLORS[hash(key) % AVATAR_COLORS.length]];
 		const ch = host ? Array.from(host)[0] : null;
 		return h('span', { class: 'cb-avatar', style: '--c:' + color, html: ch ? esc(ch) : icon('laptop') });
 	}
+
+	/* ------------------------------------------------------------------
+	 * Single-device edit dialog & Settings device-names manager sheet
+	 * ------------------------------------------------------------------ */
+	function buildDeviceEditorForm(device, opts) {
+		opts = opts || {};
+		const mac = deviceNames.normMac(device.macaddr || device.mac);
+		const saved = deviceNames.getEntry(mac);
+		const origHost = cleanHostname(device.hostname);
+		const ipText = device.ipaddr || device.ip6addr || '';
+		const isPriv = deviceNames.isPrivateMac(mac);
+
+		let draftName = saved ? (saved.name || '') : '';
+		let draftType = saved ? (saved.type || '') : '';
+
+		const previewAvatarWrap = h('div', { class: 'cb-dev-preview-ico' });
+		const previewTitle = h('div', { class: 'cb-dev-preview-title' });
+		const previewSub = h('div', { class: 'cb-dev-preview-sub' });
+		const previewMeta = origHost ? h('div', { class: 'cb-dev-preview-meta', text: t('Detected name') + ': ' + origHost }) : null;
+		const preview = h('div', { class: 'cb-dev-preview' }, [
+			previewAvatarWrap,
+			h('div', { class: 'cb-dev-preview-main' }, [previewTitle, previewSub, previewMeta])
+		]);
+
+		const privNote = isPriv ? h('p', {
+			class: 'cb-dev-note',
+			text: t('This device uses a private MAC address. Set Wi-Fi private address to Fixed on the device so the name stays linked.')
+		}) : null;
+
+		const inputId = uid();
+		const countEl = h('span', { class: 'cb-dev-count' });
+		const autoFallback = (() => {
+			const autoId = C.identify(origHost, mac);
+			const autoKind = autoId.brand ? autoId.brand.n : (autoId.type ? t(TYPE_LABEL[autoId.type]) : null);
+			return origHost || (autoKind ? t('%s device', autoKind) : t('Unknown device'));
+		})();
+		const nameInput = h('input', {
+			type: 'text', id: inputId, class: 'cbi-input-text cb-dev-input',
+			value: draftName, maxlength: String(DN_NAME_RAW_UNITS),
+			placeholder: autoFallback,
+			autocomplete: 'off', spellcheck: 'false'
+		});
+		const clearBtn = h('button', {
+			type: 'button', class: 'cb-dev-input-clear',
+			'aria-label': t('Clear'), title: t('Clear'), html: icon('close'),
+			hidden: !draftName
+		});
+
+		const iconBtns = [];
+		const makeIconOpt = (val, label, glyph) => {
+			const btn = h('button', {
+				type: 'button', class: 'cb-icon-opt',
+				'data-type': val,
+				'aria-pressed': draftType === val ? 'true' : 'false',
+				title: label
+			}, [
+				h('span', { class: 'cb-icon-opt-glyph', html: icon(glyph) }),
+				h('span', { class: 'cb-icon-opt-label', text: label })
+			]);
+			btn.addEventListener('click', () => {
+				if (btn.disabled) return;
+				draftType = val;
+				syncPreview();
+				if (typeof opts.onChange === 'function') opts.onChange();
+			});
+			iconBtns.push({ val: val, el: btn });
+			return btn;
+		};
+		const iconGrid = h('div', { class: 'cb-icon-grid', role: 'group', 'aria-label': t('Icon') }, [
+			makeIconOpt('', t('Auto'), 'auto')
+		].concat(DEVICE_TYPES.map((k) => makeIconOpt(k, t(TYPE_LABEL[k]), TYPE_GLYPH[k] || k))));
+
+		const body = h('div', { class: 'cb-dev-fields' }, [
+			preview,
+			privNote,
+			h('div', { class: 'cb-dev-field' }, [
+				h('div', { class: 'cb-dev-label-row' }, [
+					h('label', { for: inputId, class: 'cb-dev-label', text: t('Device name') }),
+					countEl
+				]),
+				h('div', { class: 'cb-dev-input-wrap' }, [nameInput, clearBtn])
+			]),
+			h('div', { class: 'cb-dev-field' }, [
+				h('div', { class: 'cb-dev-label-row' }, [
+					h('span', { class: 'cb-dev-label', text: t('Icon') })
+				]),
+				iconGrid
+			])
+		]);
+
+		function syncPreview() {
+			const vn = deviceNames.validateName(nameInput.value);
+			const effName = vn.ok ? vn.value : nameInput.value.trim();
+			const custom = (effName || draftType) ? { name: effName, type: draftType } : null;
+			const id = C.identify(origHost, mac, custom);
+			const kind = id.brand ? id.brand.n : (id.type ? t(TYPE_LABEL[id.type]) : null);
+			const title = effName || origHost || (kind ? t('%s device', kind) : t('Unknown device'));
+			previewAvatarWrap.innerHTML = '';
+			previewAvatarWrap.appendChild(deviceAvatar({ hostname: origHost, alias: effName, macaddr: mac }, id));
+			previewTitle.textContent = title;
+			const subParts = [];
+			if (kind) subParts.push(kind);
+			if (ipText) subParts.push(ipText);
+			subParts.push(mac.toUpperCase());
+			previewSub.textContent = subParts.join(' · ');
+
+			const cpLen = vn.ok ? Array.from(vn.value).length : Array.from(nameInput.value.replace(DN_SPACES, ' ').trim()).length;
+			countEl.textContent = cpLen + ' / ' + DN_NAME_MAX;
+			countEl.classList.toggle('is-err', !vn.ok);
+			clearBtn.hidden = !nameInput.value;
+
+			iconBtns.forEach((b) => {
+				const active = b.val === draftType;
+				b.el.classList.toggle('is-active', active);
+				b.el.setAttribute('aria-pressed', active ? 'true' : 'false');
+			});
+			return vn;
+		}
+
+		nameInput.addEventListener('input', () => {
+			draftName = nameInput.value;
+			const vn = syncPreview();
+			if (typeof opts.onValidate === 'function') opts.onValidate(vn);
+		});
+		clearBtn.addEventListener('click', () => {
+			if (nameInput.disabled) return;
+			nameInput.value = '';
+			draftName = '';
+			const vn = syncPreview();
+			if (typeof opts.onValidate === 'function') opts.onValidate(vn);
+			nameInput.focus({ preventScroll: true });
+		});
+
+		syncPreview();
+
+		return {
+			mac: mac,
+			hasSaved: !!(saved && (saved.name || saved.type)),
+			el: body,
+			nameInput: nameInput,
+			getValues: () => ({ name: nameInput.value, type: draftType }),
+			validate: () => deviceNames.validateName(nameInput.value),
+			setDisabled: (disabled) => {
+				nameInput.disabled = disabled;
+				clearBtn.disabled = disabled;
+				iconBtns.forEach((b) => { b.el.disabled = disabled; });
+			},
+			syncPreview: syncPreview
+		};
+	}
+
+	C.openDeviceNameDialog = function (device, opener, opts) {
+		opts = opts || {};
+		const mac = device && deviceNames.normMac(device.macaddr || device.mac);
+		if (!mac || document.querySelector('.cb-dev-dialog')) return;
+
+		const appEl = document.querySelector('.cb-app');
+		const titleId = uid();
+		let saving = false;
+
+		const statusEl = h('div', { class: 'cb-dev-status', role: 'status', 'aria-live': 'polite' });
+		const editor = buildDeviceEditorForm(device, {
+			onValidate: (vn) => {
+				statusEl.textContent = vn.ok ? '' : deviceNames.errorMessage(vn.error);
+			},
+			onChange: () => {
+				if (statusEl.textContent && editor.validate().ok) statusEl.textContent = '';
+			}
+		});
+
+		const scrim = h('div', { class: 'cb-dialog-scrim' });
+		const closeBtn = h('button', { type: 'button', class: 'cb-sheet-close', 'aria-label': t('Close'), title: t('Close'), html: icon('close') });
+		const resetBtn = h('button', { type: 'button', class: 'cbi-button cbi-button-reset', text: t('Restore default') });
+		const cancelBtn = h('button', { type: 'button', class: 'cbi-button', text: t('Cancel') });
+		const saveBtn = h('button', { type: 'submit', class: 'cbi-button cbi-button-save', text: t('Save') });
+
+		const form = h('form', { class: 'cb-dev-form', novalidate: true }, [
+			h('div', { class: 'cb-dev-dialog-body' }, [editor.el]),
+			h('div', { class: 'cb-dev-dialog-foot' }, [
+				statusEl,
+				h('div', { class: 'cb-sheet-actions' }, [
+					resetBtn,
+					h('div', { class: 'cb-sheet-actions-end' }, [cancelBtn, saveBtn])
+				])
+			])
+		]);
+
+		const dialog = h('div', {
+			class: 'cb-dev-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId
+		}, [
+			h('div', { class: 'cb-dev-dialog-head' }, [
+				h('h3', { id: titleId, text: t('Edit device') }),
+				closeBtn
+			]),
+			form
+		]);
+
+		function syncButtons() {
+			editor.setDisabled(saving);
+			resetBtn.disabled = saving || !editor.hasSaved;
+			cancelBtn.disabled = saving;
+			closeBtn.disabled = saving;
+			saveBtn.disabled = saving;
+		}
+
+		function close() {
+			document.removeEventListener('keydown', onKey);
+			scrim.remove();
+			dialog.remove();
+			if (!document.querySelector('.cb-sheet')) {
+				document.body.classList.remove('cb-sheet-open');
+				if (appEl) appEl.removeAttribute('inert');
+			}
+			const fallbackFocus = document.querySelector('.cb-device-edit[data-mac="' + mac + '"]');
+			const target = (opener && opener.isConnected && opener.offsetParent !== null) ? opener : fallbackFocus;
+			if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+		}
+
+		async function submit(name, dtype) {
+			if (saving) return;
+			const vn = deviceNames.validateName(name);
+			if (!vn.ok) {
+				statusEl.textContent = deviceNames.errorMessage(vn.error);
+				editor.nameInput.focus({ preventScroll: true });
+				return;
+			}
+			saving = true;
+			statusEl.textContent = t('Saving…');
+			syncButtons();
+			try {
+				await deviceNames.saveEntry(mac, vn.value, dtype, opts.adapter);
+				saving = false;
+				close();
+			}
+			catch (err) {
+				saving = false;
+				statusEl.textContent = deviceNames.errorMessage(err && err.code);
+				syncButtons();
+			}
+		}
+
+		form.addEventListener('submit', (e) => {
+			e.preventDefault();
+			const vals = editor.getValues();
+			submit(vals.name, vals.type);
+		});
+		resetBtn.addEventListener('click', () => {
+			if (!saving && editor.hasSaved) submit('', '');
+		});
+		cancelBtn.addEventListener('click', () => { if (!saving) close(); });
+		closeBtn.addEventListener('click', () => { if (!saving) close(); });
+		scrim.addEventListener('click', () => { if (!saving) close(); });
+
+		const onKey = (e) => {
+			if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229 && !saving) { e.preventDefault(); close(); }
+		};
+
+		syncButtons();
+		C.loadBrands().then(() => { if (dialog.isConnected) editor.syncPreview(); });
+		document.body.appendChild(scrim);
+		document.body.appendChild(dialog);
+		document.body.classList.add('cb-sheet-open');
+		if (appEl) appEl.setAttribute('inert', '');
+		document.addEventListener('keydown', onKey);
+		requestAnimationFrame(() => {
+			scrim.classList.add('show');
+			dialog.classList.add('show');
+			editor.nameInput.focus({ preventScroll: true });
+		});
+	};
+
+	C.openDeviceNamesManager = function (opener, opts) {
+		opts = opts || {};
+		if (document.querySelector('.cb-sheet')) return;
+
+		if (document.body.classList.contains('cb-nav-open') && typeof C._closeNavDrawer === 'function')
+			C._closeNavDrawer();
+
+		const adapter = opts.adapter || null;
+		const appEl = document.querySelector('.cb-app');
+		const titleId = uid();
+
+		let viewMode = 'list'; /* 'list' | 'edit' */
+		let editingMac = null;
+		let activeEditor = null;
+		let query = '';
+		let saving = false;
+
+		const scrim = h('div', { class: 'cb-sheet-scrim' });
+		const backBtn = h('button', {
+			type: 'button', class: 'cb-sheet-back',
+			'aria-label': t('Back'), title: t('Back'), html: icon('chevleft'), hidden: true
+		});
+		const titleEl = h('h3', { id: titleId, text: t('Device names') });
+		const closeBtn = h('button', { type: 'button', class: 'cb-sheet-close', 'aria-label': t('Close'), title: t('Close'), html: icon('close') });
+
+		const searchInput = h('input', {
+			type: 'search', class: 'cb-sheet-search-input',
+			placeholder: t('Search by name or MAC…'),
+			'aria-label': t('Search by name or MAC…'),
+			autocomplete: 'off', spellcheck: 'false'
+		});
+		const searchClear = h('button', {
+			type: 'button', class: 'cb-sheet-search-clear',
+			'aria-label': t('Clear'), title: t('Clear'), html: icon('close'), hidden: true
+		});
+		const searchBar = h('div', { class: 'cb-sheet-search' }, [
+			h('div', { class: 'cb-sheet-search-box' }, [
+				h('span', { class: 'cb-sheet-search-ico', html: icon('search') }),
+				searchInput,
+				searchClear
+			])
+		]);
+
+		const body = h('div', { class: 'cb-sheet-body' });
+		const statusEl = h('div', { class: 'cb-sheet-status', role: 'status', 'aria-live': 'polite' });
+		const countEl = h('span', { class: 'cb-sheet-count' });
+		const resetBtn = h('button', { type: 'button', class: 'cbi-button cbi-button-reset', text: t('Restore default'), hidden: true });
+		const cancelBtn = h('button', { type: 'button', class: 'cbi-button', text: t('Cancel'), hidden: true });
+		const saveBtn = h('button', { type: 'button', class: 'cbi-button cbi-button-save', text: t('Save'), hidden: true });
+		const doneBtn = h('button', { type: 'button', class: 'cbi-button cbi-button-save', text: t('Done') });
+
+		const sheet = h('aside', {
+			class: 'cb-sheet cb-sheet-devices', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId
+		}, [
+			h('div', { class: 'cb-sheet-head' }, [
+				h('div', { class: 'cb-sheet-head-main' }, [backBtn, titleEl]),
+				closeBtn
+			]),
+			searchBar,
+			body,
+			h('div', { class: 'cb-sheet-foot' }, [
+				statusEl,
+				h('div', { class: 'cb-sheet-actions' }, [
+					countEl,
+					resetBtn,
+					h('div', { class: 'cb-sheet-actions-end' }, [cancelBtn, saveBtn, doneBtn])
+				])
+			])
+		]);
+
+		function syncControls() {
+			const isEdit = viewMode === 'edit';
+			backBtn.hidden = !isEdit;
+			searchBar.hidden = isEdit;
+			countEl.hidden = isEdit;
+			resetBtn.hidden = !isEdit;
+			cancelBtn.hidden = !isEdit;
+			saveBtn.hidden = !isEdit;
+			doneBtn.hidden = isEdit;
+			titleEl.textContent = isEdit ? t('Edit device') : t('Device names');
+			searchClear.hidden = !query;
+			backBtn.disabled = saving;
+			closeBtn.disabled = saving;
+			searchInput.disabled = saving;
+			searchClear.disabled = saving;
+			doneBtn.disabled = saving;
+			cancelBtn.disabled = saving;
+			saveBtn.disabled = saving;
+			resetBtn.disabled = saving || !(activeEditor && activeEditor.hasSaved);
+			if (activeEditor) activeEditor.setDisabled(saving);
+			if (saving) body.setAttribute('inert', '');
+			else body.removeAttribute('inert');
+		}
+
+		function paint() {
+			const map = deviceNames.get();
+			const all = deviceNames.entries(map);
+			countEl.textContent = all.length + ' / ' + DN_MAX_DEVICES;
+			body.innerHTML = '';
+
+			if (viewMode === 'edit' && editingMac) {
+				activeEditor = buildDeviceEditorForm({ macaddr: editingMac }, {
+					onValidate: (vn) => { statusEl.textContent = vn.ok ? '' : deviceNames.errorMessage(vn.error); },
+					onChange: () => { if (statusEl.textContent && activeEditor.validate().ok) statusEl.textContent = ''; }
+				});
+				activeEditor.nameInput.addEventListener('keydown', (e) => {
+					if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); doSaveEdit(); }
+				});
+				body.appendChild(activeEditor.el);
+				syncControls();
+				requestAnimationFrame(() => { if (activeEditor) activeEditor.nameInput.focus({ preventScroll: true }); });
+				return;
+			}
+
+			activeEditor = null;
+			const q = query.trim().toLowerCase();
+			const list = q ? all.filter((item) => {
+				const typeText = item.type && TYPE_LABEL[item.type] ? t(TYPE_LABEL[item.type]) : '';
+				return [item.name, item.mac, typeText, item.type].join(' ').toLowerCase().indexOf(q) >= 0;
+			}) : all;
+
+			if (!all.length) {
+				body.appendChild(h('p', { class: 'cb-empty', text: t('No custom device names yet.') }));
+			}
+			else if (!list.length) {
+				body.appendChild(h('p', { class: 'cb-empty', text: t('No matching devices') }));
+			}
+			else {
+				const rows = list.map((item) => {
+					const custom = { name: item.name, type: item.type };
+					const id = C.identify('', item.mac, custom);
+					const subParts = [];
+					if (item.type && TYPE_LABEL[item.type]) subParts.push(t(TYPE_LABEL[item.type]));
+					else if (id.brand) subParts.push(id.brand.n);
+					subParts.push(item.mac.toUpperCase());
+					const editBtn = h('button', {
+						type: 'button', class: 'cb-sheet-btn',
+						'aria-label': t('Edit device name') + ': ' + (item.name || item.mac.toUpperCase()),
+						title: t('Edit device name'),
+						html: icon('pencil')
+					});
+					editBtn.addEventListener('click', () => {
+						if (saving) return;
+						editingMac = item.mac;
+						viewMode = 'edit';
+						statusEl.textContent = '';
+						paint();
+					});
+					const delBtn = h('button', {
+						type: 'button', class: 'cb-sheet-btn cb-sheet-rm',
+						'aria-label': t('Remove') + ': ' + (item.name || item.mac.toUpperCase()),
+						title: t('Remove'),
+						html: icon('close')
+					});
+					delBtn.addEventListener('click', async () => {
+						if (saving) return;
+						saving = true;
+						statusEl.textContent = t('Saving…');
+						syncControls();
+						try {
+							await deviceNames.saveEntry(item.mac, '', '', adapter);
+							saving = false;
+							statusEl.textContent = '';
+							paint();
+						}
+						catch (err) {
+							saving = false;
+							statusEl.textContent = deviceNames.errorMessage(err && err.code);
+							syncControls();
+						}
+					});
+					return h('div', { class: 'cb-sheet-row cb-dev-mgr-row', 'data-mac': item.mac }, [
+						deviceAvatar({ hostname: '', alias: item.name, macaddr: item.mac }, id),
+						h('div', { class: 'cb-sheet-name-wrap' }, [
+							h('span', { class: 'cb-sheet-name' + (item.name ? '' : ' is-auto'), text: item.name || t('Automatic name') }),
+							h('span', { class: 'cb-sheet-sub cb-mono', text: subParts.join(' · ') })
+						]),
+						h('div', { class: 'cb-sheet-ctrl' }, [editBtn, delBtn])
+					]);
+				});
+				body.appendChild(h('div', { class: 'cb-sheet-group' }, [
+					h('div', { class: 'cb-sheet-list' }, rows)
+				]));
+			}
+			syncControls();
+		}
+
+		async function doSaveEdit(clearAll) {
+			if (saving || !activeEditor || !editingMac) return;
+			const vals = clearAll ? { name: '', type: '' } : activeEditor.getValues();
+			const vn = deviceNames.validateName(vals.name);
+			if (!vn.ok) {
+				statusEl.textContent = deviceNames.errorMessage(vn.error);
+				activeEditor.nameInput.focus({ preventScroll: true });
+				return;
+			}
+			saving = true;
+			statusEl.textContent = t('Saving…');
+			syncControls();
+			try {
+				await deviceNames.saveEntry(editingMac, vn.value, vals.type, adapter);
+				saving = false;
+				viewMode = 'list';
+				editingMac = null;
+				statusEl.textContent = t('Saved.');
+				paint();
+			}
+			catch (err) {
+				saving = false;
+				statusEl.textContent = deviceNames.errorMessage(err && err.code);
+				syncControls();
+			}
+		}
+
+		const unsub = deviceNames.subscribe(() => {
+			if (!saving && viewMode === 'list') paint();
+		});
+
+		function close() {
+			unsub();
+			document.removeEventListener('keydown', onKey);
+			scrim.remove();
+			sheet.remove();
+			document.body.classList.remove('cb-sheet-open');
+			if (appEl) appEl.removeAttribute('inert');
+			if (opener && opener.isConnected && opener.offsetParent !== null) opener.focus({ preventScroll: true });
+		}
+
+		const onKey = (e) => {
+			if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || saving) return;
+			e.preventDefault();
+			if (viewMode === 'edit') {
+				viewMode = 'list';
+				editingMac = null;
+				statusEl.textContent = '';
+				paint();
+			}
+			else {
+				close();
+			}
+		};
+
+		searchInput.addEventListener('input', () => {
+			query = searchInput.value;
+			paint();
+		});
+		searchClear.addEventListener('click', () => {
+			if (saving) return;
+			query = '';
+			searchInput.value = '';
+			paint();
+			searchInput.focus({ preventScroll: true });
+		});
+		backBtn.addEventListener('click', () => {
+			if (saving) return;
+			viewMode = 'list';
+			editingMac = null;
+			statusEl.textContent = '';
+			paint();
+		});
+		cancelBtn.addEventListener('click', () => {
+			if (saving) return;
+			viewMode = 'list';
+			editingMac = null;
+			statusEl.textContent = '';
+			paint();
+		});
+		saveBtn.addEventListener('click', () => doSaveEdit(false));
+		resetBtn.addEventListener('click', () => doSaveEdit(true));
+		doneBtn.addEventListener('click', () => { if (!saving) close(); });
+		closeBtn.addEventListener('click', () => { if (!saving) close(); });
+		scrim.addEventListener('click', () => { if (!saving) close(); });
+
+		C.loadBrands().then(() => {
+			if (!sheet.isConnected || saving) return;
+			if (viewMode === 'edit' && activeEditor) activeEditor.syncPreview();
+			else paint();
+		});
+		if (adapter && typeof adapter.load === 'function') {
+			Promise.resolve(adapter.load()).then((res) => {
+				const raw = res && typeof res === 'object' && res.devices && typeof res.devices === 'object' ? res.devices : res;
+				if (raw && typeof raw === 'object') deviceNames.set(raw, true);
+				if (sheet.isConnected && !saving && viewMode === 'list') paint();
+			}, () => {});
+		}
+
+		paint();
+		document.body.appendChild(scrim);
+		document.body.appendChild(sheet);
+		document.body.classList.add('cb-sheet-open');
+		if (appEl) appEl.setAttribute('inert', '');
+		document.addEventListener('keydown', onKey);
+		requestAnimationFrame(() => {
+			scrim.classList.add('show');
+			sheet.classList.add('show');
+			closeBtn.focus({ preventScroll: true });
+		});
+	};
 
 	/* ------------------------------------------------------------------
 	 * Brand avatars in LuCI's own lease tables (DHCP page, overview details)
@@ -3208,6 +4092,7 @@
 		}
 		return out.trim();
 	}
+	const leaseCellOrig = typeof WeakMap === 'function' ? new WeakMap() : null;
 	function leaseAvatar(cells, hostCol) {
 		const cell = cells[hostCol];
 		if (!cell || cell.querySelector('.cb-host')) return;
@@ -3218,12 +4103,36 @@
 			mac = m ? m[0] : duidMac(text);
 			if (mac) break;
 		}
+		const origNodes = Array.from(cell.childNodes);
+		if (leaseCellOrig && !leaseCellOrig.has(cell)) leaseCellOrig.set(cell, origNodes);
 		const host = cleanHostname(cell.textContent);
-		const id = C.identify(host.replace(/\s*\(.*\)$/, ''), mac);
-		const avatar = deviceAvatar({ hostname: host, macaddr: mac }, id);
+		const custom = mac ? deviceNames.getEntry(mac) : null;
+		const alias = custom && custom.name ? custom.name : '';
+		const id = C.identify(host.replace(/\s*\(.*\)$/, ''), mac, custom);
+		const avatar = deviceAvatar({ hostname: host, alias: alias, macaddr: mac }, id);
 		avatar.setAttribute('aria-hidden', 'true');
-		const name = h('span', { class: 'cb-host-name' }, Array.from(cell.childNodes));
-		cell.appendChild(h('span', { class: 'cb-host' }, [avatar, name]));
+		let nameEl;
+		if (alias && alias !== host) {
+			cell.innerHTML = '';
+			nameEl = h('span', { class: 'cb-host-name' }, [
+				h('span', { class: 'cb-host-alias', text: alias }),
+				host ? h('span', { class: 'cb-host-orig', text: host }) : null
+			]);
+		}
+		else {
+			nameEl = h('span', { class: 'cb-host-name' }, origNodes);
+		}
+		cell.appendChild(h('span', { class: 'cb-host' }, [avatar, nameEl]));
+	}
+	function unwrapLeaseTable(table) {
+		if (!leaseCellOrig) return;
+		table.querySelectorAll('.cb-host').forEach((wrap) => {
+			const cell = wrap.parentNode;
+			const orig = cell && leaseCellOrig.get(cell);
+			if (!cell || !orig) return;
+			cell.innerHTML = '';
+			orig.forEach((n) => cell.appendChild(n));
+		});
 	}
 	function decorateLeaseTable(table) {
 		const rows = Array.from(table.querySelectorAll(LEASE_ROW_SEL))
@@ -3253,11 +4162,19 @@
 		if (!root || !window.MutationObserver) return;
 		let ready = false;
 		const run = () => { if (ready) root.querySelectorAll(LEASE_TABLE_SEL).forEach(decorateLeaseTable); };
+		const refresh = () => {
+			if (!ready) return;
+			root.querySelectorAll(LEASE_TABLE_SEL).forEach((table) => {
+				unwrapLeaseTable(table);
+				decorateLeaseTable(table);
+			});
+		};
 		new MutationObserver(run).observe(root, { childList: true, subtree: true });
-		/* brand data loads only once a lease table shows up */
+		/* brand data and custom names load only once a lease table shows up */
 		const start = () => {
 			if (!root.querySelector(LEASE_TABLE_SEL)) return;
-			C.loadBrands().then(() => { ready = true; run(); });
+			deviceNames.subscribe(refresh);
+			Promise.all([C.loadBrands(), deviceNames.ensureLoaded()]).then(() => { ready = true; refresh(); });
 			watch.disconnect();
 		};
 		const watch = new MutationObserver(start);
@@ -4067,10 +4984,30 @@
 				const cols = typeof getComputedStyle === 'function' ? String(getComputedStyle(view.clients.list).gridTemplateColumns || '') : '';
 				const collapsed = cols.trim().split(/\s+/).filter(Boolean).length > 1 ? 12 : 8;
 				const limit = st.showAll ? filtered.length : collapsed;
+				const canEditDevices = opts.deviceNames !== false && (typeof opts.saveDeviceName === 'function' || !hasUciSave);
+				const deviceAdapter = typeof opts.saveDeviceName === 'function'
+					? { load: P.deviceNames, save: opts.saveDeviceName, reset: opts.resetDeviceNames }
+					: null;
 				filtered.slice(0, limit).forEach((l) => {
-					const id = C.identify(l.hostname, l.macaddr);
+					const custom = (l.alias || l.aliasType) ? { name: l.alias, type: l.aliasType } : null;
+					const id = C.identify(l.hostname, l.macaddr, custom);
 					const kind = id.brand ? id.brand.n : (id.type ? t(TYPE_LABEL[id.type]) : null);
-					const name = l.hostname || (kind ? t('%s device', kind) : t('Unknown device'));
+					const name = l.alias || l.hostname || (kind ? t('%s device', kind) : t('Unknown device'));
+					const titleTip = (l.alias && l.hostname && l.alias !== l.hostname) ? l.alias + ' (' + l.hostname + ')' : name;
+					const normMac = deviceNames.normMac(l.macaddr);
+					let editBtn = null;
+					if (canEditDevices && normMac) {
+						editBtn = h('button', {
+							type: 'button', class: 'cb-device-edit',
+							'data-mac': normMac,
+							'aria-label': t('Edit device name') + ': ' + name,
+							title: t('Edit device name'),
+							html: icon('pencil')
+						});
+						editBtn.addEventListener('click', () => {
+							C.openDeviceNameDialog(l, editBtn, deviceAdapter ? { adapter: deviceAdapter } : undefined);
+						});
+					}
 					let lease = '';
 					if (l.gateway) lease = t('Gateway');
 					else if (l.lease) {
@@ -4086,7 +5023,10 @@
 					view.clients.list.appendChild(h('li', null, [
 						deviceAvatar(l, id),
 						h('div', { class: 'cb-list-main' }, [
-							h('span', { class: 'cb-list-title', text: name }),
+							h('span', { class: 'cb-list-title-row' }, [
+								h('span', { class: 'cb-list-title', title: titleTip, text: name }),
+								editBtn
+							]),
 							h('span', { class: 'cb-list-sub' }, [
 								kind ? h('span', { class: 'cb-kind', text: kind }) : null,
 								h('span', { class: 'cb-mono', text: l.ipaddr || l.ip6addr || '' })
@@ -4554,6 +5494,10 @@
 				paintTopology();
 			});
 			C.loadBrands().then((d) => { if (d && st.devices) paintClients(); });
+			if (typeof opts.saveDeviceName === 'function' && !deviceNames.hasAdapter())
+				deviceNames.configure({ load: P.deviceNames, save: opts.saveDeviceName, reset: opts.resetDeviceNames });
+			deviceNames.subscribe(() => { if (st.fetched.devices) { recomputeDevices(); paintClients(); } });
+			deviceNames.ensureLoaded().then(() => { if (st.fetched.devices) { recomputeDevices(); paintClients(); } });
 
 			function clearTopoBackend() {
 				st.topoBackendGen++;
@@ -4579,7 +5523,7 @@
 					? C.topologyModel.resolveFdbPorts({ fdb: st.fdb, crowded: st.fdbCrowded, devs: st.allDevs, ifs: st.ifs, wireless: st.wireless, switches: st.fdbSwitches, routes: st.routes, gateways: gateways })
 					: [];
 				st.devices = (leases || arp || st.stations || fdbPorts.length) ? C.mergeDevices({
-					leases: leases, leases6: st.rawLeases && st.rawLeases.dhcp6_leases, stations: st.stations, arp: arp, fdbPorts: fdbPorts, hints: st.hints, bands: st.apsBands
+					leases: leases, leases6: st.rawLeases && st.rawLeases.dhcp6_leases, stations: st.stations, arp: arp, fdbPorts: fdbPorts, hints: st.hints, bands: st.apsBands, aliases: deviceNames.get()
 				}) : null;
 				st.wifiCount = (st.devices && Array.isArray(st.stations)) ? st.devices.filter((d) => d.wifi).length : null;
 			}

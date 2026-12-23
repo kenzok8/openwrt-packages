@@ -10,6 +10,7 @@
 				"network.wireless": [ "status" ],
 				"iwinfo": [ "assoclist" ],
 				"luci.carbon_topology": [ "wired", "routes" ],
+				"luci.carbon_names": [ "list" ],
 				"luci-rpc": [ "getDHCPLeases", "getNetworkDevices", "getHostHints", "getWirelessDevices" ],
 				"file": [ "list", "read" ],
 				"uci": [ "get" ]

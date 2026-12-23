@@ -7,6 +7,10 @@ msgstr ""
 msgid "%d cores"
 msgstr "%d nhân"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "%d custom device names."
+msgstr "%d tên thiết bị tùy chỉnh."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "%d device"
@@ -66,6 +70,10 @@ msgstr "Tải 1 / 5 / 15 phút: %s · %s · %s"
 msgid "1 / 5 / 15 min load: %s · %s · %s (%d cores)"
 msgstr "Tải 1 / 5 / 15 phút: %s · %s · %s (%d nhân)"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "1 custom device name."
+msgstr "1 tên thiết bị tùy chỉnh."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "1 min average"
 msgstr "Trung bình 1 phút"
@@ -106,6 +114,10 @@ msgstr "Thêm vào Hệ thống"
 msgid "Added"
 msgstr "Đã thêm"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "All custom device names cleared."
+msgstr "Đã xóa tất cả tên thiết bị tùy chỉnh."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "All settings"
 msgstr "Tất cả cài đặt"
@@ -134,6 +146,10 @@ msgstr "Giao diện"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Auto"
 msgstr "Tự động"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Automatic name"
+msgstr "Tên tự động"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Back"
@@ -193,6 +209,14 @@ msgstr "Chọn các bảng hiển thị trên trang Tổng quan và sắp xếp 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear"
 msgstr "Xóa"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all"
+msgstr "Xóa tất cả"
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Clear all custom device names?"
+msgstr "Xóa tất cả tên thiết bị tùy chỉnh?"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Clear filter"
@@ -309,12 +333,29 @@ msgid "Details"
 msgstr "Chi tiết"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Detected name"
+msgstr "Tên phát hiện"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Device name"
+msgstr "Tên thiết bị"
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Device names"
+msgstr "Tên thiết bị"
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds"
 msgstr "Tốc độ thiết bị"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Device speeds use existing traffic statistics. Only traffic observed by this router is included."
 msgstr "Tốc độ thiết bị sử dụng thống kê lưu lượng hiện có. Chỉ bao gồm lưu lượng được bộ định tuyến này quan sát."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Devices will return to their detected names."
+msgstr "Các thiết bị sẽ quay lại tên được phát hiện tự động."
 
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
@@ -328,6 +369,10 @@ msgstr "Bản thuê DHCP"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Discovered devices"
 msgstr "Thiết bị đã phát hiện"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Done"
+msgstr "Xong"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Double NAT"
@@ -349,6 +394,14 @@ msgstr "Máy chủ gương tải xuống"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Downloading update…"
 msgstr "Đang tải bản cập nhật…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device"
+msgstr "Chỉnh sửa thiết bị"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Edit device name"
+msgstr "Chỉnh sửa tên thiết bị"
 
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Enter an HTTPS mirror prefix such as https://mirror.example.com/ (letters, digits and . _ ~ % + - only)."
@@ -395,6 +448,10 @@ msgstr "GbE PHY"
 msgid "GitHub (opens in a new tab)"
 msgstr "GitHub (mở trong thẻ mới)"
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Give connected devices custom names and icons by MAC address. Saved on this router without modifying DHCP static leases, and kept across theme and firmware upgrades."
+msgstr "Đặt tên và biểu tượng tùy chỉnh cho thiết bị đã kết nối theo địa chỉ MAC. Lưu trên router này mà không sửa DHCP tĩnh và được giữ lại khi nâng cấp giao diện hoặc firmware."
+
 #: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/carbon/topology.js
 msgid "Hidden network"
@@ -411,6 +468,10 @@ msgstr "Cao"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Home Wi-Fi"
 msgstr "Wi-Fi gia đình"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Icon"
+msgstr "Biểu tượng"
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "Idle"
@@ -539,12 +600,17 @@ msgid "Logo saved."
 msgstr "Đã lưu logo."
 
 #: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Manage"
 msgstr "Quản lý"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Maximum %d menu items."
 msgstr "Tối đa %d mục menu."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Maximum of %d custom device names reached."
+msgstr "Đã đạt giới hạn tối đa %d tên thiết bị tùy chỉnh."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "May include offline devices."
@@ -571,6 +637,14 @@ msgid "Multi-WAN"
 msgstr "Đa WAN"
 
 #: htdocs/luci-static/carbon/carbon.js
+msgid "Name cannot contain control or invisible characters."
+msgstr "Tên không được chứa ký tự điều khiển hoặc ký tự ẩn."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Name must be at most %d characters."
+msgstr "Tên chỉ được dài tối đa %d ký tự."
+
+#: htdocs/luci-static/carbon/carbon.js
 msgid "Need more settings? Switch to"
 msgstr "Cần thêm cài đặt? Chuyển sang"
 
@@ -590,6 +664,14 @@ msgstr "Sơ đồ mạng"
 #: htdocs/luci-static/carbon/carbon.js
 msgid "No configured pages are currently installed."
 msgstr "Hiện không có trang nào đã cấu hình được cài đặt."
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "No custom device names yet."
+msgstr "Chưa có tên thiết bị tùy chỉnh nào."
+
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "No custom device names."
+msgstr "Không có tên thiết bị tùy chỉnh."
 
 #: htdocs/luci-static/carbon/topology.js
 msgid "No default route"
@@ -767,6 +849,7 @@ msgstr "Tổng quan router"
 msgid "Save"
 msgstr "Lưu"
 
+#: htdocs/luci-static/carbon/carbon.js
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saved."
 msgstr "Đã lưu."
@@ -783,6 +866,10 @@ msgstr "Đã lưu. Tải xuống dùng trực tiếp GitHub."
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Saving…"
 msgstr "Đang lưu…"
+
+#: htdocs/luci-static/carbon/carbon.js
+msgid "Search by name or MAC…"
+msgstr "Tìm theo tên hoặc MAC…"
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Search pages or plugins…"
@@ -861,6 +948,10 @@ msgstr "Lưu trữ"
 msgid "Switch to Carbon theme to customize the simple menu."
 msgstr "Chuyển sang giao diện Carbon để tùy chỉnh menu đơn giản."
 
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Switch to Carbon theme to manage custom device names."
+msgstr "Chuyển sang giao diện Carbon để quản lý tên thiết bị tùy chỉnh."
+
 #: htdocs/luci-static/carbon/carbon.js
 msgid "System"
 msgstr "Hệ thống"
@@ -909,6 +1000,10 @@ msgstr "Quá trình cập nhật bị gián đoạn. Hãy kiểm tra phiên bả
 msgid "The uploaded file did not reach the router. Try again."
 msgstr "Tệp tải lên không đến được router. Hãy thử lại."
 
+#: htdocs/luci-static/carbon/carbon.js
+msgid "This device uses a private MAC address. Set Wi-Fi private address to Fixed on the device so the name stays linked."
+msgstr "Thiết bị này đang dùng địa chỉ MAC riêng tư. Hãy đặt địa chỉ Wi‑Fi riêng tư thành «Cố định» trên thiết bị để giữ liên kết tên."
+
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "This SVG contains scripts, event handlers, links or embedded documents and was rejected. Save it as a plain SVG or PNG."
 msgstr "Tệp SVG này chứa script, trình xử lý sự kiện, liên kết hoặc tài liệu nhúng nên bị từ chối. Hãy lưu thành SVG thường hoặc PNG."
@@ -924,6 +1019,11 @@ msgstr "TV"
 #: htdocs/luci-static/resources/view/system/carbon-update.js
 msgid "Unable to access update state storage."
 msgstr "Không thể truy cập nơi lưu trạng thái cập nhật."
+
+#: htdocs/luci-static/carbon/carbon.js
+#: htdocs/luci-static/resources/view/system/carbon-update.js
+msgid "Unable to save device name."
+msgstr "Không thể lưu tên thiết bị."
 
 #: htdocs/luci-static/carbon/carbon.js
 msgid "Unavailable"
