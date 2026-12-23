@@ -8,8 +8,9 @@ include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=Argon Theme
 # Older SDKs require the coreutils parent menu to enable coreutils-timeout.
-# Virtual wget providers include wget-nossl, but every wallpaper API uses HTTPS.
-LUCI_DEPENDS:=+luci-base +wget-ssl +ca-bundle +jsonfilter +ucode-mod-math +flock +coreutils +coreutils-timeout
+# apk can purge its current wget provider before downloading its replacement
+# (#761). Keep uclient-fetch on fresh installs and wget-ssl on upgrades.
+LUCI_DEPENDS:=+luci-base +USE_APK:uclient-fetch +wget-ssl +ca-bundle +jsonfilter +ucode-mod-math +flock +coreutils +coreutils-timeout
 # Keep existing translation package names and the argon-config message domain.
 LUCI_BASENAME:=argon-config
 PKG_VERSION:=3.2.3

@@ -63,6 +63,8 @@ v3.1.0 及以上版本可在 **系统 → Argon 主题设置 → 主题更新** 
 
 安装前执行 `opkg update` 或 `apk update`。APK v2 无法读取本项目的 APK 包，请沿用固件原生包管理器。
 
+**在 OpenWrt 25.12 上安装 Argon 3.1.3 至 3.2.3 时**，请在 `apk update` 成功后先执行 `apk add uclient-fetch`，再安装主题。即使系统已有 `uclient-fetch`，这一步也能让 apk 在下载 `wget-ssl` 前保留它（[#761](https://github.com/jerrykuku/luci-theme-argon/issues/761)）。
+
 需要翻译时，安装同次发行、相同格式的 `luci-i18n-argon-config-<语言>` 语言包。
 
 在 **系统 → 系统 → 语言和界面 → 主题** 中选择 **Argon**。

@@ -63,6 +63,8 @@ From v3.1.0 or later, open **System → Argon Config → Theme updates**, select
 
 Run `opkg update` or `apk update` first. APK v2 cannot read these APK packages; keep your firmware's native package manager.
 
+**For Argon 3.1.3 through 3.2.3 on OpenWrt 25.12**, run `apk add uclient-fetch` after `apk update` succeeds and before installing the theme. Even if `uclient-fetch` is already installed, this marks it as explicitly requested so apk keeps it while downloading `wget-ssl` ([#761](https://github.com/jerrykuku/luci-theme-argon/issues/761)).
+
 For translations, install the matching `luci-i18n-argon-config-<language>` package from the same release and in the same format.
 
 Select **Argon** under **System → System → Language and Style → Design**.
