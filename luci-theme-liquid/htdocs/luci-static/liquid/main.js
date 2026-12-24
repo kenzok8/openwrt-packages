@@ -2021,6 +2021,9 @@ var autoId = null;
 		setTimeout(adjustDropdownDirection, 60);
 	});
 
+	/* 抽屉布局判定（与 cascade.css 抽屉块、menu-liquid.js 同一条，三处同步改） */
+	var LIQUID_DRAWER_MQ = '(max-width: 667px), (max-width: 854px) and (orientation: portrait)';
+
 	/* 移动端菜单 top 跟随顶栏实际高度（防顶栏被撑高后菜单盖住它） */
 	function syncMenuTop() {
 		var bar = document.getElementById('menubar');
@@ -2029,7 +2032,7 @@ var autoId = null;
 		if (!bar || !menu)
 			return;
 
-		if (window.matchMedia && window.matchMedia('(max-width: 854px)').matches)
+		if (window.matchMedia && window.matchMedia(LIQUID_DRAWER_MQ).matches)
 			menu.style.top = (bar.offsetHeight + 1) + 'px';
 		else
 			menu.style.top = '';

@@ -3,6 +3,11 @@
 > Full history of the entries from **[README_EN.md](README_EN.md)**; the README body only keeps the latest one.
 > 中文版本：**[ChangeLogs.md](ChangeLogs.md)**
 
+- **2026-12-24 · v1.1**: collapsible sidebar + slimmer footer + UI adaptivity
+  - **Collapsible sidebar**: one click folds it into an icon rail and the content shifts left; while collapsed an icon pops its submenu on the right and a top icon opens the appearance controls; large phones get it in landscape, portrait and small screens keep the drawer; first-level items get semantic SVG icons
+  - **Slimmer footer**: the firmware string drops its long build id and the LuCI version shows only year.day so one line fits; the footer shifts left with the collapsed sidebar
+  - **UI adaptivity**: three-per-row multi-column lists, one-node-per-row Passwall list, content-sized dialogs and a proportionally scaled lock screen on narrow screens; color-coded startup actions plus table folding and row-width fixes; style updates apply immediately without clearing the cache
+
 - **2026-09-28 · v1.0 (major release)**: opacity slider + online update + lock screen polish + wide-table adaptivity
   - **Glass opacity slider**: drag 0–100 in the top-bar color area for an instant preview, click the tick to reset; menus, buttons and accent backgrounds follow along, with separate light / dark defaults; also on the lock screen, and the setting stays on your router across devices
   - **Online update check**: click the footer version to check and install a new release; checking / up to date / update available / failed are all clearly shown, and failures report an error instead of hanging; mobile footers show the version too, with bigger buttons

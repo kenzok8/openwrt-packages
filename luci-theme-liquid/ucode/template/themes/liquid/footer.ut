@@ -79,12 +79,34 @@
 	if (fw_text == '')
 		fw_text = sprintf('%s %s', version.distversion ?? '', version.distrevision ?? '');
 
+	/* 页脚精简（窄屏/横屏下一行放得下，锁屏与登录后 foot 共用）：
+	   ① 固件串去掉尾部构建号（" r39517-5fb48b8d10"），保留到固件版本
+	      标识为止："OpenWrt R2026-12-19.by.Zed-7nian r39517-…" →
+	      "OpenWrt R2026-12-19.by.Zed-7nian"。标准固件同样收敛：
+	      "OpenWrt SNAPSHOT r28423-…" → "OpenWrt SNAPSHOT"，
+	      "OpenWrt23.05.5 r24106-…" → "OpenWrt23.05.5"；没有构建号的
+	      （如 "OpenWrt23.05.5"）原样保留。贪婪匹配 + 行尾锚定，只有
+	      真正结尾的 r数字(-哈希) 段会被去掉，中段的 R2026 等不受影响。 */
+	let fwm = match(fw_text, /^(.*)[ \t]+[rR][0-9]{3,}(-[0-9A-Za-z]+)?$/);
+	if (fwm !== null)
+		fw_text = fwm[1];
+
 	/* LuCI release 链接：luciversion 为纯版本号（如 23.05.3）时链接对应
 	   release tag，否则（git 快照版本）回退官方 release 页 */
-	let luci_m = match(version.luciversion ?? '', /^([0-9]+\.[0-9]+(\.[0-9]+)?)$/);
+	let luci_full = version.luciversion ?? '';
+	let luci_m = match(luci_full, /^([0-9]+\.[0-9]+(\.[0-9]+)?)$/);
 	let luci_release = (luci_m !== null)
 		? sprintf('https://github.com/openwrt/luci/releases/tag/v%s', luci_m[1])
 		: 'https://github.com/openwrt/luci/releases';
+
+	/* ② LuCI 版本只显示到 年.日 这一级："26.352.51618~2420aa5" → "26.352"。
+	      仅当第三段是 ≥3 位构建计数时才截断；"23.05.5" 这类标准三段版本
+	      与 "SNAPSHOT" 原样保留。 */
+	let lvm = match(luci_full, /^([0-9]+\.[0-9]+)\.[0-9]{3,}/);
+	let luci_ver = (lvm !== null) ? lvm[1] : luci_full;
+	let luci_text = (luci_ver != '')
+		? sprintf('%s %s', version.luciname ?? '', luci_ver)
+		: (version.luciname ?? '');
 %}
 
 {% if (!blank_page): %}
@@ -101,7 +123,7 @@
 	<span class="luci-sep">·</span>
 	<span>Kernel: {{ boardinfo.kernel ?? '?' }}</span>
 	<span class="luci-sep">·</span>
-	<a href="{{ luci_release }}" target="_blank" rel="noopener">{{ version.luciname }} {{ version.luciversion }}</a>
+	<a href="{{ luci_release }}" target="_blank" rel="noopener">{{ luci_text }}</a>
 </p>
 {% endif %}
 {% if (!blank_page): %}
@@ -112,7 +134,7 @@
 	<span class="luci-sep">·</span>
 	<span>Kernel: {{ boardinfo.kernel ?? '?' }}</span>
 	<span class="luci-sep">·</span>
-	<a href="{{ luci_release }}" target="_blank" rel="noopener">{{ version.luciname }} {{ version.luciversion }}</a>
+	<a href="{{ luci_release }}" target="_blank" rel="noopener">{{ luci_text }}</a>
 </p>
 {% endif %}
 

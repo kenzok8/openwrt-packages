@@ -58,7 +58,7 @@ Supports **light / dark / auto** modes, **5 accent colors + a custom color picke
 - **Accent colors**: **Distant Blue**, **Burgundy Red**, **Sunset Gold**, **Dusk Purple**, **Peridot Essence**, plus a custom hex color (`#RRGGBB`) — menus, hover slider, buttons, tabs and the logo all follow.
 - **Glass opacity slider**: drag 0–100 in the top-bar color area to tune the glass live, click the default tick to reset; separate light / dark defaults; menus, buttons and accent backgrounds follow; also on the lock screen.
 - **Menu search**: the top-bar search button pushes down a drawer-style search box that filters menu items as you type, matching both Chinese names and English titles; click outside or the button again to close.
-- **Sidebar menu**: all top-level menus collapsed by default — click a level-1 menu to expand its submenu; hover-tracking slider + selected glass capsule; multi-instance entries (e.g. Dropbear) split into their own cards; the mobile slide-out menu avoids the top bar and closes on outside taps.
+- **Sidebar menu**: all top-level menus collapsed by default — click a level-1 menu to expand its submenu; hover-tracking slider + selected glass capsule; one click collapses it into an icon rail (the preference is remembered), where clicking an icon pops the second-level menu as a card on the right and a top icon opens the appearance settings; multi-instance entries (e.g. Dropbear) split into their own cards; the mobile slide-out menu avoids the top bar and closes on outside taps.
 - **Dropdown controls**: glass capsule look, width follows the longest option, the opened list flips upward near the window edge and never flashes when clicking the content area; clearer highlights in dark mode.
 - **Adaptive tables**: equal-height cells per row; when a table no longer fits the screen, action buttons stack one per line so text keeps its width — no squeezed or clipped columns; on phones the table stays inside the screen with no sideways scrolling.
 - **Interfaces / Devices pages**: uniform 24px interface icons, forced opaque (link state is told by the icon itself); rows keep equal heights, buttons stay on one line and stack only when space runs short; interface boxes keep a 4px gap from their row card on mobile.
@@ -72,14 +72,10 @@ Supports **light / dark / auto** modes, **5 accent colors + a custom color picke
 
 ## Changelog
 
-- **2026-09-28 · v1.0 (major release)**: opacity slider + online update + lock screen polish + wide-table adaptivity
-  - **Glass opacity slider**: drag 0–100 in the top-bar color area for an instant preview, click the tick to reset; menus, buttons and accent backgrounds follow along, with separate light / dark defaults; also on the lock screen, and the setting stays on your router across devices
-  - **Online update check**: click the footer version to check and install a new release; checking / up to date / update available / failed are all clearly shown, and failures report an error instead of hanging; mobile footers show the version too, with bigger buttons
-  - **Lock screen**: mode, accent and opacity picked before signing in are offered with one click after login (30-second countdown, dismissible); the logo gets a frosted glass glow; fixed mode-switch flicker and accidental submits
-  - **Dropdowns**: refreshed glass look — width follows the longest option, menus flip up near the edge, no flash on click; clearer highlights in dark mode; previously broken dropdowns (e.g. wireless settings) work again
-  - **Notifications**: success messages (e.g. "password changed") now show as a centered glass dialog that closes after 6 seconds; buttons wrap on phones instead of overflowing
-  - **Wide tables**: when a table no longer fits the screen, action buttons stack one per line so text keeps its width — no more squeezed or clipped columns; on phones the table stays on screen with no sideways scrolling
-  - **Fixes**: the sidebar slider no longer sticks to the previous category; OpenClash no longer flashes dark on open; the selected tab uses a high-contrast color for dark mode
+- **2026-12-24 · v1.1**: collapsible sidebar + slimmer footer + UI adaptivity
+  - **Collapsible sidebar**: one click folds it into an icon rail and the content shifts left; while collapsed an icon pops its submenu on the right and a top icon opens the appearance controls; large phones get it in landscape, portrait and small screens keep the drawer; first-level items get semantic SVG icons
+  - **Slimmer footer**: the firmware string drops its long build id and the LuCI version shows only year.day so one line fits; the footer shifts left with the collapsed sidebar
+  - **UI adaptivity**: three-per-row multi-column lists, one-node-per-row Passwall list, content-sized dialogs and a proportionally scaled lock screen on narrow screens; color-coded startup actions plus table folding and row-width fixes; style updates apply immediately without clearing the cache
 
 > 📜 Full changelog (all versions since v0.1) lives in **[ChangeLogs_EN.md](ChangeLogs_EN.md)**.
 
@@ -113,10 +109,10 @@ make package/luci-theme-liquid/compile -j4 V=s
 
 > Note: `make package/<name>/compile` only really builds packages enabled (`=y`/`=m`) in `.config`; otherwise make no-ops (just prints `Entering/Leaving`), which is not a successful build.
 
-The produced `bin/packages/<arch>/base/luci-theme-liquid-0.3-r<rel>.apk` (or `.ipk`) can be installed with `apk` / `opkg`:
+The produced `bin/packages/<arch>/base/luci-theme-liquid-1.1-r<rel>.apk` (or `.ipk`) can be installed with `apk` / `opkg`:
 
 ```sh
-apk add --allow-untrusted luci-theme-liquid-0.3-r1.apk
+apk add --allow-untrusted luci-theme-liquid-1.1-r1.apk
 ```
 
 On first install the theme is registered automatically (`luci.themes.Liquid=/luci-static/liquid`); if `luci.main.mediaurlbase` is not set it is set to the theme, otherwise pick **Liquid** manually at **System → Advanced → Theme**.

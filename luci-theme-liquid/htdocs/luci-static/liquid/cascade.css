@@ -644,7 +644,8 @@ header [data-indicator][data-style="inactive"],
 	flex-wrap: nowrap;
 	width: calc(100% + 8px);
 	max-width: calc(100% + 8px);
-	margin: 0 -4px 28px;
+	/* 16 + 列表段顶部内边距12 = 原来的28 */
+	margin: 0 -4px 16px;
 	flex-shrink: 0;
 	box-sizing: border-box;
 }
@@ -807,6 +808,14 @@ header [data-indicator][data-style="inactive"],
    与颜色胶囊同源玻璃设计，但圆角矩形（10px 非胶囊），
    插在颜色胶囊下方，菜单被往下推（非悬浮）。
    放大镜/清除图标绝对定位在输入框内部（不隔离） */
+#mainmenu > .liquid-menu-search {
+	/* flex 列里取消 auto 外边距的收缩效果：拉满列宽、不被压缩；
+	   纵向间距交给列表段的顶部内边距12（0 + 12 = 原来的12） */
+	width: 100%;
+	margin: 0;
+	flex-shrink: 0;
+}
+
 .liquid-menu-search {
 	display: flex;
 	position: relative;
@@ -1175,24 +1184,6 @@ header [data-indicator][data-style="inactive"],
 .liquid-pending-toast-btn[data-action="dismiss"]:hover {
 	color: var(--text-color-high);
 }
-	min-width: 80px;
-}
-.liquid-pending-toast-btn[data-action="apply"] {
-	background: var(--accent-grad);
-	color: var(--on-primary-color, #fff);
-	box-shadow: 0 2px 8px var(--accent-glow);
-}
-.liquid-pending-toast-btn[data-action="apply"]:hover {
-	box-shadow: 0 4px 16px var(--accent-glow);
-}
-.liquid-pending-toast-btn[data-action="dismiss"] {
-	background: var(--glass-bg);
-	color: var(--text-color-medium);
-	border: 1px solid var(--glass-border);
-}
-.liquid-pending-toast-btn[data-action="dismiss"]:hover {
-	color: var(--text-color-high);
-}
 
 /* ==========================================================================
    5. Layout
@@ -1213,6 +1204,8 @@ header [data-indicator][data-style="inactive"],
 	width: 100%;
 	margin-left: 236px;
 	padding: 6px 22px 96px;
+	/* 侧栏收/展时内容区跟着平移（宽度过渡同为 .2s） */
+	transition: margin-left .2s ease;
 }
 
 #view {
@@ -1231,13 +1224,20 @@ header [data-indicator][data-style="inactive"],
 #mainmenu {
 	position: fixed;
 	top: 56px;
+	/* 通栏到底：整列玻璃（含底部收/展按钮那一行）由本元素背景统一绘制，
+	   按钮只是透明的一行、坐在同一块玻璃上 —— 深色模式下也不会与菜单
+	   出现色差。列内分两段：.liquid-menu-scroll 独立滚动，按钮行固定
+	   不滚动，二者永不重叠 */
 	bottom: 0;
 	left: 0;
 	width: 236px;
 	flex-shrink: 0;
 	height: auto;
+	display: flex;
+	flex-direction: column;
 	overflow-y: auto;
-	padding: 12px 10px 24px;
+	overflow-x: hidden;
+	padding: 12px 10px 0;
 	animation: liquid-slide-in .5s cubic-bezier(.22, .9, .3, 1);
 	background: var(--menu-bg);
 	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
@@ -1248,6 +1248,29 @@ header [data-indicator][data-style="inactive"],
 
 #mainmenu ul.mainmenu {
 	display: block;
+}
+
+/* 列内滚动段：一级菜单列表独占的滚动区域（收/展按钮在其下方、不参与
+   滚动）。负 margin-left + 同值 padding-left 把盒子左缘拉到侧栏内边缘，
+   使选中态左侧 4px 竖条（a::before left:-10px）仍落在本盒子内、不被
+   overflow 裁掉，同时列表项起始 x 与改动前完全一致 */
+.liquid-menu-scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	/* 左右各 -10px margin + 同值 padding：滚动段的裁剪边正好落在侧栏
+	   内边距的外沿（与列表独立滚动之前一致），选中项的外光晕能画进侧栏
+	   内边距、不会被竖切；列表项起始 x 与改动前相同 */
+	margin-left: -10px;
+	margin-right: -10px;
+	padding-left: 10px;
+	padding-right: 10px;
+	/* 上下内边距给首 / 末项的外光晕留出落笔处，避免被滚动区上下边缘横切；
+	   与上方控件的间距用它们的 margin 折算，视觉间距保持不变 */
+	padding-top: 12px;
+	padding-bottom: 20px;
 }
 
 #mainmenu ul.mainmenu.l1 > li > a {
@@ -1266,6 +1289,31 @@ header [data-indicator][data-style="inactive"],
 	text-decoration: none;
 	transition: background .16s ease, border-color .16s ease,
 	            box-shadow .16s ease, color .16s ease;
+}
+
+/* 一级菜单图标：内联 SVG 矢量，stroke=currentColor 继承文字色，
+   选中/悬停随主题色一起变亮 */
+#mainmenu ul.mainmenu.l1 > li > a .liquid-menu-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 17px;
+	height: 17px;
+	flex-shrink: 0;
+	opacity: .7;
+	transition: opacity .16s ease;
+}
+
+#mainmenu ul.mainmenu.l1 > li > a .liquid-menu-icon svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+#mainmenu ul.mainmenu.l1 > li > a:hover .liquid-menu-icon,
+#mainmenu ul.mainmenu.l1 > li.active > a .liquid-menu-icon,
+#mainmenu ul.mainmenu.l1 > li.selected > a .liquid-menu-icon {
+	opacity: 1;
 }
 
 /* 悬停视觉由 .liquid-menu-indicator 滑块负责；这里仅文字变色 */
@@ -1447,6 +1495,312 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 
 #mainmenu.liquid-menu-hovering .liquid-menu-indicator {
 	opacity: 1;
+}
+
+
+/* ==========================================================================
+   6b. Collapsed rail (折叠成图标竖条) & secondary popup card
+   ========================================================================== */
+
+/* 一级标题文字包在 span 里：折叠态整体隐藏，展开态参与 flex 排布，
+   超长标题省略号收尾而不是换行撑高菜单项 */
+.liquid-menu-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* 收/展按钮：侧栏列的最后一行（不是悬浮元素）——透明背景坐在侧栏
+   同一块玻璃上，不加任何分割线，靠留白与列表自然衔接；宽度随侧栏
+   自适应（展开236 / 折叠64，由负横向 margin 拉满内边距区），列表在
+   其上方独立滚动，两者永不重叠。展开态带文字（箭头朝左=收起），折
+   叠态只留箭头（转向右=展开，状态类 .is-rail 由 JS 切换） */
+.liquid-menu-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	flex-shrink: 0;
+	margin: 0 -10px;
+	width: auto;
+	height: 50px;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	color: var(--text-color-medium);
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: color .16s ease, background .16s ease;
+}
+
+/* hover 只改文字/箭头颜色，不改底色——一旦改底色，点完按钮（指针还
+   停在上面、触屏上 hover 还会粘住）那一行就会与菜单出现色差边界 */
+.liquid-menu-toggle:hover {
+	color: var(--text-color-high);
+}
+
+.liquid-menu-toggle:focus-visible {
+	outline: 2px solid var(--primary-color-high);
+	outline-offset: 1px;
+}
+
+.liquid-menu-toggle svg {
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+	transition: transform .2s ease;
+}
+
+.liquid-menu-toggle-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* 外观设置按钮：折叠态放在竖条顶部，点击把颜色区（主题色 / 自定义色 /
+   壁纸 / 搜索）以右侧浮动面板唤出；展开态由颜色区本身承担，按钮隐藏 */
+.liquid-menu-settings {
+	display: none;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	/* 宽度吃满侧栏内容宽（折叠态 64px − 右边框 1px − 左右 padding 20px
+	   = 43px）：写死 44px 会多出 1px，scrollWidth(64) > clientWidth(63)
+	   触发 overflow-x:auto，把横向滚动条画出来 */
+	width: 100%;
+	max-width: 44px;
+	box-sizing: border-box;
+	height: 36px;
+	/* 2 + 列表段顶部内边距12 = 原来的14 */
+	margin: 0 0 2px;
+	padding: 0;
+	box-sizing: border-box;
+	border: 1px solid var(--glass-border);
+	border-radius: 12px;
+	background: var(--menu-bg);
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	color: var(--text-color-medium);
+	cursor: pointer;
+	transition: color .16s ease, border-color .16s ease;
+}
+
+.liquid-menu-settings:hover {
+	color: var(--text-color-high);
+	border-color: color-mix(in srgb, var(--primary-color-high) 40%, transparent);
+}
+
+.liquid-menu-settings:focus-visible {
+	outline: 2px solid var(--primary-color-high);
+	outline-offset: 1px;
+}
+
+.liquid-menu-settings svg {
+	display: block;
+	width: 18px;
+	height: 18px;
+}
+
+/* 折叠态：侧栏收成 64px 竖条（宽度过渡沿用 #mainmenu 的 .2s）。
+   overflow-x 兜底：竖条里任何 1px 级溢出都只裁掉、不画横向滚动条 */
+#mainmenu.is-collapsed {
+	width: 64px;
+	overflow-x: hidden;
+}
+
+/* 折叠后内容区让出空间：左边距从236px收到64px，页面整体左移 */
+#mainmenu.is-collapsed ~ #maincontent {
+	margin-left: 64px;
+}
+
+.liquid-menu-toggle.is-rail svg {
+	transform: rotate(180deg);
+}
+
+.liquid-menu-toggle.is-rail .liquid-menu-toggle-label {
+	display: none;
+}
+
+/* 折叠态显示外观设置按钮 */
+#mainmenu.is-collapsed .liquid-menu-settings {
+	display: flex;
+}
+
+/* 折叠态隐藏文字、颜色区与搜索框；颜色区/搜索框的入口是设置面板，
+   面板打开时由 JS 整体搬进 body 级浮层——#mainmenu 带 overflow 裁剪，
+   fixed 子元素留在侧栏里会被裁掉，必须换到不被裁剪的容器里 */
+#mainmenu.is-collapsed > .liquid-color-switch,
+#mainmenu.is-collapsed > .liquid-menu-search,
+#mainmenu.is-collapsed .liquid-menu-label {
+	display: none;
+}
+
+/* 折叠弹出的设置面板：外层卡片就是唯一的容器，颜色区不再自带一层
+   胶囊底/边框（避免卡中套卡）；滑杆从"绝对定位悬挂在胶囊外"改为
+   换行占满整行的一行、随内容撑高——否则卡片只按按钮行算高，滑杆会
+   挂到卡片外面 */
+.liquid-pop-menu.liquid-settings-pop {
+	padding: 8px;
+}
+
+.liquid-pop-menu.liquid-settings-pop .liquid-color-switch {
+	margin: 0;
+	padding: 0;
+	height: auto;
+	background: none;
+	border: none;
+	box-shadow: none;
+	border-radius: 0;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: center;
+	gap: 4px;
+}
+
+.liquid-pop-menu.liquid-settings-pop .liquid-glass-slider-wrap {
+	position: relative;
+	top: auto;
+	left: auto;
+	right: auto;
+	flex: 0 0 100%;
+	width: 100%;
+	height: 16px;
+	margin-top: 4px;
+}
+
+/* 自定义色输入框：面板内从"绝对定位挂在下面"改为常规流一行，
+   外框（面板）随它一起撑高，否则输入框会溢出卡片 */
+.liquid-pop-menu.liquid-settings-pop .liquid-custom-pop {
+	position: static;
+	top: auto;
+	right: auto;
+	width: 100%;
+	margin-top: 6px;
+	transform-origin: top center;
+}
+
+.liquid-pop-menu.liquid-settings-pop .liquid-custom-input {
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.liquid-pop-menu.liquid-settings-pop .liquid-menu-search {
+	position: static;
+	width: auto;
+	margin: 6px 4px 2px;
+}
+
+/* 折叠弹出的设置面板不提供搜索：隐藏颜色区里的搜索按钮（展开侧栏后
+   颜色区自带搜索，折叠态由 JS 在收起时一并复位搜索框与过滤） */
+.liquid-pop-menu.liquid-settings-pop .liquid-search-btn {
+	display: none;
+}
+
+#mainmenu.is-collapsed ul.mainmenu.l1 > li > a {
+	justify-content: center;
+	gap: 0;
+	padding: 11px 0;
+}
+
+/* 折叠态隐藏右侧展开箭头与选中竖条：图标居中后没有横向余量 */
+#mainmenu.is-collapsed ul.mainmenu.l1 > li:has(> ul:not(:empty)) > a::after,
+#mainmenu.is-collapsed ul.mainmenu.l1 > li.selected > a::before {
+	display: none;
+}
+
+/* 折叠态禁止内联展开二级菜单——二级改由右侧卡片承接 */
+#mainmenu.is-collapsed li > ul.mainmenu,
+#mainmenu.is-collapsed li.active > ul.mainmenu {
+	display: none !important;
+}
+
+/* 折叠态 hover 滑块收窄到竖条内 */
+#mainmenu.is-collapsed .liquid-menu-indicator {
+	left: 6px;
+	right: 6px;
+}
+
+/* 折叠态点图标弹出的二级菜单卡片（玻璃面板，贴侧栏右缘） */
+.liquid-pop-menu {
+	position: fixed;
+	display: none;
+	z-index: 950;
+	min-width: 172px;
+	max-width: 264px;
+	box-sizing: border-box;
+	padding: 6px;
+	/* 子项多、屏幕矮：卡片限高并在内部滚动（上下各 8px，与 JS 的
+	   位置夹紧一致），否则超出视口的末项永远点不到；
+	   overscroll-behavior 阻止滚到底后把滚动链给页面/侧栏 */
+	max-height: calc(100vh - 16px);
+	/* 横屏手机带浏览器工具栏时 vh 大于实际可视高，用 dvh 兜底收一刀 */
+	max-height: calc(100dvh - 16px);
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border: 1px solid var(--glass-border);
+	border-radius: 14px;
+	background: var(--menu-bg);
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	box-shadow: var(--glass-shadow);
+	color: var(--text-color-high);
+}
+
+.liquid-pop-menu.open {
+	display: block;
+	animation: liquid-fade-in .16s ease;
+}
+
+.liquid-pop-head {
+	padding: 7px 12px 5px;
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--text-color-low);
+}
+
+.liquid-pop-menu ul.liquid-pop-list {
+	list-style: none;
+	margin: 0;
+	padding: 2px;
+}
+
+.liquid-pop-menu ul.liquid-pop-list li a {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 9px 12px;
+	border-radius: 10px;
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--text-color-high);
+	text-decoration: none;
+	transition: background .14s ease, color .14s ease;
+}
+
+.liquid-pop-menu ul.liquid-pop-list li a:hover {
+	background: var(--glass-bg-hover);
+	color: var(--primary-color-high);
+}
+
+.liquid-pop-menu ul.liquid-pop-list li a.selected,
+.liquid-pop-menu ul.liquid-pop-list li a.selected:hover {
+	background: var(--accent-glass-soft);
+	color: var(--primary-color-low);
+	font-weight: 600;
+	box-shadow: 0 2px 10px color-mix(in srgb, var(--primary-color-high) 20%, transparent),
+	            inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+:root[data-darkmode="true"] .liquid-pop-menu ul.liquid-pop-list li a.selected,
+:root[data-darkmode="true"] .liquid-pop-menu ul.liquid-pop-list li a.selected:hover {
+	color: #dcecff;
+	box-shadow: 0 2px 10px color-mix(in srgb, var(--primary-color-high) 32%, transparent),
+	            inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 
@@ -1781,6 +2135,15 @@ body:not(.liquid-login) p.luci {
 	border-top: 1px solid var(--glass-border-dark);
 	box-shadow: 0 -1px 0 var(--glass-inset), 0 -6px 24px rgba(0, 0, 0, 0.06);
 	z-index: 700;
+	/* 与侧栏收/展同速：页脚左缘跟着侧栏宽度平移 */
+	transition: left .2s ease;
+}
+
+/* 侧栏折叠后页脚左缘跟着收到 64px，宽度补满侧栏让出的空间。
+   页脚是 body 的子元素、与 #mainmenu 不同级，用 :has 取侧栏状态；
+   抽屉态（窄屏）由 JS 摘掉 is-collapsed 类，移动端 left:0 不受影响 */
+body:not(.liquid-login):has(#mainmenu.is-collapsed) p.luci {
+	left: 64px;
 }
 
 body:not(.liquid-login) p.luci a {
@@ -4301,7 +4664,11 @@ pre {
    20. Responsive
    ========================================================================== */
 
-@media screen and (max-width: 854px) {
+/* 抽屉布局（移动端）判定：窄屏任意朝向 ≤667px，或竖屏 ≤854px。
+   横屏 668–854 的大屏手机 / 横放的小窗口走桌面固定侧栏（可折叠）。
+   ⚠ 与 menu-liquid.js、main.js 里的 LIQUID_DRAWER_MQ 是同一条查询，
+   三处必须同步修改（JS 用 matchMedia 引用同一字符串，避免判定漂移） */
+@media screen and (max-width: 667px), screen and (max-width: 854px) and (orientation: portrait) {
 
 	/* 移动端：弹出窗口（modal）宽 95%（80% 会把内容挤太小）；
 	   左右内边距收到 2px，让第一层卡片也按 2px 缩进（与嵌套每层一致） */
@@ -4498,11 +4865,48 @@ pre {
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		box-shadow: none;
+		/* 抽屉态没有收/展按钮行，列表后补回底部留白 */
+		padding-bottom: 24px;
 	}
 
 	#mainmenu.active {
 		transform: translateX(0);
 		box-shadow: 0 14px 50px rgba(0, 0, 0, 0.35);
+	}
+
+	/* 抽屉态由侧栏整体滚动，列内滚动段不再自成滚动区 */
+	.liquid-menu-scroll {
+		flex: none;
+		overflow: visible;
+	}
+
+	/* 折叠竖条只在桌面侧栏生效：窄屏抽屉恒为展开宽度、收/展按钮隐藏。
+	   JS 在 resize 到 ≤854px 时也会摘掉 is-collapsed，这里是兜底 */
+	.liquid-menu-toggle {
+		display: none;
+	}
+
+	#mainmenu.is-collapsed {
+		width: 264px;
+	}
+
+	#mainmenu.is-collapsed .liquid-menu-label {
+		display: inline;
+	}
+
+	#mainmenu.is-collapsed ul.mainmenu.l1 > li > a {
+		justify-content: flex-start;
+		gap: 10px;
+		padding: 10px 14px;
+	}
+
+	#mainmenu.is-collapsed li > ul.mainmenu,
+	#mainmenu.is-collapsed li.active > ul.mainmenu {
+		display: block !important;
+	}
+
+	#mainmenu.is-collapsed ~ #maincontent {
+		margin-left: 0;
 	}
 
 	#maincontent {
