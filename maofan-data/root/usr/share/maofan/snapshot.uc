@@ -349,6 +349,45 @@ function radio_sort_tier(r) {
 	return 0;
 }
 
+function iface_is_up(devname) {
+	if (type(devname) != 'string' || !match(devname, /^[A-Za-z0-9_.-]{1,32}$/))
+		return true;
+	let raw = fs.readfile('/sys/class/net/' + devname + '/flags');
+	if (raw == null)
+		return true;
+	let t = lc(trim(raw));
+	if (substr(t, 0, 2) == '0x')
+		t = substr(t, 2);
+	if (!length(t) || !match(t, /^[0-9a-f]+$/))
+		return true;
+	let last = ord(t, length(t) - 1);
+	let nib = last >= 97 ? (last - 87) : (last - 48);
+	return (nib & 1) != 0;
+}
+
+let wifi_dev_disabled = {};
+let wifi_dev_htmode = {};
+let wifi_iface_disabled = {};
+let wifi_iface_dev = {};
+cfg.foreach('wireless', 'wifi-device', (s) => {
+	let name = s['.name'];
+	if (!name)
+		return;
+	if (s.disabled == '1')
+		wifi_dev_disabled[name] = true;
+	if (type(s.htmode) == 'string' && length(trim(s.htmode)))
+		wifi_dev_htmode[name] = trim(s.htmode);
+});
+cfg.foreach('wireless', 'wifi-iface', (s) => {
+	let ifn = type(s.ifname) == 'string' ? trim(s.ifname) : '';
+	if (!length(ifn))
+		return;
+	if (type(s.device) == 'string' && length(s.device))
+		wifi_iface_dev[ifn] = s.device;
+	if (s.disabled == '1' || (s.device && wifi_dev_disabled[s.device]))
+		wifi_iface_disabled[ifn] = true;
+});
+
 let wifi_query_mode = lc(trim('' + (cfg.get('maofan', 'main', 'wifi_query') ?? 'auto')));
 let wifi_res = query_wireless(call, wifi_query_mode);
 let wireless = {};
@@ -357,11 +396,27 @@ for (let entry in (wifi_res.list ?? [])) {
 	let radio = entry.device;
 	let rinfo = entry.info ?? {};
 	let assoc = entry.assoc ?? [];
+	// Skip pre-created VAP interfaces that are disabled in UCI or administratively DOWN (e.g. MTK mt_wifi)
+	if (!length(assoc) && (wifi_iface_disabled[radio] || !iface_is_up(radio)))
+		continue;
 	let freq = rinfo.frequency ?? 0;
 	let band = freq >= 5900 ? '6 GHz' : (freq >= 5000 ? '5 GHz' : '2.4 GHz');
 	let ssid_l = lc(rinfo.ssid ?? '');
 	let dev_l = lc(radio ?? '');
 	let is_bh = match(ssid_l, /^(bh[-_]|backhaul)/) != null || match(dev_l, /(^|[-_])(bh|backhaul|mesh)/) != null;
+	let htmode = rinfo.htmode ?? null;
+	let uci_dev = wifi_iface_dev[radio];
+	let uci_ht = uci_dev ? wifi_dev_htmode[uci_dev] : null;
+	// MTK closed-source mt_wifi (ra*/rai*/rax*) reports EHT radios as HE<width> in iwinfo;
+	// preserve the runtime operating width (e.g. HE80 -> EHT80) so DFS downgrades remain visible.
+	if (uci_ht && substr(uc(uci_ht), 0, 3) == 'EHT' && match(dev_l, /^(ra|rai|rax)\d+$/)) {
+		let cur_ht = htmode ? uc('' + htmode) : '';
+		let hm = match(cur_ht, /^HE(\d+)$/);
+		if (hm)
+			htmode = 'EHT' + hm[1];
+		else if (!length(cur_ht))
+			htmode = uc(uci_ht);
+	}
 	if (rinfo.mode == 'Master' && type(rinfo.ssid) == 'string' && length(rinfo.ssid)) {
 		push(radios, {
 			device: radio,
@@ -369,29 +424,31 @@ for (let entry in (wifi_res.list ?? [])) {
 			band: band,
 			channel: rinfo.channel ?? null,
 			frequency: rinfo.frequency ?? null,
-			htmode: rinfo.htmode ?? null,
+			htmode: htmode,
 			encryption: format_wifi_encryption(rinfo.encryption),
 			clients: length(assoc),
 			is_backhaul: is_bh
 		});
 	}
-	for (let station in assoc) {
-		if (station.mac) {
-			let rx_rate = station.rx?.rate ? int(station.rx.rate / 100.0 + 0.5) / 10.0 : null;
-			let tx_rate = station.tx?.rate ? int(station.tx.rate / 100.0 + 0.5) / 10.0 : null;
-			wireless[lc(station.mac)] = {
-				device: radio,
-				ssid: rinfo.ssid ?? null,
-				band: band,
-				signal: station.signal,
-				noise: station.noise,
-				connected_time: station.connected_time,
-				wifi_gen: detect_wifi_gen(station),
-				mhz: station.rx?.mhz ?? station.tx?.mhz ?? null,
-				nss: station.rx?.nss ?? station.tx?.nss ?? null,
-				rx_rate: rx_rate,
-				tx_rate: tx_rate
-			};
+	if (rinfo.mode == 'Master' && !match(dev_l, /^(apcli|sta|wds)/)) {
+		for (let station in assoc) {
+			if (station.mac) {
+				let rx_rate = station.rx?.rate ? int(station.rx.rate / 100.0 + 0.5) / 10.0 : null;
+				let tx_rate = station.tx?.rate ? int(station.tx.rate / 100.0 + 0.5) / 10.0 : null;
+				wireless[lc(station.mac)] = {
+					device: radio,
+					ssid: rinfo.ssid ?? null,
+					band: band,
+					signal: station.signal,
+					noise: station.noise,
+					connected_time: station.connected_time,
+					wifi_gen: detect_wifi_gen(station),
+					mhz: station.rx?.mhz ?? station.tx?.mhz ?? null,
+					nss: station.rx?.nss ?? station.tx?.nss ?? null,
+					rx_rate: rx_rate,
+					tx_rate: tx_rate
+				};
+			}
 		}
 	}
 }
@@ -405,7 +462,9 @@ sort(radios, (a, b) => {
 	return (a.ssid ?? '') < (b.ssid ?? '') ? -1 : ((a.ssid ?? '') > (b.ssid ?? '') ? 1 : 0);
 });
 
-// Wi-Fi temperature (open-source mac80211/hwmon + MTK closed-source iwpriv fallback)
+let self_pid = fs.readlink('/proc/self') ?? ('' + now);
+
+// Wi-Fi temperature (open-source mac80211/hwmon + MTK closed-source mwctl/iwpriv fallback)
 let wifi_temps = [];
 for (let h in (fs.glob('/sys/class/ieee80211/phy*/device/hwmon/hwmon*/temp1_input') ?? [])) {
 	let t = num(h);
@@ -423,21 +482,40 @@ if (!length(wifi_temps)) {
 	}
 }
 if (!length(wifi_temps) && length(radios)) {
+	let mwctl = fs.access('/usr/sbin/mwctl') ? '/usr/sbin/mwctl' : (fs.access('/sbin/mwctl') ? '/sbin/mwctl' : null);
 	let iwpriv = fs.access('/usr/sbin/iwpriv') ? '/usr/sbin/iwpriv' : (fs.access('/sbin/iwpriv') ? '/sbin/iwpriv' : null);
-	if (iwpriv) {
-		let seen_bands = {};
-		for (let r in radios) {
-			if (!match(r.device, /^[A-Za-z0-9_.-]{1,24}$/) || seen_bands[r.band])
-				continue;
-			let out = command(iwpriv + ' ' + r.device + ' stat 2>/dev/null');
-			let m = match(out, /CurrentTemperature\s*=\s*(-?\d+)/);
-			if (m) {
-				let tv = +m[1];
-				if (tv > 0 && tv < 150) {
-					push(wifi_temps, { band: r.band, temp: tv });
-					seen_bands[r.band] = true;
+	if (mwctl || iwpriv) {
+		const WIFI_TEMP_CACHE = '/tmp/maofan-wifi-temp.json';
+		let wt_stat = fs.stat(WIFI_TEMP_CACHE);
+		let wt_cached = (wt_stat && (now - (wt_stat.mtime ?? 0)) <= 15) ? parse(fs.readfile(WIFI_TEMP_CACHE) ?? '') : null;
+		if (type(wt_cached?.temps) == 'array') {
+			wifi_temps = wt_cached.temps;
+		} else {
+			let tools = [];
+			if (mwctl) push(tools, mwctl);
+			if (iwpriv) push(tools, iwpriv);
+			let seen_bands = {};
+			for (let r in radios) {
+				if (!match(r.device, /^[A-Za-z0-9_.-]{1,24}$/) || seen_bands[r.band])
+					continue;
+				for (let tool in tools) {
+					let out = command(tool + ' ' + r.device + ' stat 2>/dev/null');
+					let m = match(out, /CurrentTemperature\s*=\s*(-?\d+)/);
+					if (m) {
+						let tv = +m[1];
+						if (tv > 0 && tv < 150) {
+							push(wifi_temps, { band: r.band, temp: tv });
+							seen_bands[r.band] = true;
+							break;
+						}
+					}
 				}
 			}
+			let wt_tmp = WIFI_TEMP_CACHE + '.' + self_pid;
+			if (fs.writefile(wt_tmp, sprintf('%J', { temps: wifi_temps })))
+				fs.rename(wt_tmp, WIFI_TEMP_CACHE);
+			else
+				try { fs.unlink(wt_tmp); } catch (e) {}
 		}
 	}
 }
@@ -469,7 +547,10 @@ function collect_features() {
 		}
 	});
 	let hnat_hook = lc(trim(fs.readfile('/sys/kernel/debug/hnat/hook_toggle') ?? ''));
-	let mtk_hnat_on = (hnat_hook == 'enabled') || (ta_fp == 'mediatek_hnat' && ta_mh_eth && hnat_hook != 'disabled');
+	let mtkhnat_cfg = lc(trim('' + (cfg.get('mtkhnat', 'global', 'enable') ?? cfg.get('mtkhnat', 'global', 'enabled') ?? '')));
+	let mtkhnat_present = !!(fs.access('/sys/module/mtkhnat') || fs.access('/sys/kernel/debug/hnat'));
+	let mtkhnat_uci_on = (mtkhnat_cfg == '1' && mtkhnat_present && hnat_hook != 'disabled');
+	let mtk_hnat_on = (hnat_hook == 'enabled') || mtkhnat_uci_on || (ta_fp == 'mediatek_hnat' && ta_mh_eth && hnat_hook != 'disabled');
 	let ta_other_hnat = (ta_fp != 'mediatek_hnat' && index(ta_fp, 'hnat') >= 0);
 	// Qualcomm IPQ NSS/PPE/ECM hardware acceleration (#54)
 	let ecm_loaded = !!fs.access('/sys/module/ecm');
@@ -483,7 +564,7 @@ function collect_features() {
 	let ecm_sfe_on = ecm_loaded && !ecm_stopped && !nss_hw_present;
 
 	let offload;
-	if (hnat_hook == 'enabled')
+	if (hnat_hook == 'enabled' || mtkhnat_uci_on)
 		offload = { enabled: true, mode: 'hw', label: '硬件加速' };
 	else if (nss_on)
 		offload = { enabled: true, mode: 'hw', label: 'NSS 硬件加速' };
@@ -513,9 +594,16 @@ function collect_features() {
 	});
 	let flowcone_on = flowcone_cfg_on && (fs.access('/var/run/flowcone.dev') || fs.access('/tmp/run/flowcone.dev'));
 
+	// Detect standalone fullconenat package (e.g. GL.iNet /etc/config/fullconenat)
+	let gl_fc = false;
+	cfg.foreach('fullconenat', null, (s) => {
+		if (s.enable == '1' || s.enabled == '1')
+			gl_fc = true;
+	});
+
 	// When TurboACC explicitly configures fullcone, follow it instead of stale firewall.@defaults[0].fullcone
 	let fullcone = {
-		enabled: flowcone_on || (ta_has_fc ? ta_fc : fw_fc),
+		enabled: flowcone_on || gl_fc || (ta_has_fc ? ta_fc : fw_fc),
 		label: flowcone_on ? 'FlowCone' : 'FullCone NAT',
 		provider: flowcone_on ? 'flowcone' : null
 	};
@@ -527,7 +615,6 @@ let features = collect_features();
 // Fast per-IP active connection counter with 9s atomic cache (#52)
 // + HW_OFFLOAD detection. Avoids per-line regex/IPv6 canonicalization on low-spec routers.
 const CT_SCAN_CACHE = '/tmp/maofan-ct-scan.json';
-let self_pid = fs.readlink('/proc/self') ?? ('' + now);
 let conn_by_ip = {};
 let has_hw_offload_flows = false;
 let ct_cache_stat = fs.stat(CT_SCAN_CACHE);
@@ -972,16 +1059,37 @@ function collect_ports(wans, lan_status, uplink_role, pon_status) {
 	});
 
 	let max_lan_num = 0;
+	let used_port_labels = {};
 	for (let devname in dsa_lans) {
 		let m = match(devname, /^lan(\d+)$/);
 		let label = m ? ('LAN' + m[1]) : ('LAN (' + devname + ')');
 		if (m && +m[1] > max_lan_num)
 			max_lan_num = +m[1];
+		used_port_labels[uc(label)] = true;
 		push(ports, read_netdev_port(devname, label, 'lan', 'rj45'));
 	}
 
 	// 3. External swconfig switch ports (e.g. switch0 ports 1..5)
 	if (type(board_cfg?.switch) == 'object' && fs.access('/sbin/swconfig')) {
+		let gsw_silk_map = {};
+		let gsw_order_idx = 0;
+		if (fs.access('/etc/config/eth_ports_config_map')) {
+			cfg.foreach('eth_ports_config_map', 'port', (s) => {
+				if (lc(trim('' + (s.type ?? ''))) != 'gsw')
+					return;
+				let sw_name = trim('' + (s.switch ?? ''));
+				let pstr = trim('' + (s.port ?? ''));
+				let silk = trim('' + (s.silk ?? ''));
+				if (!length(sw_name) || !match(pstr, /^\d+$/) || !length(silk))
+					return;
+				gsw_silk_map[sw_name + ':' + (+pstr)] = {
+					silk: silk,
+					mode: lc(trim('' + (s.mode ?? ''))),
+					order: gsw_order_idx++
+				};
+				used_port_labels[uc(silk)] = true;
+			});
+		}
 		for (let sw, swcfg in board_cfg.switch) {
 			let links = read_switch_links(sw);
 			let mask = sfp_masks[sw] ?? 0;
@@ -991,12 +1099,36 @@ function collect_ports(wans, lan_status, uplink_role, pon_status) {
 					continue;
 				push(sw_ports, p);
 			}
-			sort(sw_ports, (a, b) => (+a.num) - (+b.num));
+			sort(sw_ports, (a, b) => {
+				let sa = gsw_silk_map[sw + ':' + (+a.num)];
+				let sb = gsw_silk_map[sw + ':' + (+b.num)];
+				if (sa && sb)
+					return sa.order - sb.order;
+				if (sa && !sb)
+					return -1;
+				if (!sa && sb)
+					return 1;
+				return (+a.num) - (+b.num);
+			});
 			for (let p in sw_ports) {
 				let pnum = +p.num;
 				let is_sfp = (mask & (1 << pnum)) != 0;
-				let role = p.role == 'wan' ? 'wan' : 'lan';
-				let label = is_sfp ? 'SFP+' : (role == 'wan' ? 'WAN' : ('LAN' + (++max_lan_num)));
+				let sm = gsw_silk_map[sw + ':' + pnum];
+				let role = (sm && (sm.mode == 'wan' || sm.mode == 'lan')) ? sm.mode : (p.role == 'wan' ? 'wan' : 'lan');
+				let label;
+				if (is_sfp) {
+					label = 'SFP+';
+				} else if (sm) {
+					label = sm.silk;
+				} else if (role == 'wan') {
+					label = 'WAN';
+				} else {
+					max_lan_num++;
+					while (used_port_labels['LAN' + max_lan_num])
+						max_lan_num++;
+					label = 'LAN' + max_lan_num;
+					used_port_labels[label] = true;
+				}
 				let st = links[pnum] ?? { up: false, speed: null, duplex: null };
 				push(ports, {
 					name: sw + ':p' + pnum,
