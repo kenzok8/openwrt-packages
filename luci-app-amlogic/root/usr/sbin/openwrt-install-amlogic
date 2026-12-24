@@ -296,6 +296,12 @@ elif [[ "${AMLOGIC_SOC}" == "s912" || "${AMLOGIC_SOC}" == "s905d" ]]; then
     BLANK2="220"
     BLANK3="0"
     BLANK4="0"
+elif [[ "${AMLOGIC_SOC}" == "s922x" ]]; then
+    BOOT="512"
+    BLANK1="68"
+    BLANK2="956"
+    BLANK3="0"
+    BLANK4="0"
 elif [[ "${AMLOGIC_SOC}" == "s905x" ]]; then
     BOOT="160"
     BLANK1="700"
