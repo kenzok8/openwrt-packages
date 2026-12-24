@@ -6,11 +6,11 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=ddns-go
-PKG_VERSION:=6.18.3
+PKG_VERSION:=6.18.4
 PKG_RELEASE:=1
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/jeessy2/ddns-go/tar.gz/v$(PKG_VERSION)?
-PKG_HASH:=3c5fbf0470ffb38f8503a955a1bb7f656cacb701ba9114f9e1e7d6a568e3095d
+PKG_HASH:=3046555999762598b722eaeb6f57e5f0b0e82d90af48bb05c354b514e174be44
 
 PKG_LICENSE_FILES:=LICENSE
 PKG_MAINTAINER:=Tianling Shen <cnsztl@immortalwrt.org>
