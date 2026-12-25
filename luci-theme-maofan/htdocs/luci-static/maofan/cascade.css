@@ -813,11 +813,22 @@ body > footer a:hover {
 }
 
 .cbi-section-create {
-	margin-top: 12px;
+	margin: 12px 0 0;
+	padding: 0;
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	flex-wrap: wrap;
+}
+
+/* Prevent bootstrap.css flex: 1 1 auto from stretching standalone Add buttons full-width (#98) */
+.cbi-section-create > * {
+	margin: 0;
+	flex: 0 0 auto;
+}
+
+.cbi-section-create > .cbi-section-create-name {
+	flex: 0 1 240px;
 }
 
 /* Modern Pill Segmented Tabs (matching dashboard style) */
@@ -1545,6 +1556,55 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 	color: var(--mf-ink);
 }
 
+/* Keep native LuCI modal action buttons grouped neatly on the bottom-right (#98) */
+.modal > .button-row {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.modal > .button-row > button:first-of-type,
+.modal > .button-row > button:not(:last-of-type) {
+	margin-right: 0;
+}
+
+/* Clean spacing for grouped native LuCI controls: localtime, opkg/apk, password reveal (#95, PR #49) */
+.control-group {
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.control-group > input + :not(input):not(select),
+.control-group > select + :not(input):not(select) {
+	margin-left: 0;
+	border-radius: 9px;
+	padding: 5px 13px;
+}
+
+.cbi-value-field > input + br + .control-group {
+	margin-top: 8px;
+}
+
+.controls > * > label + div:not(.cbi-progressbar) {
+	margin-top: 8px;
+}
+
+.cbi-dynlist > .add-item {
+	align-items: center;
+	gap: 6px;
+}
+
+.cbi-dynlist > .add-item > .cbi-button-add,
+.cbi-dynlist > .item::after {
+	align-content: center;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+}
+
 .cbi-progressbar {
 	position: relative;
 	height: 12px;
@@ -1712,6 +1772,24 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
 	}
+	/* Keep CBI table inputs readable on narrow screens (e.g. PassWall subscribe table #68) */
+	.table .td.cbi-value-field {
+		width: auto;
+	}
+	.table .td.cbi-value-field input[type="text"],
+	.table .td.cbi-value-field input[type="password"],
+	.table .td.cbi-value-field input[type="search"],
+	.table .td.cbi-value-field select,
+	.table .td.cbi-value-field .cbi-select,
+	.table .td.cbi-value-field .cbi-dropdown:not(.btn):not(.cbi-button) {
+		min-width: 132px;
+	}
+	.table .td.cbi-value-field input[type="number"] {
+		min-width: 76px;
+	}
+	.table .td.cbi-value-field textarea {
+		min-width: 168px;
+	}
 	ul.tabs,
 	ul.cbi-tabmenu {
 		display: flex;
@@ -1753,17 +1831,17 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 		text-align: left;
 		padding-top: 0;
 	}
-	.cbi-value-field {
+	.cbi-value > .cbi-value-field {
 		margin-left: 0;
 		width: 100%;
 	}
-	.cbi-value-field input[type="text"],
-	.cbi-value-field input[type="password"],
-	.cbi-value-field input[type="number"],
-	.cbi-value-field input[type="search"],
-	.cbi-value-field select,
-	.cbi-value-field .cbi-select,
-	.cbi-value-field .cbi-dropdown:not(.btn):not(.cbi-button) {
+	.cbi-value > .cbi-value-field input[type="text"],
+	.cbi-value > .cbi-value-field input[type="password"],
+	.cbi-value > .cbi-value-field input[type="number"],
+	.cbi-value > .cbi-value-field input[type="search"],
+	.cbi-value > .cbi-value-field select,
+	.cbi-value > .cbi-value-field .cbi-select,
+	.cbi-value > .cbi-value-field .cbi-dropdown:not(.btn):not(.cbi-button) {
 		width: 100%;
 	}
 	.modal {

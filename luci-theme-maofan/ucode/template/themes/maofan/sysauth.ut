@@ -61,6 +61,11 @@
 		p => (p > 0 && p <= 65535)
 	));
 
+	const req_path = join('/', ctx.request_path ?? []);
+	const has_maofan_dash = fs.access('/usr/share/luci/menu.d/zzz-luci-app-maofan.json');
+	const is_default_landing = (req_path == '' || req_path == 'admin' || req_path == 'admin/quickstart' || req_path == 'admin/quickstart/');
+	const login_action = (has_maofan_dash && is_default_landing) ? dispatcher.build_url('admin/dashboard') : null;
+
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
 <!DOCTYPE html>
@@ -79,7 +84,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="{{ media }}/login.css?v=1.3.3-1">
+		<link rel="stylesheet" href="{{ media }}/login.css?v=1.3.4-1">
 	</head>
 	<body class="mf-login-body" data-gradient="0">
 		<div class="mf-login-bg" aria-hidden="true">
@@ -122,7 +127,7 @@
 					</div>
 				{% endif %}
 
-				<form class="mf-login-form" method="post" autocomplete="on">
+				<form class="mf-login-form" method="post"{% if (login_action): %} action="{{ entityencode(login_action, true) }}"{% endif %} autocomplete="on">
 					<div class="mf-field">
 						<label class="mf-field-label" for="luci_username">{{ _('Username') }}</label>
 						<div class="mf-input-box">
@@ -171,7 +176,21 @@
 				var layerA = document.getElementById('mf-photo-a');
 				var layerB = document.getElementById('mf-photo-b');
 
-				function applyMode(dark) {
+				var sysDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+				function getSysDark() {
+					if (!window.matchMedia) return false;
+					try { return !!window.matchMedia('(prefers-color-scheme: dark)').matches; }
+					catch (e) { return !!(sysDarkQuery && sysDarkQuery.matches); }
+				}
+				function normalizeMode(m) {
+					return (m === 'light' || m === 'dark') ? m : 'auto';
+				}
+				var curMode = 'auto';
+				try { curMode = normalizeMode(localStorage.getItem('maofan-mode')); } catch (e) {}
+
+				function applyMode(mode) {
+					curMode = normalizeMode(mode);
+					var dark = curMode === 'dark' ? true : (curMode === 'light' ? false : getSysDark());
 					root.setAttribute('data-darkmode', String(dark));
 					if (!modeWrap) return;
 					var lBtn = modeWrap.querySelector('[data-mode="light"]');
@@ -180,14 +199,32 @@
 					if (dBtn) dBtn.classList.toggle('is-active', dark);
 				}
 
-				applyMode(root.getAttribute('data-darkmode') === 'true');
+				applyMode(curMode);
+
+				if (sysDarkQuery) {
+					var onSysChange = function() {
+						if (curMode === 'auto') applyMode('auto');
+					};
+					if (sysDarkQuery.addEventListener)
+						sysDarkQuery.addEventListener('change', onSysChange);
+					else if (sysDarkQuery.addListener)
+						sysDarkQuery.addListener(onSysChange);
+					document.addEventListener('visibilitychange', function() {
+						if (!document.hidden) onSysChange();
+					});
+					window.addEventListener('focus', onSysChange);
+				}
 
 				if (modeWrap) {
 					modeWrap.addEventListener('click', function(ev) {
 						var btn = ev.target.closest('[data-mode]');
-						var nextDark = btn ? btn.getAttribute('data-mode') === 'dark' : root.getAttribute('data-darkmode') !== 'true';
-						applyMode(nextDark);
-						try { localStorage.setItem('maofan-mode', nextDark ? 'dark' : 'light'); } catch (e) {}
+						var wantDark = btn ? btn.getAttribute('data-mode') === 'dark' : root.getAttribute('data-darkmode') !== 'true';
+						var nextMode = (wantDark === getSysDark()) ? 'auto' : (wantDark ? 'dark' : 'light');
+						applyMode(nextMode);
+						try {
+							if (nextMode === 'auto') localStorage.removeItem('maofan-mode');
+							else localStorage.setItem('maofan-mode', nextMode);
+						} catch (e) {}
 					});
 				}
 

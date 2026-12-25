@@ -14,6 +14,9 @@
 	const brand_title = striptags((type(custom_brand) == 'string' && length(trim(custom_brand))) ? trim(custom_brand) : (version.distname ?? 'OpenWrt'));
 	const nav_layout = lc(trim('' + (uci.get('maofan', 'main', 'nav_layout') ?? 'side'))) == 'top' ? 'top' : 'side';
 	const fw_version = striptags(boardinfo.release?.version ? `${boardinfo.release.version}${boardinfo.release.revision ? ' · ' + boardinfo.release.revision : ''}` : `${version.distversion ?? ''} ${version.distrevision ?? ''}`);
+	const req_path = join('/', ctx.request_path ?? []);
+	const is_istore_quickstart = (req_path == 'admin/quickstart' || req_path == 'admin/quickstart/') && !!dispatcher.lookup('admin/dashboard');
+	const dashboard_url = dispatcher.build_url('admin/dashboard');
 
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
@@ -23,6 +26,19 @@
 	<head>
 		<meta charset="utf-8">
 		<title>{{ striptags(`${boardinfo.hostname ?? '?'}${node ? ` - ${node.title}` : ''}`) }} - LuCI</title>
+		{% if (is_istore_quickstart): %}
+			<script>
+				(function() {
+					try {
+						var navEntry = (window.performance && performance.getEntriesByType) ? performance.getEntriesByType('navigation')[0] : null;
+						var isReload = navEntry && navEntry.type === 'reload';
+						var fromAdmin = document.referrer && document.referrer.indexOf('/cgi-bin/luci/admin/') !== -1;
+						if (!isReload && !fromAdmin)
+							window.location.replace({{ replace(sprintf('%J', dashboard_url), /</g, '\\u003c') }});
+					} catch (e) {}
+				})();
+			</script>
+		{% endif %}
 		{% if (!darkpref): %}
 			<script>
 				var mediaQuery = window.matchMedia('(prefers-color-scheme: dark)'),
@@ -45,7 +61,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="{{ media }}/cascade.css?v=1.3.3-1">
+		<link rel="stylesheet" href="{{ media }}/cascade.css?v=1.3.4-1">
 		
 		<link rel="icon" href="{{ media }}/cat-logo.svg" type="image/svg+xml">
 		{% if (node?.css): %}

@@ -2,7 +2,7 @@
 	'use strict';
 
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.3.3';
+	var THEME_VER = '1.3.4';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -19,7 +19,13 @@
 	var sysDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 	function getSysDark() {
-		return !!(sysDarkQuery && sysDarkQuery.matches);
+		if (!window.matchMedia)
+			return false;
+		try {
+			return !!window.matchMedia('(prefers-color-scheme: dark)').matches;
+		} catch (e) {
+			return !!(sysDarkQuery && sysDarkQuery.matches);
+		}
 	}
 
 	function normalizeMode(m) {
@@ -65,6 +71,12 @@
 			sysDarkQuery.addEventListener('change', onSysChange);
 		else if (sysDarkQuery.addListener)
 			sysDarkQuery.addListener(onSysChange);
+		// Safari / older macOS may skip matchMedia change while a tab is suspended (#53)
+		document.addEventListener('visibilitychange', function() {
+			if (!document.hidden)
+				onSysChange();
+		});
+		window.addEventListener('focus', onSysChange);
 	}
 
 	function isTopNav() {
