@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.3';
+var VERSION = '1.3.4';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -2819,11 +2819,17 @@ function mount(root, api) {
 		var tx = core.delta(s.counters && s.counters.tx, prev && prev.counters && prev.counters.tx, dt);
 
 		var pointTime = s.time;
-		if (rx == null && s.latest_rate && s.latest_rate.rx != null) {
-			rx = s.latest_rate.rx;
-			tx = s.latest_rate.tx;
-			if (s.latest_rate.time)
-				pointTime = s.latest_rate.time;
+		// Prefer the collector's reconciled deltas while its current sample is fresh.
+		// Raw counters can refer to different underlying devices across snapshots.
+		var point = s.latest_rate;
+		var collector = s.collector;
+		if (collector && collector.running && point &&
+		    Number.isFinite(point.rx) && Number.isFinite(point.tx) &&
+		    Number.isFinite(point.time) && point.time === collector.updated &&
+		    point.time <= s.time && s.time - point.time <= 2 * (collector.interval || 3)) {
+			rx = point.rx;
+			tx = point.tx;
+			pointTime = point.time;
 		}
 
 		if (rx != null || !samples.length)
