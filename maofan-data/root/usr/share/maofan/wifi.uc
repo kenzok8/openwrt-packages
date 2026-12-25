@@ -156,6 +156,30 @@ function parse_cli_assoclist(text) {
 	return stations;
 }
 
+function parse_hex_flags(s) {
+	if (type(s) != 'string')
+		return null;
+	let t = lc(trim(s));
+	if (substr(t, 0, 2) == '0x')
+		t = substr(t, 2);
+	if (!length(t) || !match(t, /^[0-9a-f]+$/))
+		return null;
+	let v = 0;
+	for (let i = 0; i < length(t); i++) {
+		let c = ord(t, i);
+		v = v * 16 + (c >= 97 ? (c - 87) : (c - 48));
+	}
+	return v;
+}
+
+function is_netdev_up(dev) {
+	let raw = fs.readfile('/sys/class/net/' + dev + '/flags');
+	if (raw == null)
+		return true; // Unknown/unavailable sysfs flags: keep original query behavior
+	let fv = parse_hex_flags(raw);
+	return fv == null ? true : ((fv & 1) != 0);
+}
+
 function query_wireless(call_fn, cfg_mode) {
 	let mode = lc(trim('' + (cfg_mode ?? 'auto')));
 	if (mode != 'cli' && mode != 'ubus')
@@ -185,6 +209,10 @@ function query_wireless(call_fn, cfg_mode) {
 	for (let dev in devices) {
 		if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_.:-]{1,32}$/))
 			continue;
+		// Skip administratively down wireless interfaces (e.g. idle mtwifi ra1-3/apcli0)
+		// to prevent kernel rt28xx_ap_ioctl() interface-is-down log spam (#47).
+		if (!is_netdev_up(dev))
+			continue;
 		let info = {};
 		let assoc = [];
 		if (use_cli && bin) {
@@ -199,4 +227,4 @@ function query_wireless(call_fn, cfg_mode) {
 	return { mode: use_cli ? 'cli' : 'ubus', list: out };
 }
 
-export { has_mld_interfaces, parse_cli_devices, parse_cli_info, parse_cli_assoclist, query_wireless };
+export { has_mld_interfaces, parse_hex_flags, is_netdev_up, parse_cli_devices, parse_cli_info, parse_cli_assoclist, query_wireless };

@@ -32,7 +32,7 @@ function round_n(v, digits) {
 function find_pon_device() {
 	for (let p in (fs.glob('/sys/class/net/pon*') ?? [])) {
 		let name = split(p, '/')[4];
-		if (type(name) == 'string' && match(name, /^pon[0-9]+$/))
+		if (type(name) == 'string' && match(name, /^pon[0-9]*$/))
 			return name;
 	}
 	return null;
@@ -41,6 +41,8 @@ function find_pon_device() {
 function find_ponctl_bin() {
 	if (fs.access('/usr/sbin/ponctl', 'x')) return '/usr/sbin/ponctl';
 	if (fs.access('/usr/bin/ponctl', 'x')) return '/usr/bin/ponctl';
+	if (fs.access('/usr/sbin/zte-ponctl', 'x')) return '/usr/sbin/zte-ponctl';
+	if (fs.access('/usr/bin/zte-ponctl', 'x')) return '/usr/bin/zte-ponctl';
 	return null;
 }
 
@@ -118,10 +120,15 @@ function collect_pon_status(now, self_pid) {
 	}
 
 	let bin = find_ponctl_bin();
+	let is_zte = bin && index(bin, 'zte-ponctl') >= 0;
 	let data = null;
 	if (bin) {
-		let raw = run_cmd(bin + ' --device ' + pon_dev + ' status --json 2>/dev/null');
+		let raw = '';
+		if (is_zte)
+			raw = run_cmd(bin + ' status-json 2>/dev/null');
 		if (!length(trim(raw)))
+			raw = run_cmd(bin + (is_zte ? ' status --json' : ' --device ' + pon_dev + ' status --json') + ' 2>/dev/null');
+		if (!is_zte && !length(trim(raw)))
 			raw = run_cmd(bin + ' status --json 2>/dev/null');
 		if (length(trim(raw))) {
 			try { data = json(raw); } catch (e) {}
@@ -131,6 +138,24 @@ function collect_pon_status(now, self_pid) {
 	let line = type(data?.line) == 'object' ? data.line : {};
 	let reg = type(data?.registration) == 'object' ? data.registration : {};
 	let fe = type(data?.frontend) == 'object' ? data.frontend : {};
+	// ZTE zte-ponctl uses a flat optical/driver schema instead of Airoha line/registration/frontend
+	if (is_zte && type(data?.optical) == 'object') {
+		let d = type(data?.driver) == 'object' ? data.driver : {};
+		let o = data.optical;
+		line = {
+			active_mode: d.mode,
+			optical_signal: d.rx_los != null ? (trim('' + d.rx_los) == '0') : null,
+			lifecycle: trim('' + (d.service_ready ?? '')) == '1' ? 'operational' : null
+		};
+		reg = { onu_state: split(trim('' + (d.onu_state ?? '')), ' ')[0] };
+		fe = {
+			rx_power_dbm: o.rx_power_dbm,
+			tx_power_dbm: o.tx_power_dbm,
+			temperature_celsius: o.temp_c,
+			voltage_volts: o.vcc_v,
+			tx_bias_ma: o.tx_bias_ma
+		};
+	}
 
 	let raw_mode = line.active_mode ?? line.configured_mode ?? read_debugfs_mode(pon_dev);
 	let fmt = format_pon_mode(raw_mode);

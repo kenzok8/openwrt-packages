@@ -775,38 +775,105 @@ function poll_known_clients(now_ts) {
 function poll_conntrack_accounting(mono, now) {
 	// Per-direction live rate selection with independent >= 2-tick stall fallback to conntrack
 	// and historical catchup subtraction so delayed HW dumps don't cause fake rate spikes.
+	// Separates stall credit (hd == 0) from bypass credit (0 < hd < cd, e.g. MTK HNAT #102) so:
+	//   - Delayed flush after idle (hw_late / partial_late) is absorbed without spikes
+	//   - Live HW takeover immediately after bypassed CT (wired_takeover) reports full rate
 	let apply_hw_counter_delta = (mac, hrx, htx, mono, tk, step_deltas) => {
 		let ct_pair = step_deltas[mac] ?? [0, 0];
-		// sc = [rx_stalls, tx_stalls, rx_pending_ct, tx_pending_ct, rx_shown_ct, tx_shown_ct]
-		let sc = hw_stall_cnt[mac] ?? [0, 0, 0, 0, 0, 0];
+		let sc = hw_stall_cnt[mac];
+		if (!sc) {
+			sc = [
+				{ stalls: 0, pending: 0, shown_stall: 0, shown_bypass: 0, bypass_ticks: 0, peak_ct: 0, idle_ticks: 0, last_mono: 0 },
+				{ stalls: 0, pending: 0, shown_stall: 0, shown_bypass: 0, bypass_ticks: 0, peak_ct: 0, idle_ticks: 0, last_mono: 0 }
+			];
+			hw_stall_cnt[mac] = sc;
+		}
 		let rate_out = [0, 0];
 		let hw_d = [hrx, htx];
 		for (let i = 0; i < 2; i++) {
+			let st = sc[i];
 			let hd = hw_d[i];
 			let cd = ct_pair[i] ?? 0;
+
+			// Expire prior reconciliation state after the same 120s idle boundary as book_ledger_delta
+			if (mono != null && st.last_mono > 0 && (mono - st.last_mono) > 120) {
+				st.stalls = 0;
+				st.pending = 0;
+				st.shown_stall = 0;
+				st.shown_bypass = 0;
+				st.bypass_ticks = 0;
+				st.peak_ct = 0;
+				st.idle_ticks = 0;
+			}
+
 			if (hd > 0) {
-				let shown = sc[4 + i];
-				rate_out[i] = hd > shown ? (hd - shown) : 0;
-				sc[i] = 0;
-				sc[2 + i] = 0;
-				sc[4 + i] = 0;
+				let rem_hd = hd;
+				if (st.shown_stall > 0) {
+					if (rem_hd >= st.shown_stall) {
+						rem_hd -= st.shown_stall;
+						st.shown_stall = 0;
+					} else {
+						st.shown_stall -= rem_hd;
+						rem_hd = 0;
+					}
+				}
+				if (cd > rem_hd) {
+					rate_out[i] = cd;
+					st.shown_bypass += (cd - rem_hd);
+					st.bypass_ticks++;
+					if (cd > st.peak_ct)
+						st.peak_ct = cd;
+				} else {
+					if (st.shown_bypass > 0) {
+						let is_late_dump = (st.idle_ticks >= 1) ||
+							(st.peak_ct > 0 && rem_hd > st.peak_ct * 1.5) ||
+							(st.bypass_ticks == 1 && rem_hd <= st.shown_bypass);
+						if (is_late_dump) {
+							if (rem_hd >= st.shown_bypass) {
+								rem_hd -= st.shown_bypass;
+								st.shown_bypass = 0;
+								st.bypass_ticks = 0;
+							} else {
+								st.shown_bypass -= rem_hd;
+								rem_hd = 0;
+							}
+						} else {
+							// Continuous live HW takeover after steady partial bypass: do not
+							// subtract old bypassed gap from new live offloaded traffic.
+							st.shown_bypass = 0;
+							st.bypass_ticks = 0;
+						}
+					}
+					// Reconciling delayed hardware bytes must not erase live CT traffic.
+					rate_out[i] = cd > rem_hd ? cd : rem_hd;
+				}
+				st.stalls = 0;
+				st.pending = 0;
+				st.idle_ticks = 0;
+				if (mono != null)
+					st.last_mono = mono;
 			} else if (cd <= 0) {
 				rate_out[i] = 0;
-				sc[i] = 0;
-				sc[2 + i] = 0;
+				st.stalls = 0;
+				st.pending = 0;
+				st.idle_ticks++;
 			} else {
-				sc[i]++;
-				if (sc[i] >= 2) {
+				st.stalls++;
+				st.idle_ticks = 0;
+				if (cd > st.peak_ct)
+					st.peak_ct = cd;
+				if (mono != null)
+					st.last_mono = mono;
+				if (st.stalls >= 2) {
 					rate_out[i] = cd;
-					sc[4 + i] += sc[2 + i] + cd;
-					sc[2 + i] = 0;
+					st.shown_stall += st.pending + cd;
+					st.pending = 0;
 				} else {
 					rate_out[i] = 0;
-					sc[2 + i] = cd;
+					st.pending = cd;
 				}
 			}
 		}
-		hw_stall_cnt[mac] = sc;
 		step_deltas[mac] = rate_out;
 		return book_ledger_delta(mac, 'hw', hrx, htx, mono, tk);
 	};
