@@ -1072,7 +1072,8 @@ h2[name="content"] {
 }
 .cbi-section > h3,
 .cbi-section > legend,
-.cbi-tblsection > h3 {
+.cbi-tblsection > h3,
+#view > .cbi-section > div:not([class]) > h3 {
 	margin: 0 0 10px;
 	padding: 0 4px;
 	font-size: 11px;
@@ -1081,7 +1082,10 @@ h2[name="content"] {
 	text-transform: uppercase;
 	letter-spacing: .09em;
 }
-.cbi-section > h3:empty { display: none; }
+.cbi-section > h3:empty,
+#view > .cbi-section > div:not([class]) > h3:empty { display: none; }
+.cbi-section > .table + h3,
+#view > .cbi-section > div:not([class]) > h3:not(:first-child) { margin-top: 22px; }
 
 .cbi-section-node,
 .cbi-section > .table,
@@ -2536,9 +2540,9 @@ textarea#syslog {
 #cbi-network-switch_vlan .td { text-align: center; }
 
 /* overview page (LuCI status widgets) */
-[data-page="admin-status-overview"] .cbi-section > h3,
-[data-page="admin-status"] .cbi-section > h3,
-[data-page="admin"] .cbi-section > h3 { margin-top: 4px; }
+[data-page="admin-status-overview"] .cbi-section > h3:first-child,
+[data-page="admin-status"] .cbi-section > h3:first-child,
+[data-page="admin"] .cbi-section > h3:first-child { margin-top: 4px; }
 
 /* ==========================================================================
    Native LuCI views with custom markup (outside the generic form renderer)
