@@ -5026,6 +5026,269 @@ button.cb-topo-node:active { transform: scale(.985); }
 	border-radius: var(--cb-radius-md) !important;
 	background: #000;
 }
+
+/* --- luci-app-mwan3: Overview widget and dedicated status/network views --
+   dl12345/luci-app-mwan3 injects view/mwan3/mwan3.css into <head> at render
+   time (after carbon.css) with raw 2px solid Bootstrap-3 bordered cards and
+   hardcoded light-mode colours. Upstream luci-app-mwan3 also overrides
+   #mwan3-service-status > .alert-message on both Overview and mwan3/overview.
+   Scoping by body[data-page] raises specificity above mwan3.css without
+   using !important. */
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"]) #mwan3-service-status {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"]) #mwan3-service-status > .alert-message {
+	display: block;
+	flex: 1 1 200px;
+	min-width: 0;
+	width: auto;
+	height: auto;
+	margin: 0;
+	padding: 14px 16px 14px 20px;
+	font-variant-numeric: tabular-nums;
+}
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"]) #mwan3-service-status > .alert-message > div + div {
+	margin-top: 3px;
+}
+
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-flexwrap {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+	gap: 12px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-issues {
+	gap: 10px;
+}
+
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card,
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-summary {
+	--mwan3-c: var(--cb-gray);
+	--mwan3-t: var(--cb-fill-2);
+	position: relative;
+	padding: 14px 16px 14px 20px;
+	border: 0;
+	border-radius: var(--cb-radius-md);
+	background: var(--cb-card);
+	box-shadow: var(--cb-shadow);
+	color: var(--cb-text);
+	font-size: 13.5px;
+	line-height: 1.5;
+	font-variant-numeric: tabular-nums;
+	overflow: hidden;
+}
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card::before,
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-summary::before {
+	content: "";
+	position: absolute;
+	left: 8px;
+	top: 12px;
+	bottom: 12px;
+	width: 3px;
+	border-radius: 3px;
+	background: var(--mwan3-c);
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-summary {
+	margin-bottom: 14px;
+	font-weight: 600;
+	background: linear-gradient(var(--mwan3-t), var(--mwan3-t)), var(--cb-card);
+}
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card--ok { --mwan3-c: var(--cb-green); --mwan3-t: var(--cb-green-t); }
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card--bad { --mwan3-c: var(--cb-red); --mwan3-t: var(--cb-red-t); }
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card--warn { --mwan3-c: var(--cb-orange); --mwan3-t: var(--cb-orange-t); }
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card--info { --mwan3-c: var(--cb-blue); --mwan3-t: var(--cb-accent-t); }
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card--muted { --mwan3-c: var(--cb-gray); --mwan3-t: var(--cb-fill-2); }
+
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card.mwan3-card--grow {
+	flex: 1 1 200px;
+	min-width: 0;
+}
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card--sm > div + div {
+	margin-top: 3px;
+}
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card--sm > div > strong {
+	color: var(--cb-text-2);
+	font-weight: 500;
+}
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card--sm span:is(.mwan3-ok, .mwan3-bad, .mwan3-warn, .mwan3-info) {
+	font-weight: 600;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card.mwan3-card--policy {
+	padding: 14px 16px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card.mwan3-card--policy::before {
+	display: none;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card.mwan3-detail-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+	margin-bottom: 12px;
+	padding: 12px 16px 12px 20px;
+	font-size: 14px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card.mwan3-iface-card {
+	margin-bottom: 12px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card.mwan3-sim-card {
+	margin-top: 14px;
+	padding: 16px 18px 16px 22px;
+}
+
+/* Semantic colours sit after .mwan3-card / .mwan3-summary so cards carrying
+   a text colour class directly (e.g. .mwan3-card.mwan3-ok) keep it. */
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-ok { color: var(--cb-green); }
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-bad { color: var(--cb-red); }
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-warn { color: var(--cb-orange); }
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-info { color: var(--cb-blue); }
+:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-muted,
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-kv-note, .mwan3-stale-note, .mwan3-guide-body, .mwan3-route-none, .mwan3-infinity) {
+	color: var(--cb-text-2);
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-strong, .mwan3-policy-title, .mwan3-guide-title, .mwan3-guide-field-title, .mwan3-sim-title, .mwan3-ipset-grouptitle) {
+	font-weight: 600;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-policy-title {
+	margin-bottom: 6px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-mono, .mwan3-route, .mwan3-ipset-domains) {
+	font-family: var(--cb-mono);
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-badge {
+	padding: 2px 7px;
+	border: 0;
+	border-radius: 6px;
+	background: var(--cb-fill);
+	color: var(--cb-text-2);
+	font-size: 11.5px;
+	font-weight: 600;
+	opacity: 1;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-banner {
+	flex: 1 0 100%;
+	width: 100%;
+	padding: 10px 14px;
+	border-left: 3px solid var(--cb-blue);
+	border-radius: var(--cb-radius-sm);
+	background: var(--cb-fill-2);
+	color: var(--cb-text-2);
+	font-size: 13px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-iface-header {
+	flex-wrap: wrap;
+	gap: 6px 12px;
+	margin-bottom: 10px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-kv td {
+	padding: 6px 0;
+	border-top: .5px solid var(--cb-sep);
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-kv tr:first-child td {
+	border-top: 0;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-kv + :is(.mwan3-route, .mwan3-route-none) {
+	margin-top: 6px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-ipset-header {
+	align-items: center;
+	gap: 8px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-ipset-actions {
+	gap: 6px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-guide, .mwan3-ipset-panel) {
+	margin: 0 0 14px;
+	padding: 16px 20px;
+	border: 0;
+	border-radius: var(--cb-radius);
+	background: var(--cb-card);
+	box-shadow: var(--cb-shadow);
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-guide {
+	margin-top: 14px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-ipset-count, .mwan3-ipset-meta, .mwan3-ipset-loading, .mwan3-ipset-trunc, .mwan3-ipset-grouptitle) {
+	color: var(--cb-text-2);
+	opacity: 1;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-stale-table, .mwan3-sim-shadow-table) {
+	background: var(--cb-card);
+	border-radius: var(--cb-radius);
+	box-shadow: var(--cb-shadow);
+}
+/* ui.Table copies captionClasses (fixed % widths) onto placeholder cells too. */
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-rules-table, .mwan3-detail-table, .mwan3-ipset-table, .mwan3-sim-shadow-table) .tr.placeholder > .td {
+	width: auto;
+	text-align: center;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) details.mwan3-ts {
+	margin-bottom: 10px;
+	border-radius: var(--cb-radius-md);
+	background: var(--cb-card);
+	box-shadow: var(--cb-shadow);
+	overflow: hidden;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-ts-summary {
+	padding: 12px 16px;
+	border-radius: 0;
+	background: transparent;
+	font-weight: 600;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-ts-summary::-webkit-details-marker {
+	display: none;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-ts-summary:hover {
+	background: var(--cb-hover);
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-ts-pre {
+	padding: 12px 16px;
+	border: 0;
+	border-top: 1px solid var(--cb-sep);
+	border-radius: 0;
+	background: var(--cb-card-2);
+	font-family: var(--cb-mono);
+	font-size: 12px;
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-pb-tier, .mwan3-pb-orphan-list) {
+	border: 1px solid var(--cb-border);
+	border-radius: var(--cb-radius-sm);
+	background: var(--cb-card-2);
+}
+:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-pb-actions {
+	border-top-color: var(--cb-sep);
+}
+
+@media (max-width: 760px) {
+	:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"]) #mwan3-service-status > .alert-message,
+	:is([data-page="admin"], [data-page="admin-status"], [data-page="admin-status-overview"], [data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card,
+	:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-summary,
+	:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card.mwan3-sim-card {
+		padding: 12px 14px 12px 18px;
+	}
+	:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-card.mwan3-card--policy {
+		padding: 12px 14px;
+	}
+	:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-guide, .mwan3-ipset-panel) {
+		padding: 14px 16px;
+	}
+	:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) .mwan3-ipset-actions {
+		margin-left: 0;
+		width: 100%;
+		flex-wrap: wrap;
+	}
+	/* Stacked mobile tables: clear mwan3.css desktop column widths & alignments. */
+	:is([data-page^="admin-status-mwan3"], [data-page^="admin-network-mwan3"]) :is(.mwan3-rules-table, .mwan3-detail-table, .mwan3-ipset-table, .mwan3-sim-shadow-table) .tr:not(.placeholder) > .td {
+		width: auto;
+		text-align: left;
+	}
+}
 /* ==========================================================================
    19. Print
    ========================================================================== */
