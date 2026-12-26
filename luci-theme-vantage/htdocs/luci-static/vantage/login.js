@@ -12,12 +12,12 @@
  * page grid alone. Logging in speeds it up while the form posts.
  *
  * This page means there is no session, so it also drops the history the
- * dashboard kept in this tab (overview.js STORE_KEY): station MACs and samples
- * shouldn't outlive a logout.
+ * dashboard kept in this tab (overview.js STORE_KEY) and an unfinished walk
+ * test (walk.js KEY): station MACs and samples shouldn't outlive a logout.
  */
 (function () {
 	'use strict';
-	try { sessionStorage.removeItem('vantage.hist.v1'); } catch (e) {}
+	try { sessionStorage.removeItem('vantage.hist.v1'); sessionStorage.removeItem('vantage.walk.v1'); } catch (e) {}
 	var v = [ null, document.documentElement.getAttribute('data-vt-look-login'), null ], ok = [ 'grid', 'stars', 'none' ], pick = 'grid', i;
 	try { v[0] = localStorage.getItem('vantage.login.own'); v[2] = localStorage.getItem('vantage.login'); } catch (e) {}
 	for (i = 2; i >= 0; i--) if (ok.indexOf(v[i]) >= 0) pick = v[i];

@@ -22,6 +22,13 @@ packages are listed at
   Wi-Fi client or WireGuard rate until the next valid measurement.
   Duplicate readings keep the previous rate. The switch chip's
   20-second fallback window is unchanged.
+- **Wi-Fi walk test** (#306). Open a Wi-Fi client's details and choose
+  Walk test, then carry it around and tap each room as you enter it. The
+  timeline shows signal, band and changes of access point, and each room
+  gets its median and weakest signal. Times without a fresh reading are
+  shown as gaps. The samples stay in this tab, a reload offers to resume
+  an unfinished walk, and the results export as JSON, without MAC
+  addresses and Wi-Fi names unless you include them.
 
 ## 1.4.1 - 2026-12-20
 
