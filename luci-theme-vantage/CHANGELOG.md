@@ -9,6 +9,11 @@ packages are listed at
 
 ## Unreleased
 
+- **Wired clients on VLAN trunks** (#347). When a bridge learns a
+  device's MAC across more than one VLAN on the same trunk port, each
+  VLAN now keeps its own last-heard age instead of sharing the youngest
+  one across cached polls, and ties on equal age prefer the VLAN whose
+  subnet holds the device's address.
 - **Low-power router.** On a stable network the dashboard now samples
   CPU, traffic and switch counters every 10 seconds after startup.
   It still checks links and routes every 5 seconds while you watch,
