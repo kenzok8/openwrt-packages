@@ -1694,18 +1694,42 @@ return baseclass.extend({
 				if (ss.mode !== 'sta' && ss.mode !== 'mesh') apSta[mac] = true;
 			});
 		});
+		/* the network on each bridge (or bridge VLAN: br-lan.10), and its
+		   IPv4 subnets for the hosts' addresses */
+		var lans = Object.create(null);
+		arr(raw.ifaces).forEach(function(i) {
+			var d = i && (i.l3_device || i.device);
+			if (typeof d === 'string' && i.interface && !lans[d])
+				lans[d] = { name: String(i.interface), ipv4: arr(i['ipv4-address']).map(function(a) { return a && a.address ? a.address + '/' + a.mask : null; }).filter(Boolean) };
+		});
+		function fdbInSubnet(entry, mac) {
+			var l = entry && entry.bridge ? ((entry.vlan != null && lans[entry.bridge + '.' + entry.vlan]) || lans[entry.bridge] || null) : null;
+			if (!l || !l.ipv4.length) return false;
+			return arr(hintOf(mac).ipaddrs).some(function(ip) {
+				return typeof ip === 'string' && l.ipv4.some(function(s) {
+					var p = s.split('/');
+					return +p[1] >= 8 && self.ipv4InSubnet(ip, p[0], p[1]);
+				});
+			});
+		}
 		/* wired hosts: what the bridges learned on ports that are not
 		   Wi-Fi, once per MAC (the entry heard last, a learned one before
-		   a static one), stations left out */
+		   a static one, and on equal age the VLAN holding the host's IPv4
+		   address, #347), stations left out */
 		var staMacs = Object.create(null), fdb = Object.create(null), wiredMacs = [];
 		everyone.forEach(function(e) { staMacs[e.mac] = true; });
 		arr(raw.fdb).forEach(function(h) {
 			var mac = h && names.normMac(h.mac);
 			if (!mac || staMacs[mac] || typeof h.port !== 'string' || self.isWireless(h.port, devs[h.port], wlNames)) return;
 			var seen = finite(h.seen) && h.seen >= 0 ? h.seen : null, prev = fdb[mac];
-			if (prev && (seen == null || (prev.seen != null && prev.seen <= seen))) return;
+			var cur = { port: h.port, bridge: typeof h.bridge === 'string' ? h.bridge : null, vlan: finite(h.vlan) ? h.vlan : null, seen: seen };
+			if (prev) {
+				if (seen == null && prev.seen != null) return;
+				if (prev.seen != null && prev.seen < seen) return;
+				if (prev.seen === seen && !(fdbInSubnet(cur, mac) && !fdbInSubnet(prev, mac))) return;
+			}
 			if (!prev) wiredMacs.push(mac);
-			fdb[mac] = { port: h.port, bridge: typeof h.bridge === 'string' ? h.bridge : null, vlan: finite(h.vlan) ? h.vlan : null, seen: seen };
+			fdb[mac] = cur;
 		});
 		/* the MACs the host hints give an address, each once. An IPv6
 		   address by its value: it has many spellings (a pairing keeps the
@@ -1894,14 +1918,6 @@ return baseclass.extend({
 		var perNeigh = Object.create(null), neighFull = Object.keys(ownNets).length > 0 && arr(raw.neigh).length >= 512;
 		arr(raw.neigh).forEach(function(h) {
 			if (h && typeof h.dev === 'string' && ownNets[h.dev] && (perNeigh[h.dev] = (perNeigh[h.dev] || 0) + 1) >= 128) neighFull = true;
-		});
-		/* the network on each bridge (or bridge VLAN: br-lan.10), and its
-		   IPv4 subnets for the hosts' addresses */
-		var lans = Object.create(null);
-		arr(raw.ifaces).forEach(function(i) {
-			var d = i && (i.l3_device || i.device);
-			if (typeof d === 'string' && i.interface && !lans[d])
-				lans[d] = { name: String(i.interface), ipv4: arr(i['ipv4-address']).map(function(a) { return a && a.address ? a.address + '/' + a.mask : null; }).filter(Boolean) };
 		});
 		/* A bridge that does not filter by VLAN has its VLANs as 802.1q devices
 		   on it (br-lan.10), and its table gives no host a VLAN: every host

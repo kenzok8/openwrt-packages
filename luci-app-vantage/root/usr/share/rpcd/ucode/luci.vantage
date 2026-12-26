@@ -959,16 +959,17 @@ let fdb_le = null;
 // more between them (one dump returns them all); else { sig, ages,
 // multi }: sig names each learned entry (bridge, MAC, port) in the
 // kernel's order, which holds while the entries do; ages[bridge|mac] its
-// ageing field read both ways, [ little-endian, big-endian ], the
-// youngest of a MAC there more than once (on several VLANs); multi: a
-// MAC on two ports of one bridge, whose ages one key cannot tell apart.
+// ageing field read both ways, [ little-endian, big-endian ]; multi: a
+// MAC appearing more than once on one bridge (on two ports or on several
+// VLANs of one trunk port), whose per-entry ages one bridge|mac key
+// cannot tell apart.
 // Over FDB_PARSE records between them, { sig: null }: the records are
 // only counted, as before (a host making up addresses near FDB_LIMIT
 // must not make every call parse them all), and the caller keeps its
 // last dump for FDB_DUMP_S
 function bridge_table() {
 	let left = FDB_LIMIT * FDB_ENTRY;
-	let sig = '', ages = {}, ports = {}, multi = false, tables = [];
+	let sig = '', ages = {}, multi = false, tables = [];
 
 	for (let n in netdevs()) {
 		let b = netdev(n) ? readfile(NET + '/' + n + '/brforward', left) : null;
@@ -1000,12 +1001,9 @@ function bridge_table() {
 			let a = ages[k], port = ord(b, o + 12) * 256 + ord(b, o + 6);
 
 			sig += k + '/' + port + ',';
-			ages[k] = a ? [ min(a[0], le), min(a[1], be) ] : [ le, be ];
-
-			if (ports[k] != null && ports[k] != port)
+			if (a)
 				multi = true;
-
-			ports[k] = port;
+			ages[k] = a ? [ min(a[0], le), min(a[1], be) ] : [ le, be ];
 		}
 	}
 
