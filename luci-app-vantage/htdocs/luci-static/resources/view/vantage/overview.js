@@ -19,6 +19,7 @@
 'require vantage.chart as chart';
 'require vantage.clients as clients';
 'require vantage.drawer as drawer';
+'require vantage.walk as walk';
 
 /* Vantage dashboard (luci-app-vantage): a live, read-only overview of the
    device, its uplink, radios, SSIDs and stations. The only write is the
@@ -45,6 +46,8 @@ var FAST_S = kit.FAST_S;
    and the full poll rates them meanwhile */
 var RATES_MAX = 16;
 var RATES_SLOW_MS = 500;
+/* how early a tick still counts as the full poll's, for timer drift */
+var FULL_SLACK_MS = 500;
 /* Low-power router (#101; the Vantage theme's Appearance, data-vt-power):
    links and routes every 5 s, the rest every 10 s on a stable network,
    the slow parts (Wi-Fi state, the radios'
@@ -1857,7 +1860,7 @@ return view.extend(Object.assign({
 	   last write: when the page is hidden or left */
 	watchStore: function() {
 		var self = this;
-		window.addEventListener('pagehide', function() { self.saveStore(true); });
+		window.addEventListener('pagehide', function() { self.saveStore(true); self.walkHidden(true); });
 		document.addEventListener('visibilitychange', function() { if (document.hidden) self.saveStore(true); });
 	},
 
@@ -2178,7 +2181,10 @@ return view.extend(Object.assign({
 		   for, its answer shown when it comes (trafficCame) */
 		this.trafficCame();
 		this.takeTraffic(!!st.traffic && st.traffic.every < POLL_S * 1000);
-		var want = this.ratesWant(m);
+		/* the walk test's interfaces (walkWants) in the same call, not a
+		   second read of the same station lists (refreshWalk) */
+		var want = this.ratesWant(m), wifs = this.fullDue() ? [] : this.walkWants(), room = RATES_MAX - want.ifs.length - want.ports.length;
+		wifs.forEach(function(n) { if (room > 0 && want.ifs.indexOf(n) < 0) { want.ifs.push(n); room--; } });
 		if (!want.ifs.length && !want.ports.length) return Promise.resolve();
 		var read = st.ratesRead = { order: readOrder(this), ignore: new Set() };
 		var p = this.ratesCall = Promise.all(want.ifs.map(function(n) { return L.resolveDefault(callAssoc(n), null); }).concat(want.ports.map(function(n) {
@@ -2186,6 +2192,7 @@ return view.extend(Object.assign({
 		}))).then(function(r) {
 			var at = Date.now(), wait = slowWait(at - asked, RATES_SLOW_MS), counters = Object.create(null);
 			self.ratesWait = wait ? { from: at, until: at + wait } : null;
+			if (wifs.length) self.walkFast(want.ifs, r, asked);
 			/* a station's counters from the interface the poll listed it on,
 			   iwinfo's, by that (src): another starts it over (model.rates) */
 			want.ifs.forEach(function(n, i) {
@@ -2219,6 +2226,30 @@ return view.extend(Object.assign({
 		var done = function() { if (self.ratesCall === p) self.ratesCall = null; };
 		p.then(done, done);
 		return p;
+	},
+
+	/* the walk test's 2 s, where picked there (walkWants): iwinfo's station
+	   lists of this router's own interfaces, RATES_MAX at most, since the
+	   client may be on any of them. One call at a time, and ten times as
+	   long a wait after a slow answer, as refreshRates. Where Client rates
+	   is every 2 s too, that lane reads them in its own call instead */
+	refreshWalk: function() {
+		if (fastRates() && !lowPower()) return Promise.resolve();
+		var self = this, asked = Date.now(), w = this.walkWait, ifs = this.walkCall || this.fullDue() ? [] : this.walkWants().slice(0, RATES_MAX);
+		if (!ifs.length || (w && asked >= w.from && asked < w.until)) return Promise.resolve();
+		return this.walkCall = Promise.all(ifs.map(function(n) { return L.resolveDefault(callAssoc(n), null); })).then(function(r) {
+			var at = Date.now(), wait = slowWait(at - asked, RATES_SLOW_MS);
+			self.walkWait = wait ? { from: at, until: at + wait } : null;
+			self.walkFast(ifs, r, asked);
+		}).finally(function() { self.walkCall = null; });
+	},
+
+	/* a full poll is out or due on this tick (the lanes run before it on a
+	   shared one): it reads the station lists itself, so a 2 s lane adds
+	   none of the walk's to its call */
+	fullDue: function() {
+		var since = Date.now() - (this.fullAt || 0);
+		return !!this.fetching || since < 0 || since >= POLL_S * 1000 - FULL_SLACK_MS;
 	},
 
 	/* What the lane reads: the interface each of this router's Wi-Fi
@@ -2426,11 +2457,13 @@ return view.extend(Object.assign({
 			   read nothing */
 			if (raw.lost) throw new Error('no answer');
 			self.ingest(raw);
+			self.walkPoll(raw);
 			self.st.lastOk = Date.now();
 			self.st.lastErr = null;
 			self.paint();
 		}).catch(function(err) {
 			self.st.lastErr = err;
+			self.walkPoll(null);
 			self.paintLive();
 		}).then(function() { self.fetching = false; });
 	},
@@ -2440,11 +2473,13 @@ return view.extend(Object.assign({
 		return lowPower() && Date.now() - (this.inputAt || 0) > LOW_IDLE_MS;
 	},
 
-	/* input: the page is watched; back from idle, live at once (unless
+	/* input: the page is watched; back from idle (idleEnd: when, for the
+	   walk test's gaps), live at once (unless
 	   LuCI's refresh is paused: its resume asks) */
 	noteInput: function() {
 		var was = this.idle();
 		this.inputAt = Date.now();
+		if (was) this.idleEnd = this.inputAt;
 		if (was && (typeof poll.active !== 'function' || poll.active())) this.refresh();
 	},
 
@@ -2518,6 +2553,8 @@ return view.extend(Object.assign({
 		/* the client rates' lane, which asks nothing unless picked (its
 		   calls go out with the fast lane's) */
 		poll.add(L.bind(this.refreshRates, this), FAST_S);
+		/* the walk test's, likewise */
+		poll.add(L.bind(this.refreshWalk, this), FAST_S);
 		poll.add(L.bind(this.refresh, this), POLL_S);
 		window.addEventListener('vantage:power', function() { self.applyPower(); });
 		/* the theme's palette asks what fits its query */
@@ -2537,6 +2574,7 @@ return view.extend(Object.assign({
 		document.addEventListener('visibilitychange', function() {
 			/* the tab shown again: someone is looking */
 			if (!document.hidden) self.inputAt = Date.now();
+			self.walkHidden(document.hidden);
 			if (!document.hidden && self.st.paused && poll.active()) self.refresh();
 			else self.paintLive();
 		});
@@ -4019,4 +4057,4 @@ return view.extend(Object.assign({
 		}
 		if (ev.key === 'Escape' && t === this.el.filter && this.ui.filter) this.setFilter('');
 	}
-}, grid.methods, hero.methods, chart.methods, clients.methods, drawer.methods));
+}, grid.methods, hero.methods, chart.methods, clients.methods, drawer.methods, walk.methods));

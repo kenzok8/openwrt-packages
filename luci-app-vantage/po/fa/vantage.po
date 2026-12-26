@@ -45,6 +45,18 @@ msgid_plural "%d SSIDs · %d idle"
 msgstr[0] "%d SSID · %d بیکار"
 msgstr[1] "%d SSID · %d بیکار"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "%d change of access point"
+msgid_plural "%d changes of access point"
+msgstr[0] ""
+msgstr[1] ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "%d change of access point during a gap, in no room"
+msgid_plural "%d changes of access point during gaps, in no room"
+msgstr[0] ""
+msgstr[1] ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -72,6 +84,12 @@ msgstr[1] "%d روز پیش"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d devices"
 msgstr "%d دستگاه"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "%d gap"
+msgid_plural "%d gaps"
+msgstr[0] ""
+msgstr[1] ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgctxt "vantage"
@@ -156,6 +174,12 @@ msgstr[1] "%d رادیو روشن"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d radios"
 msgstr "%d رادیو"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "%d reading"
+msgid_plural "%d readings"
+msgstr[0] ""
+msgstr[1] ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgctxt "vantage"
@@ -570,6 +594,10 @@ msgctxt "vantage"
 msgid "5 GHz"
 msgstr "5 GHz"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "5 GHz not observed here"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
 msgid "6 GHz"
@@ -587,6 +615,10 @@ msgstr "دستگاهی حدود پنج دقیقه پس از آنکه واپسی�
 msgid "A station: how long it has been connected. A wired device: when it was last heard."
 msgstr ""
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "A walk test with %s is not finished."
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Access point"
@@ -599,6 +631,10 @@ msgstr "نقاط دسترسی"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Active"
 msgstr "فعال"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Add"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Address type"
@@ -645,6 +681,10 @@ msgstr "گره‌ای دیگر از این مِش، نه کارخواه"
 msgid "Another program resets the connection counters (nlbwmon?): too low"
 msgstr "برنامه‌ای دیگر شمارنده‌های اتصال را بازنشانی می‌کند (nlbwmon؟): بسیار کم است"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Another room"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Any zone"
 msgstr "هر ناحیه"
@@ -670,6 +710,18 @@ msgstr "B/s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "BSSID"
 msgstr "BSSID"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Back to the client"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Bathroom"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Bedroom"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Behind %s, its port %s"
@@ -728,6 +780,10 @@ msgstr "خودرو"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Carrier"
 msgstr "حامل پیوند"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Carry this client through your home with this page open on it. Tap a room as you enter it and stay for about half a minute."
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Cause"
@@ -931,6 +987,14 @@ msgstr "به‌موقع پاسخ نداد"
 msgid "Disabled"
 msgstr "غیرفعال"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Discard"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Discard it"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Disconnected %s; shown from the last sample."
 msgstr "قطع شد %s؛ از آخرین نمونه نشان داده می‌شود."
@@ -1046,6 +1110,10 @@ msgstr "تجربه‌ی کاربرد"
 msgid "Expires in %s"
 msgstr "پایان در %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Export as JSON"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "External port %s"
 msgstr "پورت بیرونی %s"
@@ -1079,6 +1147,10 @@ msgstr "صافی بر پایه‌ی نام، نشانی، پورت…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Filter clients"
 msgstr "صافی کارخواهان"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Finish"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -1177,6 +1249,10 @@ msgstr "یکتای جهانی"
 msgid "Globally unique · %s"
 msgstr "یکتای جهانی · %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Go to it"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
@@ -1190,6 +1266,10 @@ msgstr "سیگنال خوب"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Good signal %s"
 msgstr "سیگنال خوب %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Grey: no reading. %s."
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Grid"
@@ -1206,6 +1286,10 @@ msgstr "HTTPS (پورت 443)"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Half duplex"
 msgstr "نیمه‌دوطرفه"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Hallway"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Handshake %s"
@@ -1300,6 +1384,10 @@ msgctxt "vantage"
 msgid "In use"
 msgstr "در استفاده"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Include the client's name and MAC address and the Wi-Fi names"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "Input"
@@ -1351,6 +1439,10 @@ msgstr "%s را از هر نشانی‌ای در اینترنت به %s هدای
 msgid "Its weak signal is left out of the warnings."
 msgstr "سیگنال ضعیفش از هشدارها بیرون گذاشته شد."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Keep the screen on: while it is off there are no readings. A paired access point reports about every 10 seconds."
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Kernel"
 msgstr "هسته"
@@ -1379,6 +1471,10 @@ msgstr "KiB"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Kind of client"
 msgstr "نوع کارخواه"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Kitchen"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -1440,6 +1536,10 @@ msgstr "نرخ پیوند"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Live"
 msgstr "زنده"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Living room"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Load"
@@ -1659,6 +1759,10 @@ msgctxt "vantage"
 msgid "New"
 msgstr "تازه"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "New walk"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "No Ethernet ports are reported right now."
 msgstr "هم‌اکنون هیچ پورت اترنتی گزارش نمی‌شود."
@@ -1713,6 +1817,10 @@ msgstr "هیچ دستگاهی پورتی برای خودش ندارد؛ تراف
 msgid "No devices heard on this port"
 msgstr "دستگاهی روی این پورت دیده نشد"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "No fresh report"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "No handshake yet"
 msgstr "هنوز دست‌دادی نیست"
@@ -1755,6 +1863,14 @@ msgstr "مشکلی یافت نشد"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No radios reported"
 msgstr "رادیویی گزارش نشد"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "No reading here"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "No room marked yet."
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "No rule or port forward opens anything; the warnings above say what does."
@@ -1861,6 +1977,10 @@ msgstr "در کار نیست"
 msgid "Not kept on this device"
 msgstr ""
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Not on a Low-power router, which reads every 10 seconds"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Not reachable over SSH"
 msgstr "از راه SSH در دسترس نیست"
@@ -1885,10 +2005,18 @@ msgstr "در قاعده‌های دیوار آتش شما چیزی باز نیس
 msgid "Nothing is open in your firewall rules."
 msgstr "در قاعده‌های دیوار آتش شما چیزی باز نیست."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Now in %s"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
 msgid "OWE"
 msgstr "OWE"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Office"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
@@ -1916,6 +2044,10 @@ msgstr "روی این روتر"
 msgctxt "vantage"
 msgid "Online"
 msgstr "آنلاین"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Only for clients on this router's own Wi-Fi"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Only standard housekeeping (ping, DHCP renewals and the like): %d rule"
@@ -1975,6 +2107,11 @@ msgstr "نمای کلی"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "PMF"
 msgstr "PMF"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgctxt "vantage"
+msgid "Pause"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused"
@@ -2108,6 +2245,10 @@ msgstr "دسترسی‌پذیری سنجیده نشده"
 msgid "Reached through the uplink port %s, not connected to this device"
 msgstr "از راه پورت اینترنت %s می‌رسد، به این دستگاه متصل نیست"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Read every 2 seconds instead of 5"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Reading the port maps…"
 msgstr "در حال خواندن نگاشت‌های پورت…"
@@ -2163,6 +2304,15 @@ msgstr ""
 msgid "Restarted after a crash: %s"
 msgstr ""
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgctxt "vantage"
+msgid "Resume"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Resume walk test"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reverse DNS of its address"
 msgstr "DNS معکوس نشانی‌اش"
@@ -2170,6 +2320,10 @@ msgstr "DNS معکوس نشانی‌اش"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Robot vacuum"
 msgstr "جاروبرقی رباتیک"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Rooms"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js
 msgid "Root (overlay)"
@@ -2339,6 +2493,10 @@ msgstr[1] "کارهای روتین استاندارد: %d قاعده"
 msgid "Starfield"
 msgstr "میدان ستاره"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Start the walk"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Stations appear here as soon as they associate with one of the SSIDs."
 msgstr "ایستگاه‌ها به‌محض اتصال به یکی از SSIDها اینجا می‌آیند."
@@ -2426,6 +2584,10 @@ msgstr "گذرا (RAM)"
 msgid "The bridges have learned so many addresses that listing them here would strain this device."
 msgstr "پل‌ها چندان نشانی‌ای آموخته‌اند که فهرست کردنشان اینجا به این دستگاه فشار می‌آورد."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "The client was not connected"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "The default Forward policy allows traffic between networks. Check which networks can reach each other."
 msgstr "سیاست پیش‌فرض هدایت، ترافیک بین شبکه‌ها را مجاز می‌کند. بررسی کنید کدام شبکه‌ها به یکدیگر دسترسی دارند."
@@ -2466,6 +2628,10 @@ msgstr "تنها کارخواه سنجیده‌شده بالای %s است"
 msgid "The only measured client"
 msgstr "تنها کارخواه سنجیده‌شده"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "The results stay until you leave this page."
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "The router accepts incoming connections from this zone by default. Restricting Input can block LuCI and SSH if you use this zone to manage the router."
 msgstr "روتر به‌طور پیش‌فرض اتصال‌های ورودی از این ناحیه را می‌پذیرد. اگر روتر را از طریق این ناحیه مدیریت می‌کنید، محدود کردن ورودی می‌تواند دسترسی به LuCI و SSH را مسدود کند."
@@ -2485,6 +2651,10 @@ msgstr "نام ذخیره‌شده شناسه‌ی بخش نامعتبری دا�
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "The uplinks could not be checked"
 msgstr "خطوط اینترنت بررسی نشدند"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "The walk was interrupted"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Thermostat"
@@ -2551,6 +2721,11 @@ msgstr "این پورت هم‌اکنون گزارش نمی‌شود."
 msgid "This radio is not reported any more."
 msgstr "این رادیو دیگر گزارش نمی‌شود."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgctxt "vantage"
+msgid "This router"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "This rule allows access to %s from any source address in its zone. Check who can reach that zone."
 msgstr "این قاعده دسترسی به %s را از هر نشانی مبدأ در ناحیهٔ خود مجاز می‌کند. بررسی کنید چه کسی به آن ناحیه دسترسی دارد."
@@ -2562,6 +2737,18 @@ msgstr "این پیکربندی فراتر از چیزی است که این نم
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "This station is not associated right now."
 msgstr "این ایستگاه هم‌اکنون متصل نیست."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "This tab was in the background"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "This walk is as long as it can get. Finish it to keep the results."
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "This walk was interrupted. Resuming shows the time in between as a gap."
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Through this router, from its connection tracking (read every %d s)"
@@ -2589,6 +2776,10 @@ msgstr "TiB"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Tiles from other packages"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Timeline"
 msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -2639,6 +2830,10 @@ msgstr "ترافیک به اینترنت از %s می‌گذرد، تونلی ر
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Tunnel"
 msgstr "تونل"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Two access points listed the client"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -2883,10 +3078,18 @@ msgstr "WPS"
 msgid "WPS device name"
 msgstr "نام دستگاه WPS"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Waiting for a fresh reading"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Waiting for its first report"
 msgstr "در انتظار نخستین گزارشش"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Walk test"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Warning"
@@ -2908,6 +3111,10 @@ msgstr ""
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "Weak"
 msgstr "ضعیف"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Weak below %s"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -2932,10 +3139,18 @@ msgstr "اینکه چه چیزی باز است بستگی دارد به شیوه
 msgid "What the port leads to"
 msgstr "پورت به کجا می‌رسد"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Which room are you in?"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Wi-Fi"
 msgstr "Wi-Fi"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "Wi-Fi walk test"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -2964,6 +3179,10 @@ msgstr "شبکه‌های بی‌سیم"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Wireless settings"
 msgstr "تنظیمات بی‌سیم"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "With Low-power router on, this router's own Wi-Fi is read every 10 seconds, every 30 seconds after five minutes without a tap, and paired access points are asked every 30 seconds."
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Your name for this device"
@@ -3233,6 +3452,10 @@ msgstr "سنجش"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "measuring…"
 msgstr "در حال سنجش…"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+msgid "median %s, weakest %s"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgctxt "vantage"

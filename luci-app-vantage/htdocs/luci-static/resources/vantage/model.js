@@ -722,6 +722,30 @@ return baseclass.extend({
 		   that share the port go back to their own (ownConduits). */
 		var under = pick.proto === 'pppoe' && typeof pick.device === 'string' && pick.device !== l3 && devs[pick.device] ? pick.device : null;
 		var counted = under ? devs[under] : d, statsDev = under || dev;
+		/* 802.1Q VLAN over a physical non-bridge device with hardware flow
+		   offload (e.g. sfp1.200 on sfp1 with MediaTek PPE / hw-tc-offload):
+		   offloaded packets bypass the VLAN netdev and are counted on its
+		   parent device. Keep the VLAN's own counters when the parent does
+		   not offload or is blind in a direction the VLAN actively counts. */
+		var vlanParent = null, vlanBase = statsDev;
+		for (var vi = 0; !br && vi < 4 && typeof vlanBase === 'string'; vi++) {
+			var vd = devs[vlanBase], vm = VLAN_DEV.exec(vlanBase);
+			var vp = (vd && typeof vd.parent === 'string' && vd.parent !== vlanBase && devs[vd.parent]) ? vd.parent
+				: (vm && devs[vm[1]]) ? vm[1] : null;
+			if (!vp || isBridge(devs[vp])) break;
+			if (!((vd && (vd.devtype === 'vlan' || vd.type === 'VLAN' || vd.type === '8021q')) || vm)) break;
+			vlanParent = vp;
+			vlanBase = vp;
+		}
+		var phys = (vlanParent && devs[vlanParent]) || counted || d;
+		if (vlanParent && devs[vlanParent] && devs[vlanParent]['hw-tc-offload']) {
+			var ps = devs[vlanParent].statistics, vs = counted && counted.statistics;
+			var pBlind = !!(ps && vs && ((num(ps.rx_bytes) === 0 && num(vs.rx_bytes) > 0) || (num(ps.tx_bytes) === 0 && num(vs.tx_bytes) > 0)));
+			if (!pBlind) {
+				statsDev = vlanParent;
+				counted = devs[vlanParent];
+			}
+		}
 		/* DSA with hardware flow offload usually counts offloaded traffic on
 		   its conduit, not the port itself; keep the port when the conduit is
 		   blind in a direction the port is actively counting (e.g. IPQ60xx, #266). */
@@ -738,14 +762,16 @@ return baseclass.extend({
 			dev: dev,
 			port: port,
 			statsDev: statsDev,
+			underDev: under,
+			vlanParent: vlanParent,
 			isWan: /wan/i.test(pick.interface),
 			proto: pick.proto || null,
 			uptime: finite(pick.uptime) ? pick.uptime : null,
 			up: !!pick.up,
-			carrier: d ? d.carrier !== false : null,
-			speed: d ? this.parseSpeed(d.speed) : null,
+			carrier: (d && d.carrier === false) || (phys && phys.carrier === false) ? false : (d || phys) ? true : null,
+			speed: (d && this.parseSpeed(d.speed)) || (phys ? this.parseSpeed(phys.speed) : null),
 			/* what the link could be at best (bestLink), or null */
-			linkMax: bestLink(d),
+			linkMax: bestLink(d) || bestLink(phys),
 			ipv4: cidrs(pick['ipv4-address']),
 			ipv6: cidrs(pick['ipv6-address']),
 			prefix6: prefixes(pick['ipv6-prefix']),
@@ -788,7 +814,7 @@ return baseclass.extend({
 		});
 		return Object.keys(devs).filter(function(n) {
 			var d = obj(devs[n]), m = VLAN_DEV.exec(n);
-			return routed[n] === true && n !== line.dev && n !== line.l3dev && !!d.statistics && (d.devtype === 'vlan' || d.type === 'VLAN') &&
+			return routed[n] === true && n !== line.dev && n !== line.l3dev && n !== line.underDev && !!d.statistics && (d.devtype === 'vlan' || d.type === 'VLAN' || d.type === '8021q') &&
 				(typeof d.parent === 'string' ? d.parent : m && m[1]) === on;
 		});
 	},
@@ -1465,7 +1491,7 @@ return baseclass.extend({
 			   uplink falls back to while every line is down */
 			if (!x || typeof x.iface !== 'string' || x.defaultRoute === false) return;
 			/* a line that is not on a bridge: the device under its PPPoE session too */
-			var names = [ x.port ].concat(x.port && x.port === x.l3dev ? [ x.statsDev ] : []), e = null, name = fmt.safeText(x.iface, 32);
+			var names = [ x.port ].concat(x.port && x.port === x.l3dev ? [ x.underDev, x.statsDev ] : []), e = null, name = fmt.safeText(x.iface, 32);
 			function at(n) { return typeof n === 'string' ? byDev[n] || only[n] || byDev[under(n)] || null : null; }
 			/* the device itself, or the one a macvlan or a named VLAN is on */
 			names.forEach(function(n) { if (!e && typeof n === 'string') e = at(n) || at(obj(devs[n]).parent); });
@@ -1848,6 +1874,46 @@ return baseclass.extend({
 			var mac = macOf(hop, l3);
 			return mac ? linePort(mac, l3) : null;
 		}, kernel).slice(0, MAX_LINES))) : [];
+		/* A VLAN uplink counted on its offloaded parent keeps the VLAN's own
+		   counters when the parent is bridged, carries another interface or a
+		   sibling VLAN (router-on-a-stick, where offloaded sibling traffic
+		   also bypasses its VLAN counters), or belongs to a swconfig switch. */
+		uplinks.forEach(function(u) {
+			var base = u.underDev || u.dev;
+			if (!u.vlanParent || u.statsDev !== u.vlanParent || u.statsDev === base) return;
+			var parent = u.statsDev;
+			var sw = raw.switches && (own(raw.switches, base) || own(raw.switches, u.dev));
+			function usesParent(n) {
+				if (typeof n !== 'string' || !n) return false;
+				if (n === parent) return true;
+				if (n === base || n === u.dev || n === u.l3dev) return false;
+				var cur = n;
+				for (var k = 0; k < 4 && typeof cur === 'string'; k++) {
+					var cd = devs[cur], cm = VLAN_DEV.exec(cur);
+					var cp = (cd && typeof cd.parent === 'string' && cd.parent !== cur && devs[cd.parent]) ? cd.parent
+						: (cm && devs[cm[1]]) ? cm[1] : null;
+					if (!cp) break;
+					if (!((cd && (cd.devtype === 'vlan' || cd.type === 'VLAN' || cd.type === '8021q')) || cm)) break;
+					if (cp === parent) return true;
+					cur = cp;
+				}
+				return false;
+			}
+			var bridged = Object.keys(devs).some(function(bn) {
+				var bd = obj(devs[bn]);
+				return (bd.type === 'bridge' || bd.devtype === 'bridge' || Array.isArray(bd['bridge-members'])) && bd.up !== false && arr(bd['bridge-members']).some(usesParent);
+			});
+			var shared = bridged || upIfaces(raw.ifaces).some(function(i) {
+				if (arr(u.ifaces).indexOf(i.interface) >= 0) return false;
+				return [ i.l3_device, i.device ].some(function(n) {
+					return usesParent(n) || arr(obj(devs[n])['bridge-members']).some(usesParent);
+				});
+			});
+			if (sw || shared) {
+				u.statsDev = base;
+				u.stats = devs[base] && devs[base].statistics ? devs[base].statistics : u.ownStats;
+			}
+		});
 		routeWeights(uplinks, kernel);
 		uplinks.forEach(function(u) {
 			u.minus = self.lineVlans(u, devs, raw.ifaces);

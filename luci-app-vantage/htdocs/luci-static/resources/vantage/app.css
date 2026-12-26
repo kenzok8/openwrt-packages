@@ -1894,6 +1894,33 @@ html[data-darkmode="true"] .vt-app {
 	color: var(--vt-text); font: inherit; font-size: var(--vt-fs-md); font-weight: var(--vt-fw-regular); box-shadow: none;   /* the label around it is semibold */
 }
 .vt-app .vt-rename .vt-rename-input:focus { outline: none; border-color: var(--vt-focus); box-shadow: var(--vt-focus-ring); }
+/* the walk test (walk.js): its buttons are for a thumb, whatever the pointer */
+.vt-app .vt-walk { display: flex; flex-direction: column; gap: 1rem; }
+.vt-app .vt-walk p { margin: 0; }
+.vt-app .vt-walk-acts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.vt-app .vt-walk-acts .vt-btn { min-height: max(44px, 2.75rem); }
+.vt-app .vt-walk-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .625rem; min-height: 2.5rem; }
+.vt-app .vt-walk-now strong { font-size: var(--vt-fs-lg); font-weight: var(--vt-fw-bold); }
+.vt-app .vt-walk-rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.vt-app .vt-btn.vt-walk-room { min-height: 3.5rem; height: auto; padding: .375rem .5rem; justify-content: center; white-space: normal; overflow-wrap: anywhere; font-size: var(--vt-fs-md); }
+.vt-app .vt-btn.vt-walk-room[aria-pressed="true"] { background: var(--vt-accent-fill); border-color: var(--vt-accent-line); color: var(--vt-accent-fill-ink); font-weight: var(--vt-fw-semibold); }
+.vt-app .vt-walk-add { display: flex; gap: .5rem; margin: 0; }
+.vt-app .vt-walk-add .vt-rename-input { flex: 1; min-width: 0; min-height: max(44px, 2.75rem); }
+.vt-app .vt-walk-add .vt-btn { flex: none; min-height: max(44px, 2.75rem); }
+.vt-app .vt-walk-svg { display: block; width: 100%; height: 7rem; border-bottom: 1px solid var(--vt-line-2); }
+.vt-app .vt-walk-run { fill: none; stroke: var(--vt-sc); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.vt-app .vt-walk-gap { fill: var(--vt-surface-3); }
+.vt-app .vt-walk-move { fill: none; stroke: var(--vt-text-3); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.vt-app .vt-walk-ats { position: relative; height: 1.375rem; margin-top: .25rem; }
+.vt-app .vt-walk-at { position: absolute; top: 0; box-sizing: border-box; padding: 0 .1875rem; border-left: 1px solid var(--vt-line-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--vt-fs-micro); line-height: 1.375rem; color: var(--vt-text-2); }
+.vt-app .vt-walk-foot { margin-top: .25rem; display: flex; justify-content: space-between; gap: .5rem; font-size: var(--vt-fs-micro); color: var(--vt-text-3); }
+.vt-app .vt-walk-sum { display: flex; flex-direction: column; gap: .75rem; }
+.vt-app .vt-walk-sumroom { display: flex; flex-direction: column; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
+.vt-app .vt-walk-sumroom h5 { margin: 0; padding: 0; border: 0; font-size: var(--vt-fs-base); font-weight: var(--vt-fw-semibold); color: var(--vt-text); }
+.vt-app .vt-walk-band { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; font-size: var(--vt-fs-sm); }
+.vt-app .vt-walk-check { display: flex; align-items: center; gap: .5rem; min-height: max(44px, 2.75rem); margin: 0; font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-regular); color: var(--vt-text-2); }
+.vt-app .vt-walk-check input { flex: none; margin: 0; }
+.vt-app .vt-walk-export { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
 .vt-app .vt-icon-caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; justify-content: space-between; color: var(--vt-text-2); font-weight: var(--vt-fw-semibold); font-size: var(--vt-fs-sm); }
 .vt-app .vt-icon-name { color: var(--vt-text); font-weight: var(--vt-fw-medium); overflow-wrap: anywhere; }
 .vt-app .vt-icon-picks { display: flex; flex-wrap: wrap; gap: .25rem; }
