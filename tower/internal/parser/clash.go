@@ -51,6 +51,18 @@ func parseClashYAML(text, sourceID string) ParsedContent {
 		var pluginMux *bool
 		var shadowTLS *model.ShadowTLSOptions
 
+		if kind == model.KindSnell {
+			var ok bool
+			obfsMode, obfsHost, shadowTLS, ok = clashSnellWrapper(d, obfsMode, obfsHost)
+			if !ok {
+				rejected++
+				continue
+			}
+			if shadowTLS != nil {
+				sip003Plugin = "shadow-tls"
+			}
+		}
+
 		if kind == model.KindShadowsocks {
 			if hasKey(d, "udp") {
 				if _, ok := udpRelayPreference(str(d["udp"])); !ok {
@@ -126,7 +138,7 @@ func parseClashYAML(text, sourceID string) ParsedContent {
 			SNI:                          normalizedSNI(firstNonEmpty(str(d["servername"]), str(d["sni"]))),
 			HostHeader:                   firstNonEmpty(str(d["authority"]), pluginHost, clashHostHeader(d["host"])),
 			Path:                         clashPath(d, network, pluginPath),
-			ALPN:                         normalizedALPN(csvValues(str(d["alpn"]))),
+			ALPN:                         normalizedALPN(stringList(d["alpn"])),
 			RealityPublicKey:             map[bool]string{true: firstNonEmpty(str(d["public-key"]), str(d["pbk"])), false: ""}[hasReality],
 			RealityShortID:               map[bool]string{true: clashYAMLScalar(firstNonEmpty(str(d["short-id"]), str(d["sid"]))), false: ""}[hasReality],
 			RealitySupportX25519MLKEM768: map[bool]*bool{true: trueOnlyBoolPtr(str(d["support-x25519mlkem768"])), false: nil}[hasReality],
@@ -150,7 +162,7 @@ func parseClashYAML(text, sourceID string) ParsedContent {
 			node.UpMbps = mbps(firstNonEmpty(str(d["up"]), str(d["up-speed"])))
 			node.DownMbps = mbps(firstNonEmpty(str(d["down"]), str(d["down-speed"])))
 		}
-		if kind == model.KindShadowsocks && hasKey(d, "udp") {
+		if (kind == model.KindShadowsocks || shadowTLS != nil) && hasKey(d, "udp") {
 			node.UDPRelayEnabled, _ = udpRelayPreference(str(d["udp"]))
 		}
 		if kind == model.KindWireGuard {
@@ -159,11 +171,11 @@ func parseClashYAML(text, sourceID string) ParsedContent {
 			node.WireGuardPreSharedKey = firstNonEmpty(str(d["pre-shared-key"]), str(d["preshared-key"]))
 			node.WireGuardIPv4 = str(d["ip"])
 			node.WireGuardIPv6 = str(d["ipv6"])
-			node.WireGuardAllowedIPs = strings.Join(csvValues(firstNonEmpty(str(d["allowed-ips"]), "0.0.0.0/0,::/0")), ",")
-			node.WireGuardReserved = strings.Join(csvValues(str(d["reserved"])), ",")
+			node.WireGuardAllowedIPs = firstNonEmpty(strings.Join(stringList(d["allowed-ips"]), ","), "0.0.0.0/0,::/0")
+			node.WireGuardReserved = strings.Join(stringList(d["reserved"]), ",")
 			node.WireGuardMTU = numPtr(str(d["mtu"]))
 			node.WireGuardPersistentKeepalive = numPtr(firstNonEmpty(str(d["persistent-keepalive"]), str(d["keepalive"])))
-			node.WireGuardDNS = strings.Join(csvValues(str(d["dns"])), ",")
+			node.WireGuardDNS = strings.Join(stringList(d["dns"]), ",")
 		}
 		applyClashHosts(node, hosts)
 		nodes = append(nodes, *node)
@@ -247,7 +259,46 @@ func clashPath(d map[string]any, network, pluginPath string) string {
 	if network == "grpc" {
 		return firstNonEmpty(str(d["grpc-service-name"]), str(d["service-name"]), str(d["path"]))
 	}
+	// http-opts writes path as a list.
+	if values := list(d["path"]); len(values) > 0 {
+		return str(values[0])
+	}
 	return str(d["path"])
+}
+
+// clashSnellWrapper reads a Snell node's obfuscation. mihomo writes ShadowTLS
+// as `obfs-opts: {mode: shadow-tls, …}`, Stash and Sub-Store as `plugin:
+// shadow-tls`. ok is false when the wrapper cannot be kept: importing the node
+// as plain Snell would give one that never connects.
+func clashSnellWrapper(d map[string]any, mode, host string) (string, string, *model.ShadowTLSOptions, bool) {
+	options := func(key string) map[string]string {
+		out := map[string]string{}
+		for k, v := range asMap(d[key]) {
+			out[strings.ToLower(k)] = str(v)
+		}
+		return out
+	}
+	plugin := strings.ToLower(str(d["plugin"]))
+	if plugin != "" {
+		if plugin != "shadow-tls" {
+			return "", "", nil, false
+		}
+		shadowTLS := shadowTLSOptions(options("plugin-opts"))
+		return mode, host, shadowTLS, shadowTLS != nil
+	}
+	opts := options("obfs-opts")
+	switch strings.ToLower(opts["mode"]) {
+	case "":
+		return mode, host, nil, true
+	case "http", "tls":
+		return strings.ToLower(opts["mode"]), opts["host"], nil, true
+	case "shadow-tls":
+		delete(opts, "mode")
+		shadowTLS := shadowTLSOptions(opts)
+		return "", "", shadowTLS, shadowTLS != nil
+	default:
+		return "", "", nil, false
+	}
 }
 
 func clashHostHeader(value any) string {
@@ -383,6 +434,20 @@ func list(v any) []any {
 		return out
 	}
 	return nil
+}
+
+// stringList reads a field written either as a YAML list or as one
+// comma-separated string.
+func stringList(v any) []string {
+	values := list(v)
+	if values == nil {
+		return csvValues(str(v))
+	}
+	var out []string
+	for _, item := range values {
+		out = append(out, csvValues(str(item))...)
+	}
+	return out
 }
 
 func hasKey(m map[string]any, key string) bool {

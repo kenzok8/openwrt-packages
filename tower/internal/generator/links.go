@@ -54,7 +54,7 @@ func Link(node model.ProxyNode) string {
 	if node.Kind == model.KindShadowsocks && node.UDPRelayEnabled != nil {
 		return canonicalLink(node)
 	}
-	if isReusable(original) && !needsInferredWebSocketHost(node) {
+	if isReusable(original) && !needsInferredWebSocketHost(node) && !IsVMessURL(original) {
 		return original
 	}
 	return canonicalLink(node)
@@ -111,11 +111,26 @@ func isReusable(uri string) bool {
 	return false
 }
 
-// needsInferredWebSocketHost reports whether Tower had to infer the narrow
-// VLESS WebSocket Host fallback. In that case the raw URI must be rebuilt so a
-// shared node receives the same repair as an exported subscription.
+// IsVMessURL reports the Xray `vmess://uuid@host` form. dae and other clients
+// read only v2rayN's JSON, so vmessLink rewrites it wherever JSON can hold the
+// node.
+func IsVMessURL(uri string) bool {
+	if !strings.HasPrefix(strings.ToLower(uri), "vmess://") {
+		return false
+	}
+	body := uri[len("vmess://"):]
+	if end := strings.IndexAny(body, "?#"); end >= 0 {
+		body = body[:end]
+	}
+	return strings.Contains(body, "@")
+}
+
+// needsInferredWebSocketHost reports whether the raw URI must be rebuilt so a
+// shared node receives the same inferred Host as an exported subscription.
+// Only for an IP endpoint: with a domain endpoint the original link is complete
+// under Xray's own Host rule, and rebuilding would drop unmodelled parameters.
 func needsInferredWebSocketHost(node model.ProxyNode) bool {
-	return strings.TrimSpace(node.HostHeader) == "" && shareTransportHost(node) != ""
+	return strings.TrimSpace(node.HostHeader) == "" && isIPAddress(node.Server) && exportableTransportHost(node) != ""
 }
 
 func shadowsocksLink(node model.ProxyNode) (string, bool) {
@@ -201,6 +216,10 @@ func vmessLink(node model.ProxyNode) (string, bool) {
 	if node.UUID == "" {
 		return "", false
 	}
+	// v2rayN's JSON has no public key field; REALITY needs the URL form.
+	if node.UsesReality() {
+		return standardLink(node)
+	}
 	aid := 0
 	if node.AlterID != nil {
 		aid = *node.AlterID
@@ -232,7 +251,7 @@ func vmessLink(node model.ProxyNode) (string, bool) {
 	if node.SNI != "" {
 		obj["sni"] = node.SNI
 	}
-	if h := shareTransportHost(node); h != "" {
+	if h := exportableTransportHost(node); h != "" {
 		obj["host"] = h
 	}
 	if node.Path != "" {
@@ -240,6 +259,9 @@ func vmessLink(node model.ProxyNode) (string, bool) {
 	}
 	if a := linkALPN(node.ALPN); a != "" {
 		obj["alpn"] = a
+	}
+	if node.Fingerprint != "" {
+		obj["fp"] = node.Fingerprint
 	}
 	if node.SkipCertificateVerification {
 		obj["allowInsecure"] = true
@@ -285,6 +307,8 @@ func standardScheme(kind model.ProxyKind, tls bool) string {
 	switch kind {
 	case model.KindVLESS:
 		return "vless"
+	case model.KindVMess:
+		return "vmess"
 	case model.KindTrojan:
 		return "trojan"
 	case model.KindHysteria2:
@@ -309,7 +333,7 @@ func standardScheme(kind model.ProxyKind, tls bool) string {
 
 func standardUserinfo(node model.ProxyNode) string {
 	switch node.Kind {
-	case model.KindVLESS:
+	case model.KindVLESS, model.KindVMess:
 		if node.UUID != "" {
 			return url.User(node.UUID).String()
 		}
@@ -350,6 +374,12 @@ func buildStandardQuery(node model.ProxyNode) string {
 	if node.UsesVLESSEncryption() {
 		add("encryption", node.VLESSEncryption)
 	}
+	if node.Kind == model.KindVMess {
+		add("encryption", firstNonEmpty(node.Cipher, "auto"))
+		if id := ptrInt(node.AlterID, 0); id != 0 {
+			add("alterId", strconv.Itoa(id))
+		}
+	}
 
 	if node.UsesReality() {
 		add("security", "reality")
@@ -386,7 +416,7 @@ func buildStandardQuery(node model.ProxyNode) string {
 	if node.SNI != "" {
 		add("sni", node.SNI)
 	}
-	if h := shareTransportHost(node); h != "" {
+	if h := exportableTransportHost(node); h != "" {
 		add("host", h)
 	}
 	if node.Path != "" {
@@ -550,23 +580,37 @@ func snellLine(node model.ProxyNode) string {
 	return strings.Join(parts, ", ")
 }
 
-// shareTransportHost mirrors Tower's exportableTransportHost: the explicit
-// Host header, or the inferred VLESS WebSocket host when the server is an IP
-// address and the SNI is a DNS name.
-func shareTransportHost(node model.ProxyNode) string {
+// exportableTransportHost mirrors Tower's helper of the same name: the
+// explicit Host header, or the SNI for a TLS WebSocket / HTTPUpgrade node that
+// has none. Xray and sing-box fall back to the SNI themselves, but mihomo sends
+// the server address for VMess and VLESS, which a CDN rejects. With a domain
+// endpoint only share links get the SNI, since a Clash config already names
+// the Host its own core would send.
+func exportableTransportHost(node model.ProxyNode) string {
 	if explicit := strings.TrimSpace(node.HostHeader); explicit != "" {
 		return explicit
 	}
-	if node.Kind != model.KindVLESS || node.UsesReality() ||
-		strings.ToLower(node.Transport) != "ws" || !node.TLS ||
-		!isIPAddress(node.Server) {
+	switch node.Kind {
+	case model.KindVLESS, model.KindVMess, model.KindTrojan:
+	default:
+		return ""
+	}
+	transport := strings.ToLower(node.Transport)
+	if node.UsesReality() || !node.TLS || transport != "ws" && transport != "httpupgrade" ||
+		!isIPAddress(node.Server) && !cameFromShareLink(node) {
 		return ""
 	}
 	sni := strings.TrimSpace(node.SNI)
-	if isDNSHost(sni) {
-		return sni
+	if !isDNSHost(sni) || strings.EqualFold(sni, node.Server) {
+		return ""
 	}
-	return ""
+	return sni
+}
+
+func cameFromShareLink(node model.ProxyNode) bool {
+	lower := strings.ToLower(strings.TrimSpace(node.RawURI))
+	return strings.HasPrefix(lower, "vless://") || strings.HasPrefix(lower, "vmess://") ||
+		strings.HasPrefix(lower, "trojan://")
 }
 
 func isImplicitTLS(kind model.ProxyKind) bool {

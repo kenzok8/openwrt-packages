@@ -173,6 +173,10 @@ func compileDAE(opts Options) (daePlan, PreflightResult) {
 				warning("node_protocol", fmt.Sprintf("nodes[%d]", i), fmt.Sprintf("节点 %q 使用 dae 不支持的协议，已跳过", n.Name))
 				continue
 			}
+			if !Expressible(opts.Target, n) {
+				warning("node_options", fmt.Sprintf("nodes[%d]", i), fmt.Sprintf("节点 %q 使用 dae 无法读取的 REALITY 或 ShadowTLS 参数，已跳过", n.Name))
+				continue
+			}
 			kept = append(kept, n)
 		}
 		nodes = kept

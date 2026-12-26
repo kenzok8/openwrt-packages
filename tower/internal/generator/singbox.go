@@ -505,8 +505,8 @@ func singBoxTransport(node model.ProxyNode) map[string]any {
 		if p := node.ExportablePath(); p != "" {
 			up["path"] = p
 		}
-		if node.HostHeader != "" {
-			up["host"] = node.HostHeader
+		if h := exportableTransportHost(node); h != "" {
+			up["host"] = h
 		}
 		return up
 	}

@@ -247,7 +247,7 @@ func daeLinkableNodes(target model.ClientTarget, st *store.State, sourceID strin
 		if node.IsSubscriptionMetadata != nil && *node.IsSubscriptionMetadata {
 			continue
 		}
-		if generator.Link(node) == "" {
+		if !generator.Expressible(client, node) || generator.Link(node) == "" {
 			continue
 		}
 		out = append(out, node)

@@ -67,8 +67,12 @@ func Generate(opts Options) (string, error) {
 		return "", fmt.Errorf("unknown client target %q", opts.Target)
 	}
 	opts.Nodes = FilterNodes(opts.Nodes, opts.Protocols)
-	opts.Nodes = filterExpressibleNodes(opts.Target, opts.Nodes)
 	family := opts.Target.Family()
+	// The sing-box and dae compilers filter for themselves: their preflight and
+	// their export must see the same nodes or the plan digests never match.
+	if family != model.FamilySingBox && family != model.FamilyDAE {
+		opts.Nodes = filterExpressibleNodes(opts.Target, opts.Nodes)
+	}
 	if family != model.FamilyDAE && opts.Scheme != nil {
 		for _, group := range opts.Scheme.Groups {
 			if group.Kind == model.KindDAENativeAuto {
@@ -219,6 +223,9 @@ func filterExpressibleNodes(target model.ClientTarget, nodes []model.ProxyNode) 
 		if family == model.FamilySurge && n.Kind == model.KindVLESS && !surgeAcceptsVLESS(n) {
 			continue
 		}
+		if !vmessRealityAccepted(family, n) {
+			continue
+		}
 		if family == model.FamilyClash && n.Kind == model.KindSnell && !clashAcceptsSnell(target, n) {
 			continue
 		}
@@ -228,6 +235,22 @@ func filterExpressibleNodes(target model.ClientTarget, nodes []model.ProxyNode) 
 		out = append(out, n)
 	}
 	return out
+}
+
+// Expressible reports whether the target can carry this node unchanged.
+func Expressible(target model.ClientTarget, node model.ProxyNode) bool {
+	return len(filterExpressibleNodes(target, []model.ProxyNode{node})) == 1
+}
+
+// vmessRealityAccepted reports whether a VMess node's REALITY layer survives
+// the export. Surge documents REALITY for VLESS only, Shadowrocket's node line
+// writes the key for VLESS only, and dae reads VMess from v2rayN JSON, which
+// has no public key field; each would emit a node that never connects.
+func vmessRealityAccepted(family model.FormatFamily, node model.ProxyNode) bool {
+	if node.Kind != model.KindVMess || !node.UsesReality() {
+		return true
+	}
+	return family == model.FamilyClash || family == model.FamilySingBox
 }
 
 // shadowTLSAccepted mirrors the Swift ShadowTLS gate: a wrapped node is only

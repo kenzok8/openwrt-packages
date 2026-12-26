@@ -325,7 +325,12 @@ func parseShadowsocksR(raw, sourceID string) *model.ProxyNode {
 // parseVMess handles the base64-JSON `vmess://` form, falling back to the
 // legacy `method:uuid@host:port` form.
 func parseVMess(raw, sourceID string) *model.ProxyNode {
-	encoded := strings.TrimPrefix(raw, "vmess://")
+	encoded := raw[len("vmess://"):]
+	// `vmess://uuid@host:port?…` is the Xray link standard, the only VMess
+	// form with a defined place for REALITY's public key.
+	if end := strings.IndexAny(encoded+"?", "?#"); strings.Contains(encoded[:end], "@") {
+		return parseStandardURL(raw, model.KindVMess, sourceID)
+	}
 	body := encoded
 	if qi := strings.IndexByte(encoded, '?'); qi >= 0 {
 		body = encoded[:qi]
@@ -362,6 +367,17 @@ func parseVMess(raw, sourceID string) *model.ProxyNode {
 			return nil
 		}
 	}
+	// v2rayN's JSON has no public key field; some producers add `pbk`. Without
+	// it a REALITY node would import as plaintext.
+	realityPublicKey := stringValue(j["pbk"])
+	carriesReality := tlsValue == "reality" || realityPublicKey != ""
+	if carriesReality && realityPublicKey == "" {
+		return nil
+	}
+	realityShortID := ""
+	if carriesReality {
+		realityShortID = stringValue(j["sid"])
+	}
 	return &model.ProxyNode{
 		SourceID:                    sourceID,
 		Kind:                        model.KindVMess,
@@ -371,11 +387,14 @@ func parseVMess(raw, sourceID string) *model.ProxyNode {
 		Cipher:                      firstNonEmpty(stringValue(j["scy"]), "auto"),
 		UUID:                        uuid,
 		Transport:                   firstNonEmpty(transport, "tcp"),
-		TLS:                         tlsValue == "tls" || tlsValue == "true",
+		TLS:                         tlsValue == "tls" || tlsValue == "true" || carriesReality,
 		SNI:                         normalizedSNI(stringValue(j["sni"])),
 		HostHeader:                  stringValue(j["host"]),
 		Path:                        stringValue(j["path"]),
 		ALPN:                        stringValue(j["alpn"]),
+		RealityPublicKey:            realityPublicKey,
+		RealityShortID:              realityShortID,
+		Fingerprint:                 stringValue(j["fp"]),
 		SkipCertificateVerification: boolValue(j["allowInsecure"]),
 		AlterID:                     intPtr(j["aid"]),
 		RawURI:                      raw,
@@ -433,9 +452,24 @@ func parseLegacyVMess(raw, sourceID string) *model.ProxyNode {
 	if hostHeader == "" {
 		hostHeader = percentDecode(query["host"])
 	}
-	insecure := query["allowinsecure"]
-	if insecure == "" {
-		insecure = query["tls-verification"]
+	// The two keys mean opposite things: `allowInsecure=1` skips the check,
+	// `tls-verification=1` performs it.
+	skipVerify := false
+	if v, ok := query["allowinsecure"]; ok && v != "" {
+		skipVerify = isTrueish(v)
+	} else if v, ok := query["tls-verification"]; ok && v != "" {
+		skipVerify = !isTrueish(v)
+	}
+	realityPublicKey := percentDecode(query["pbk"])
+	carriesReality := realityPublicKey != "" || strings.EqualFold(query["tls"], "reality") ||
+		strings.EqualFold(query["security"], "reality")
+	if carriesReality && realityPublicKey == "" {
+		return nil
+	}
+	realityShortID, fingerprint := "", ""
+	if carriesReality {
+		realityShortID = percentDecode(query["sid"])
+		fingerprint = percentDecode(firstNonEmpty(query["fp"], query["fingerprint"]))
 	}
 	return &model.ProxyNode{
 		SourceID:                    sourceID,
@@ -446,11 +480,14 @@ func parseLegacyVMess(raw, sourceID string) *model.ProxyNode {
 		Cipher:                      cipher,
 		UUID:                        uuid,
 		Transport:                   transport,
-		TLS:                         isTrueish(query["tls"]),
+		TLS:                         carriesReality || isTrueish(query["tls"]),
 		SNI:                         normalizedSNI(sni),
 		HostHeader:                  hostHeader,
 		Path:                        percentDecode(query["path"]),
-		SkipCertificateVerification: isTrueish(insecure),
+		RealityPublicKey:            realityPublicKey,
+		RealityShortID:              realityShortID,
+		Fingerprint:                 fingerprint,
+		SkipCertificateVerification: skipVerify,
 		AlterID:                     intPtr(query["alterid"]),
 		RawURI:                      raw,
 	}
@@ -496,6 +533,9 @@ func parseLegacyVLESS(raw, sourceID string) *model.ProxyNode {
 	}
 	realityPublicKey := percentDecode(query["pbk"])
 	tlsValue := strings.ToLower(firstNonEmpty(query["security"], query["tls"]))
+	if tlsValue == "reality" && realityPublicKey == "" {
+		return nil
+	}
 	rawTransport := percentDecode(firstNonEmpty(query["type"], query["network"], query["obfs"]))
 	transport := normalizedTransport(strings.ToLower(rawTransport))
 	if transport == "xhttp" && !xhttpExtraIsEmpty(percentDecode(query["extra"])) {
@@ -613,13 +653,31 @@ func parseStandardURL(raw string, kind model.ProxyKind, sourceID string) *model.
 	carriesReality := security == "reality" ||
 		(kind == model.KindVLESS && realityPublicKey != "")
 
+	// Tower models Trojan as TLS, and REALITY needs the server public key.
+	// Importing either without it yields a node that never connects.
+	if kind == model.KindTrojan && strings.EqualFold(query["security"], "none") {
+		return nil
+	}
+	if carriesReality && realityPublicKey == "" {
+		return nil
+	}
+
 	flow := query["flow"]
 	if flow == "" && kind == model.KindVLESS && query["xtls"] == "2" {
 		flow = "xtls-rprx-vision"
 	}
 
-	credential := percentDecode(u.User.Username())
-	password := percentDecode(passwordOf(u))
+	// url.Parse has already percent-decoded the userinfo; decoding again would
+	// corrupt a secret containing a literal `%`.
+	credential := u.User.Username()
+	password := passwordOf(u)
+	switch kind {
+	case model.KindTrojan, model.KindAnyTLS, model.KindHysteria, model.KindHysteria2:
+		// The whole userinfo is one secret: `hy2://user:pass@host`.
+		if _, ok := u.User.Password(); ok {
+			credential += ":" + password
+		}
+	}
 
 	var tuicUUID, tuicPassword string
 	if kind == model.KindTUIC {
@@ -649,6 +707,18 @@ func parseStandardURL(raw string, kind model.ProxyKind, sourceID string) *model.
 		nodeUUID = credential
 	}
 
+	cipher := ""
+	var alterID *int
+	if kind == model.KindVMess {
+		// `vmess://ws+tls:uuid-0@host` is an older dialect whose user is the
+		// transport, not the id.
+		if _, ok := u.User.Password(); ok || credential == "" {
+			return nil
+		}
+		cipher = firstNonEmpty(query["encryption"], "auto")
+		alterID = intPtr(firstNonEmpty(query["alterid"], query["aid"]))
+	}
+
 	username := ""
 	if kind == model.KindSOCKS5 || kind == model.KindHTTP {
 		username = credential
@@ -675,6 +745,7 @@ func parseStandardURL(raw string, kind model.ProxyKind, sourceID string) *model.
 		Name:                         name,
 		Server:                       server,
 		Port:                         port,
+		Cipher:                       cipher,
 		Password:                     nodePassword,
 		UUID:                         nodeUUID,
 		Username:                     username,
@@ -694,6 +765,7 @@ func parseStandardURL(raw string, kind model.ProxyKind, sourceID string) *model.
 		Fingerprint:                  firstNonEmpty(query["fp"], query["client_fingerprint"], query["client-fingerprint"], map[bool]string{true: query["fingerprint"], false: ""}[carriesReality]),
 		Flow:                         flow,
 		SkipCertificateVerification:  isTrueish(firstNonEmpty(query["allowinsecure"], query["insecure"], query["allow_insecure"])),
+		AlterID:                      alterID,
 		ProtocolName:                 map[bool]string{true: query["protocol"], false: ""}[kind == model.KindHysteria],
 		Obfs:                         obfs,
 		ObfsParam:                    obfsParam,

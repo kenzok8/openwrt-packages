@@ -603,8 +603,10 @@ func appendClashTransport(node model.ProxyNode, target model.ClientTarget, value
 		"    skip-cert-verify: "+strconv.FormatBool(node.SkipCertificateVerification),
 	)
 	if node.SNI != "" {
+		// `servername` belongs to VMess/VLESS; mihomo ignores it on Trojan
+		// and falls back to the server address.
 		key := "servername"
-		if target == model.ClientStash && node.Kind == model.KindTrojan {
+		if node.Kind == model.KindTrojan {
 			key = "sni"
 		}
 		*values = append(*values, "    "+key+": "+yaml(node.SNI))
@@ -725,13 +727,6 @@ func wireGuardReservedBytes(node model.ProxyNode) []int {
 		out = append(out, n)
 	}
 	return out
-}
-
-func exportableTransportHost(node model.ProxyNode) string {
-	if h := strings.TrimSpace(node.HostHeader); h != "" {
-		return h
-	}
-	return ""
 }
 
 func ptrInt(p *int, def int) int {

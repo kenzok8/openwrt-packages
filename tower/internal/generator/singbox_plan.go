@@ -149,7 +149,7 @@ func mapSingBoxGeoIPCN(scheme *model.RuleScheme) (*model.RuleScheme, []int) {
 }
 
 func compileSingBox(opts Options) (singBoxPlan, PreflightResult) {
-	opts.Nodes = FilterNodes(opts.Nodes, opts.Protocols)
+	opts.Nodes = filterExpressibleNodes(opts.Target, FilterNodes(opts.Nodes, opts.Protocols))
 	var regionIssues []PreflightIssue
 	opts, regionIssues = applyServiceRegions(opts)
 	digestOptions := opts

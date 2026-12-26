@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/kenzok8/tower/internal/generator"
 	"github.com/kenzok8/tower/internal/model"
 )
 
@@ -129,6 +130,10 @@ func (s *Service) createLocalShareWithRegions(destination string, nodeIDs []stri
 }
 
 func reusableShareLink(kind, link string) bool {
+	// Only a VMess REALITY node keeps the URL form, which daede cannot read.
+	if generator.IsVMessURL(link) {
+		return false
+	}
 	schemes := map[string][]string{
 		"ss": {"ss"}, "vmess": {"vmess"}, "vless": {"vless"},
 		"trojan": {"trojan"}, "hysteria": {"hysteria"},
