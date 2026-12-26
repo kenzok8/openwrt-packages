@@ -1192,8 +1192,14 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	display: none; flex: 1 0 auto; align-items: center; justify-content: center; gap: var(--sp-3);
 	color: var(--text-2); font-size: var(--fs-lg); font-weight: 500;
 }
-#view:has(> div[class="spinning"]:only-child, > div[class="spinning"]:first-child + script:last-child) ~ .vt-view-loading { display: flex; }
-#view:has(~ .vt-view-loading) > div[class="spinning"]:first-child:is(:only-child, :has(+ script:last-child)) { display: none; }
+/* Test the container itself. A :has() dependency on an ancestor or
+   sibling would restyle the whole view on every live text update. */
+.vt-main:has(> .vt-view-loading):has(> #view > div[class="spinning"]:only-child, > #view > div[class="spinning"]:first-child + script:last-child) {
+	--vt-pending: flex;
+	--vt-core-spinner: none;
+}
+.vt-main > .vt-view-loading { display: var(--vt-pending, none); }
+#view > div[class="spinning"]:first-child { display: var(--vt-core-spinner, flex); }
 .vt-view-loading > .spinning { display: flex; }
 .vt-view-loading > .spinning::before { width: 2rem; height: 2rem; border-width: .25rem; margin: 0; }
 
@@ -1205,8 +1211,8 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 		position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
 	}
 	.vt-view-loading:has(+ .vt-skeleton) > .spinning { display: none; }
-	#view:has(> div[class="spinning"]:only-child, > div[class="spinning"]:first-child + script:last-child) ~ .vt-skeleton {
-		display: flex; flex-direction: column; flex: 1 1 0; gap: var(--sp-4);
+	.vt-main > .vt-skeleton {
+		display: var(--vt-pending, none); flex-direction: column; flex: 1 1 0; gap: var(--sp-4);
 		container-type: size; overflow: hidden; pointer-events: none;
 		--sk-fill: color-mix(in srgb, var(--text-3) 16%, var(--s1));
 		mask-image: linear-gradient(black calc(100% - 2rem), transparent);
@@ -2321,13 +2327,13 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 	/* LuCI can replace the initial spinner in a single frame. Keep it
 	   accessible throughout, and let slower requests show progress. */
 	#view > .spinning:first-child, .vt-view-loading { animation: vt-load-in .1s ease-out .18s backwards; }
-	.vt-tabs[hidden] + .vt-main #view:not(:has(> .spinning:first-child)) { animation: vt-load-in .18s ease-out; }
+	.vt-tabs[hidden] + .vt-main #view:not(:has(> .spinning:first-child)) { animation: var(--vt-entry, vt-load-in .18s ease-out); }
 	html:not([data-vt-power="low"]) .vt-pref-pane,
-	html:not([data-vt-power="low"]) #vt-tabs + .vt-main:has(> .vt-skeleton) #view:not(:has(> .spinning:first-child)),
 	.vt-tabs:not([hidden]) + .vt-main #view:not(:has(> .spinning:first-child)),
 	.cbi-tabmenu.vt-tab-moving + [data-initialized] > [data-tab-active="true"] {
 		animation: vt-pane-in .14s ease-out;
 	}
+	html:not([data-vt-power="low"]) #vt-tabs + .vt-main:has(> .vt-skeleton) { --vt-entry: vt-pane-in .14s ease-out; }
 }
 @keyframes vt-load-in { from { opacity: 0; } }
 @keyframes vt-pane-in { from { opacity: .65; } to { opacity: 1; } }
