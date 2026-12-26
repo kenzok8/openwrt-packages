@@ -622,10 +622,10 @@ function moved(error) {
 // 1.5 kB (128 KiB of "{}," took 66 MB). So the text may open at most
 // MAX_OPEN objects and arrays and hold at most MAX_COMMAS commas, counted
 // as bytes wherever they stand, in a string too. The fullest report an
-// access point can make has 950 and 7524 including 64 own addresses,
-// 16 radio modes and three counts per station. Its free text can add
-// 639 to either (8163 commas). 2048 objects take json() about as
-// much memory as that fullest report does (some 2.5 MB).
+// access point can make has 950 and 7542 including 64 own addresses,
+// 16 radio modes and powers, three counts per station and both coverage
+// flags. Free text can add 639 to either (8181 commas). 2048 objects
+// take json() about as much memory as that report does (some 2.5 MB).
 const MAX_OPEN = 2048;
 const MAX_COMMAS = 8192;
 const RE_NOT_OPEN = /[^[{]+/g;
@@ -741,6 +741,12 @@ function normalize(r) {
 	};
 	let ifs = {}, stas = {}, seen = {}, owns = {}, nports = 0;
 
+	// Older APs cannot distinguish a full list from a truncated one.
+	if (r.incomplete === true || (type(r.stations) == 'array' && length(r.stations) >= MAX_STATIONS))
+		out.incomplete = true;
+	if (r.wired_incomplete === true || (type(r.wired) == 'array' && length(r.wired) >= MAX_WIRED))
+		out.wired_incomplete = true;
+
 	// its own addresses (#167); a report from before them has none
 	for (let m in ((type(r.macs) == 'array') ? r.macs : [])) {
 		if (length(out.macs) >= MAX_OWN)
@@ -853,16 +859,47 @@ function port_rate(p, q, dt) {
 		: [ rate(p.rx_bytes, q?.rx_bytes, dt), rate(p.tx_bytes, q?.tx_bytes, dt) ];
 }
 
+// A port's counters belong to a client only if both reports agree that
+// it had that port alone, including the list of hosts in each report.
+function owners(r) {
+	let out = {};
+
+	if (r?.wired_incomplete)
+		return out;
+
+	for (let x in (r?.wired ?? []))
+		out[x.port] = (r.ports[x.port]?.hosts == 1 && out[x.port] == null) ? x.mac : false;
+
+	return out;
+}
+
 // what the dashboard gets of a report (normalize's), with rates against
 // the one before it dt seconds earlier (dt 0: none yet)
 function view(r, prev, dt) {
-	let pst = {}, pport = (type(prev?.ports) == 'object') ? prev.ports : {};
+	if (prev && ((r.uptime != null && prev.uptime != null && r.uptime < prev.uptime) ||
+	    (r.mac && prev.mac && r.mac != prev.mac)))
+		prev = null;
 
+	let pst = {}, before = owners(prev), now = owners(r), old = {}, changed = {};
+
+	for (let s in (prev?.ssids ?? []))
+		old[s.ifname] = s.bssid;
+	for (let s in r.ssids)
+		changed[s.ifname] = s.bssid && old[s.ifname] && s.bssid != old[s.ifname];
 	for (let x in (prev?.stations ?? []))
 		pst[x.mac] = x;
+	for (let x in r.stations) {
+		let p = pst[x.mac];
+
+		if (p && (p.ifname != x.ifname || changed[x.ifname] ||
+		    (x.connected != null && p.connected != null && x.connected < p.connected)))
+			delete pst[x.mac];
+	}
 
 	return {
 		name: r.name, model: r.model, uptime: r.uptime, mac: r.mac, macs: r.macs,
+		...(r.incomplete === true ? { incomplete: true } : {}),
+		...(r.wired_incomplete === true ? { wiredIncomplete: true } : {}),
 		ssids: map(r.ssids, (x) => ({
 			ifname: x.ifname, bssid: x.bssid, ssid: x.ssid, freq: primary_freq(x),
 			channel: x.channel, band: band(primary_freq(x)), ...radio_mode(x.htmode, x.txpower)
@@ -874,9 +911,9 @@ function view(r, prev, dt) {
 			...(x.tx_packets != null || x.tx_retries != null || x.tx_failed != null
 				? { txPackets: x.tx_packets, txRetries: x.tx_retries, txFailed: x.tx_failed } : {})
 		})),
-		// a port's traffic is its host's only when the host has it alone
 		wired: map(r.wired, (x) => {
-			let p = r.ports[x.port], q = pport[x.port], one = (p.hosts == 1), b = one ? port_rate(p, q, dt) : [ null, null ];
+			let p = r.ports[x.port], one = now[x.port] == x.mac && before[x.port] == x.mac;
+			let b = one ? port_rate(p, prev.ports[x.port], dt) : [ null, null ];
 
 			return { mac: x.mac, port: x.port, speed: p.speed, rx: b[0], tx: b[1] };
 		})

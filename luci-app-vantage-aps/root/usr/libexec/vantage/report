@@ -15,7 +15,7 @@
 // this device that takes root runs a command of its own: a router's key
 // would run that there, and the router is to see that something is wrong.
 //
-//   { v: 1, name, model, uptime, mac, macs: [ mac ],
+//   { v: 1, name, model, uptime, mac, macs: [ mac ], [incomplete: true,] [wired_incomplete: true,]
 //     ssids:    [ { ifname, bssid, ssid, freq, channel[, htmode, txpower] } ],
 //     stations: [ { mac, ifname, signal, rx_rate, tx_rate, rx_bytes, tx_bytes, connected,
 //                    rx_phy, tx_phy[, tx_packets, tx_retries, tx_failed] } ],
@@ -94,6 +94,17 @@ function phy(r) {
 		ht: r.ht === true, vht: r.vht === true, he: r.he === true, eht: r.eht === true,
 		sgi: r.short_gi === true
 	};
+}
+
+// Collectors before 1.2 ignore PHY fields. Later ones read absent
+// flags as false. Keep all numbers (including zero) and true flags.
+function sparse_phy(link) {
+	if (type(link) != 'object')
+		return;
+
+	for (let k, v in link)
+		if (v === false)
+			delete link[k];
 }
 
 // at most max bytes, cut before a character the cut would split
@@ -234,6 +245,9 @@ let board = ubus.call('system', 'board'), info = ubus.call('system', 'info');
 // mode, is a Wi-Fi port for the wired hosts below
 let ssids = [], stations = [], radios = {}, vlans = [], asked = [], listed = {}, classified = 0;
 let devs = ubus.call('iwinfo', 'devices')?.devices;
+// Keep positive observations. A failed or truncated list cannot prove
+// a departure. One flag for the report fits the v1 parser budget.
+let incomplete = type(devs) != 'array';
 
 for (let dev in ((type(devs) == 'array') ? devs : [])) {
 	dev = netdev(dev);
@@ -249,27 +263,38 @@ for (let dev in ((type(devs) == 'array') ? devs : [])) {
 	// whatever order iwinfo names the interfaces in. One iwinfo call an
 	// interface, and as many a report as it could list of both at most,
 	// whatever the interfaces are
-	if (classified >= MAX_SSIDS + MAX_VLANS)
+	if (classified >= MAX_SSIDS + MAX_VLANS) {
+		incomplete = true;
 		continue;
+	}
 
 	classified++;
 
 	let i = ubus.call('iwinfo', 'info', { device: dev });
 
-	if (type(i) != 'object')
+	if (type(i) != 'object' || type(i.mode) != 'string') {
+		incomplete = true;
 		continue;
+	}
 
 	// an interface of a network's VLAN: its network is looked up below,
 	// once they are all known
 	if (i.mode == 'Master (VLAN)') {
 		if (length(vlans) < MAX_VLANS)
 			push(vlans, { dev, bssid: norm_mac(i.bssid) });
+		else
+			incomplete = true;
 
 		continue;
 	}
 
-	if (i.mode != 'Master' || length(ssids) >= MAX_SSIDS)
+	if (i.mode != 'Master')
 		continue;
+
+	if (length(ssids) >= MAX_SSIDS) {
+		incomplete = true;
+		continue;
+	}
 
 	push(ssids, { ifname: dev, bssid: norm_mac(i.bssid), ssid: text(i.ssid, 32),
 		freq: int_in(i.frequency, 1, 100000), channel: int_in(i.channel, 1, 255),
@@ -284,6 +309,8 @@ for (let v in vlans) {
 
 	if (length(of) == 1)
 		push(asked, { dev: v.dev, ifname: of[0].ifname });
+	else
+		incomplete = true;
 }
 
 // the stations iwinfo lists on each, a MAC once. All of them, as this
@@ -320,7 +347,12 @@ for (let q in asked) {
 	let a = ubus.call('iwinfo', 'assoclist', { device: dev })?.results;
 	let rows = [], macs = [], dry = true;
 
-	for (let s in ((type(a) == 'array') ? a : [])) {
+	if (type(a) != 'array') {
+		incomplete = true;
+		continue;
+	}
+
+	for (let s in a) {
 		let m = (type(s) == 'object') ? norm_mac(s.mac) : null;
 
 		if (!m)
@@ -340,8 +372,10 @@ for (let q in asked) {
 	for (let s in rows) {
 		let m = norm_mac(s.mac), had = listed[m], sure = (s.authorized === true);
 
-		if (!had && length(stations) >= MAX_STATIONS)
+		if (!had && length(stations) >= MAX_STATIONS) {
+			incomplete = true;
 			continue;
+		}
 
 		let c = (dry && type(got) == 'object' && type(got[m]) == 'object') ? got[m] : {};
 		let rb = int_in(dry ? c.rx_bytes : s.rx?.bytes, 0, MAX_BYTES), tb = int_in(dry ? c.tx_bytes : s.tx?.bytes, 0, MAX_BYTES);
@@ -415,7 +449,8 @@ for (let ip in [ gw, client ])
 	if (type(ip) == 'string' && neigh[ip])
 		towards[neigh[ip]] = true;
 
-let hosts = ubus.call('luci.vantage', 'wired')?.hosts, uplinks = {}, any = false;
+let table = ubus.call('luci.vantage', 'wired'), hosts = table?.hosts, uplinks = {}, any = false;
+let clipped = type(hosts) != 'array' || table.truncated === true || table.crowded === true;
 let wires = {};                   // port -> its wire, looked up once
 let trunks = {}, heard = {};      // the uplinks' wires; the bridges with an uplink among their ports
 
@@ -438,8 +473,10 @@ for (let h in hosts) {
 let wired = [], ports = {}, nports = 0, seen = {};
 
 for (let h in (any ? hosts : [])) {
-	if (length(wired) >= MAX_WIRED)
+	if (length(wired) >= MAX_WIRED) {
+		clipped = true;
 		break;
+	}
 
 	let m = (type(h) == 'object') ? norm_mac(h.mac) : null, p = m ? netdev(h.port) : null;
 	let b = p ? netdev(h.bridge) : null;
@@ -448,8 +485,10 @@ for (let h in (any ? hosts : [])) {
 		continue;
 
 	if (!ports[p]) {
-		if (nports >= MAX_PORTS)
+		if (nports >= MAX_PORTS) {
+			clipped = true;
 			continue;
+		}
 
 		let speed = sysfs(p, 'speed');
 
@@ -480,11 +519,21 @@ for (let p in keys(ports)) {
 	}
 }
 
+// A dense v1 report can use 1,269 commas plus 27 per station. From
+// station 105 it can cross the oldest collectors' 4,096-comma limit.
+if (length(stations) > 104) {
+	for (let s in stations) {
+		sparse_phy(s.rx_phy);
+		sparse_phy(s.tx_phy);
+	}
+}
+
 print(sprintf('%J', {
 	v: 1,
 	name: text(trim(readfile(HOSTNAME, 256) ?? ''), 63),
 	model: text(board?.model, 64),
 	uptime: int_in(info?.uptime, 0, 0x7fffffff),
 	mac: self, macs: slice(sort(keys(own)), 0, MAX_OWN),
-	ssids, stations, ports, wired
+	ssids, stations, ports, wired, ...(incomplete ? { incomplete: true } : {}),
+	...((clipped || !any) ? { wired_incomplete: true } : {})
 }), '\n');
