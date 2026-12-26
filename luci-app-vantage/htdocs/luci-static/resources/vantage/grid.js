@@ -58,7 +58,14 @@ var METHODS = {
 		this.applyFold(key);
 		if (this.held) delete this.held[key];
 		if (key === 'hero' && !this.wireRo) this.scheduleWires();
-		if (key === 'chart' && !this.folds.chart) { if (!this.chartAxis) this.paintChart(); this.fitAxis(); }
+		if (key === 'chart') {
+			if (this.folds.chart) this.scheduleLayout();
+			else {
+				this.chartFolded = false;
+				if (this.chartDue || !this.chartAxis) this.paintChart();
+				this.fitAxis();
+			}
+		}
 		if (key === 'talk') this.fitTalkers();
 	},
 
@@ -142,9 +149,14 @@ var METHODS = {
 		/* Paint the latest sample before measuring a revealed tile. */
 		var clientsBack = this.hiddenClients && on.clients, chartBack = this.hiddenChart && on.chart;
 		this.hiddenClients = !on.clients;
+		this.hiddenHero = !on.hero;
 		this.hiddenChart = !on.chart;
 		if (clientsBack) this.paintClients();
-		if (chartBack) this.paintChart();
+		/* Wide layouts ignore the saved fold. Only skip rendering when
+		   the container query actually hid the plot. */
+		this.chartFolded = !!(this.folds && this.folds.chart && this.el.plot && window.getComputedStyle(this.el.plot).display === 'none');
+		if (this.chartFolded && this.ui && this.ui.hover) this.chartHide();
+		if (chartBack || (this.chartDue && !this.chartFolded && on.chart)) this.paintChart();
 		/* arranging: each tile's content starts below its handle bar */
 		if (this.editing) {
 			var bars = shown.map(function(e) { return self.ov[e.id].bar.offsetHeight; });

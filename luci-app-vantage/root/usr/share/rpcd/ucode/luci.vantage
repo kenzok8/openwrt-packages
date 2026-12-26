@@ -35,9 +35,9 @@
 //              made-up addresses must not make rpcd build the whole
 //              table. The dump also has a switch driver read its chip's
 //              own table (29 ms a dump on a MediaTek MT7981 router, #101),
-//              so it is taken again only when sysfs brforward, read every
-//              call, shows a host arrive, leave or change port, or after
-//              FDB_DUMP_S; in between, the last dump's hosts with
+//              so repeat it on a change, ambiguous or relearned VLAN
+//              entries (wired below), or after FDB_DUMP_S. In between,
+//              use the last dump's hosts with
 //              brforward's times since heard (over FDB_PARSE records,
 //              which are then only counted, with the dump's own times
 //              until FDB_DUMP_S). Where a port is a VLAN on a swconfig switch
@@ -214,6 +214,7 @@ const RE_SWITCH_PORT = /^([0-9]{1,2})([t*]?)$/;    // '5t'
 const RE_SWITCH = /^[A-Za-z0-9_.-]{1,32}$/;
 const RE_ROLE = /^[a-z0-9]{1,16}$/;
 const RE_VID = /^[0-9]{1,4}$/;
+const RE_VLAN_BASE = /^(.+)\.[0-9]{1,4}$/;
 const RE_VLAN_DEV = /^[A-Za-z0-9_-]{1,10}\.([0-9]{1,4})$/;  // 'eth1.1'
 const RE_NOT_ALNUM = /[^A-Za-z0-9]/g;
 
@@ -969,9 +970,14 @@ let fdb_le = null;
 // last dump for FDB_DUMP_S
 function bridge_table() {
 	let left = FDB_LIMIT * FDB_ENTRY;
-	let sig = '', ages = {}, multi = false, tables = [];
+	let sig = '', ages = {}, multi = false, tables = [], tagged = {};
 
 	for (let n in netdevs()) {
+		let vlan = match(n, RE_VLAN_BASE);
+
+		if (vlan)
+			tagged[vlan[1]] = true;
+
 		let b = netdev(n) ? readfile(NET + '/' + n + '/brforward', left) : null;
 
 		if (type(b) != 'string')
@@ -1007,7 +1013,40 @@ function bridge_table() {
 		}
 	}
 
-	return { sig, ages, multi, bridges: length(tables) };
+	// A duplicate MAC has no unambiguous brforward age. Keep the bounded
+	// binary sample only for exact comparisons between concurrent readers.
+	return { sig, ages, multi, tagged, bridges: length(tables), sample: multi ? join('', map(tables, t => t[1])) : null };
+}
+
+// brforward omits the VLAN. On a VLAN bridge a single row can move
+// between networks on the same trunk. Only a host heard again since
+// the dump can have moved. Allow for the clocks' whole-second rounding.
+function relearned(tb, seconds) {
+	if (tb.sig == null || seconds < 5 || !length(tb.tagged))
+		return false;
+
+	for (let h in fdb_last.hosts) {
+		if (!h.vlan || h.seen == null || !tb.tagged[h.bridge])
+			continue;
+
+		let a = tb.ages[h.bridge + '|' + h.mac];
+
+		if (a && (fdb_le == null ? min(a[0], a[1]) : a[fdb_le ? 0 : 1]) < (seconds - 1) * 100)
+			return true;
+	}
+
+	return false;
+}
+
+function same_rows(a, b) {
+	if (length(a) != length(b))
+		return false;
+
+	for (let i = 0; i < length(a); i++)
+		if (a[i].mac != b[i].mac || a[i].port != b[i].port || a[i].bridge != b[i].bridge || a[i].vlan != b[i].vlan)
+			return false;
+
+	return true;
 }
 
 // [ { mac, port, bridge, vlan, seen } ] in dump order, at most MAX_HOSTS
@@ -1019,8 +1058,10 @@ function bridge_table() {
 function wired(reply) {
 	let tb = bridge_table();
 
-	if (tb == null)
+	if (tb == null) {
+		fdb_last = null;
 		return null;
+	}
 
 	if (!tb.bridges) {
 		fdb_last = null;
@@ -1028,14 +1069,20 @@ function wired(reply) {
 	}
 
 	let now = clock(true)?.[0] ?? 0;
+	let same = fdb_last && fdb_last.sig === tb.sig && now >= fdb_last.at && now - fdb_last.at < FDB_DUMP_S;
 
-	// the same hosts on the same ports: the last dump's, heard as now
-	// (not when a MAC sits on two ports: each row's own time is the dump's).
+	// Once two full dumps agree on the mapping, viewers seeing precisely
+	// the same sample in this second can share the last per-VLAN readings.
+	if (same && tb.multi && fdb_last.confirmed && now > 0 && now == fdb_last.at && tb.sample === fdb_last.sample)
+		return fdb_last.hosts;
+
+	// The same hosts on the same ports, each with a unique brforward
+	// identity: the last dump's VLAN and the latest time since heard.
 	// Crowded both times (sig null: nothing tells whether they moved): the
 	// last dump's too, as it was, so that a host making up a few hundred
 	// addresses cannot make every call dump the table in rpcd, which on a
 	// DSA switch reads the chip's own table as well, under the kernel's lock
-	if (fdb_last && !tb.multi && fdb_last.sig === tb.sig && now - fdb_last.at < FDB_DUMP_S) {
+	if (same && !tb.multi && !relearned(tb, now - fdb_last.at)) {
 		if (fdb_last.truncated)
 			reply.truncated = true;
 
@@ -1093,7 +1140,8 @@ function wired(reply) {
 		}
 	}
 
-	fdb_last = { at: now, sig: tb.sig, hosts: out, truncated: reply.truncated };
+	let confirmed = same && tb.multi && !fdb_last.truncated && !reply.truncated && same_rows(out, fdb_last.hosts);
+	fdb_last = { at: now, sig: tb.sig, hosts: out, truncated: reply.truncated, confirmed, sample: tb.sample };
 
 	return out;
 }

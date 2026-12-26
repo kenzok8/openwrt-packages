@@ -777,6 +777,53 @@ html[data-darkmode="true"] .vt-app {
 
 .vt-app .vt-hero { container: vthero vtcell / inline-size; overflow: hidden; display: flex; flex-direction: column; }
 
+.vt-app .vt-connections {
+	display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .625rem;
+	color: var(--vt-text-2); font-size: var(--vt-fs-sm);
+}
+.vt-app .vt-connections strong { color: var(--vt-text); font-weight: var(--vt-fw-semibold); }
+.vt-app .vt-connection-track {
+	display: block; width: 5rem; height: .3125rem; border-radius: 1rem;
+	overflow: hidden; background: var(--vt-line);
+}
+.vt-app .vt-connection-track > span { display: block; height: 100%; background: var(--vt-accent-line); }
+.vt-app .vt-upstreams {
+	position: relative; border-top: 1px solid var(--vt-line);
+	margin-top: .5rem; padding-top: .75rem; color: var(--vt-text-2);
+	font-size: var(--vt-fs-sm); line-height: 1.5;
+}
+.vt-app .vt-upstream {
+	display: grid; align-items: baseline; gap: .25rem 1rem;
+	grid-template-columns: minmax(4rem, .45fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.3fr);
+	overflow-wrap: anywhere;
+}
+.vt-app .vt-upstream + .vt-upstream { margin-top: .5rem; }
+.vt-app .vt-up-family { font-weight: var(--vt-fw-semibold); color: var(--vt-text); }
+.vt-app .vt-up-family .vt-sens { display: block; font-weight: var(--vt-fw-regular); color: var(--vt-text-2); }
+.vt-app .vt-up-address > span { display: block; }
+.vt-app .vt-up-address > .vt-sens { color: var(--vt-text); font-weight: var(--vt-fw-medium); }
+.vt-app .vt-upstream .vt-sens { unicode-bidi: isolate; direction: ltr; }
+@container vthero (width <= 57rem) {
+	.vt-app .vt-upstream { grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 1fr); }
+	.vt-app .vt-up-family { grid-row: span 2; }
+	.vt-app .vt-up-method { text-align: end; }
+	.vt-app .vt-up-dns { text-align: end; }
+}
+@container vthero (width <= 36rem) {
+	.vt-app .vt-hero > .vt-tile-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+	.vt-app .vt-hero > .vt-tile-head .vt-tile-extra { display: contents; }
+	.vt-app .vt-hero .vt-fold-btn { grid-column: 2; grid-row: 1; }
+	.vt-app .vt-connections { grid-column: 1 / -1; }
+	.vt-app .vt-connection-track { flex: 1 1 2rem; }
+	.vt-app .vt-upstream { grid-template-columns: minmax(0, auto) minmax(0, 1fr); row-gap: .125rem; }
+	.vt-app .vt-up-family { grid-row: 1; }
+	.vt-app .vt-up-family .vt-sens { display: inline; margin-inline-start: .5rem; }
+	.vt-app .vt-up-method { grid-column: 2; grid-row: 1; }
+	.vt-app .vt-up-address, .vt-app .vt-up-gateway, .vt-app .vt-up-dns { grid-column: 1 / -1; text-align: start; }
+	.vt-app .vt-upstream > :empty { display: none; }
+	.vt-app .vt-upstream + .vt-upstream { margin-top: .875rem; }
+}
+
 .vt-app .vt-hero::before {
 	content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
 	background:

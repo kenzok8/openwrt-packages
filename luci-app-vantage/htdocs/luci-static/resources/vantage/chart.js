@@ -39,7 +39,7 @@ var METHODS = {
 		var plot = E('div', { 'class': 'vt-mult-wrap', 'tabindex': '0', 'role': 'group',
 			'aria-label': _('Throughput per link; arrow keys read the values over time') }, [ el.chartRows, el.chartOver, el.chartX ]);
 		plot.addEventListener('pointermove', function(ev) { self.chartPointer(ev); });
-		plot.addEventListener('pointerleave', function() { if (!self.ui.hover || self.ui.hover.x != null) self.chartHide(); });
+		plot.addEventListener('pointerleave', function() { if (!self.ui.hover || self.ui.hover.t == null) self.chartHide(); });
 		plot.addEventListener('keydown', function(ev) { self.chartKey(ev); });
 		plot.addEventListener('blur', function() { self.chartHide(); });
 		el.plot = plot;
@@ -99,6 +99,18 @@ var METHODS = {
 		   subtitle flips to "collecting" with a full history */
 		var step = sampleMs();
 		dm.full = dm.age >= WINDOW_MS - 2 * step;
+		function subtitle(n) {
+			txt(el.chartSub, dm.full ? _('last 5 min')
+				: n < 2 ? _('collecting · first samples') : _('collecting · %s of data').format(spanShort(dm.age)));
+		}
+		/* The title stays visible on a folded phone tile. Defer the SVGs
+		   until the plot itself is shown, keeping the data in history. */
+		if (this.chartFolded) {
+			this.chartDue = true;
+			subtitle(list.some(function(s) { return series.stats(net[s.key], s.dn, dm.t0).n >= 2; }) ? 2 : 0);
+			return;
+		}
+		this.chartDue = false;
 		var ticks = [];
 		for (var k = 1; k * 60000 < dm.span - 20000; k++) ticks.push(k);
 		var rows = [], samples = 0;
@@ -178,9 +190,7 @@ var METHODS = {
 
 		this.paintAxis(dm.span);
 
-		var age = dm.age;
-		txt(el.chartSub, dm.full ? _('last 5 min')
-			: samples < 2 ? _('collecting · first samples') : _('collecting · %s of data').format(spanShort(age)));
+		subtitle(samples);
 		if (this.ui.hover) this.scheduleHover();
 	},
 
@@ -213,8 +223,12 @@ var METHODS = {
 
 	fitAxis: function() {
 		var a = this.chartAxis;
-		if (!a || (this.folds && this.folds.chart)) return;
+		if (!a || this.chartFolded) return;
 		this.fitTicks(a.x0, a.xs, a.x1);
+		if (this.chartMeta && this.ui && this.ui.hover) {
+			this.chartMeta.tipAt = null;
+			this.scheduleHover();
+		}
 	},
 
 	scheduleHover: function() {
@@ -228,9 +242,8 @@ var METHODS = {
 	},
 
 	chartPointer: function(ev) {
-		var r = this.el.chartOver.getBoundingClientRect();
-		if (!this.chartMeta || !r.width || ev.clientX < r.left - 6) { this.chartHide(); return; }
-		this.chartShow({ x: Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) });
+		this.ui.hover = { clientX: ev.clientX };
+		this.scheduleHover();
 	},
 
 	/* the longest series gives the sample times the crosshair snaps to */
@@ -245,16 +258,44 @@ var METHODS = {
 		var meta = this.chartMeta, el = this.el;
 		if (this.hoverRaf) { window.cancelAnimationFrame(this.hoverRaf); this.hoverRaf = null; }
 		if (!meta) return;
+		if (at.clientX != null) {
+			var bounds = el.chartOver.getBoundingClientRect();
+			if (!bounds.width || at.clientX < bounds.left - 6) { this.chartHide(); return; }
+			at = { x: Math.max(0, Math.min(1, (at.clientX - bounds.left) / bounds.width)) };
+		}
 		var ref = this.chartRef(), span = meta.t1 - meta.t0;
 		var t = at.t != null ? at.t : meta.t0 + at.x * span;
 		var i = series.nearest(ref, t), step = sampleMs();
 		if (i < 0 || ref[i][0] < meta.t0 - 1000 || (at.x != null && Math.abs(ref[i][0] - t) > 2 * step)) { this.chartHide(); return; }
 		var tp = ref[i][0], x = (tp - meta.t0) / span * 100;
 		this.ui.hover = at.t != null ? { t: tp } : at;
+		/* Keep the tooltip nodes across samples and polls. The dots are
+		   per paint, so only skip work within the same chart revision. */
+		var tip = el.chartValues;
+		if (!tip || tip.rows.length !== meta.rows.length) {
+			tip = el.chartValues = { time: E('span'), age: E('span'), rows: [] };
+			var content = [ E('div', { 'class': 'vt-tip-time vt-tn' }, [ tip.time, tip.age ]) ];
+			meta.rows.forEach(function() {
+				var fields = { label: E('div', { 'class': 'vt-tip-label' }), dn: E('b', { 'class': 'vt-tn' }), up: E('b', { 'class': 'vt-tn' }) };
+				tip.rows.push(fields);
+				content.push(E('div', { 'class': 'vt-tip-link' }, [
+					fields.label,
+					E('div', { 'class': 'vt-tip-row' }, [ dirKey('dn'), E('span', {}, [ _('Download') ]), fields.dn ]),
+					E('div', { 'class': 'vt-tip-row' }, [ dirKey('up'), E('span', {}, [ _('Upload') ]), fields.up ])
+				]));
+			});
+			dom.content(el.chartTip, content);
+		}
+		var age = fmt.ago(Date.now() - tp);
+		if (at.x != null && !el.chartTip.hidden && meta.tipAt === tp && tip.age.textContent === age) return;
+		meta.tipAt = tp;
+		var stamp = new Date(tp).toLocaleTimeString();
+		txt(tip.time, stamp);
+		txt(tip.age, age);
 		el.chartCursor.hidden = false;
 		el.chartCursor.style.left = x.toFixed(2) + '%';
 		var said = [];
-		var tipRows = meta.rows.map(function(r) {
+		meta.rows.forEach(function(r, k) {
 			var j = series.nearest(r.d, tp), p = (j >= 0 && Math.abs(r.d[j][0] - tp) < step) ? r.d[j] : null;
 			var vd = p ? p[r.s.dn] : null, vu = p ? p[r.s.up] : null;
 			r.dotD.hidden = vd == null;
@@ -262,14 +303,11 @@ var METHODS = {
 			if (vd != null) pos(r.dotD, x, r.g.dn.frac(vd) * 100);
 			if (vu != null) pos(r.dotU, x, r.g.up.frac(vu) * 100);
 			var bd = vd == null ? fmt.DASH : fmt.bits(vd), bu = vu == null ? fmt.DASH : fmt.bits(vu);
-			said.push(r.s.label + ': ↓ ' + bd + ' ↑ ' + bu);
-			return E('div', { 'class': 'vt-tip-link' }, [
-				E('div', { 'class': 'vt-tip-label' }, [ r.s.label ]),
-				E('div', { 'class': 'vt-tip-row' }, [ dirKey('dn'), E('span', {}, [ _('Download') ]), E('b', { 'class': 'vt-tn' }, [ bd ]) ]),
-				E('div', { 'class': 'vt-tip-row' }, [ dirKey('up'), E('span', {}, [ _('Upload') ]), E('b', { 'class': 'vt-tn' }, [ bu ]) ])
-			]);
+			if (at.t != null) said.push(r.s.label + ': ↓ ' + bd + ' ↑ ' + bu);
+			txt(tip.rows[k].label, r.s.label);
+			txt(tip.rows[k].dn, bd);
+			txt(tip.rows[k].up, bu);
 		});
-		dom.content(el.chartTip, [ E('div', { 'class': 'vt-tip-time vt-tn' }, [ new Date(tp).toLocaleTimeString(), E('span', {}, [ fmt.ago(Date.now() - tp) ]) ]) ].concat(tipRows));
 		el.chartTip.hidden = false;
 		/* beside the crosshair, on the side it fits; on a narrow chart it
 		   may cover the readouts on the left but never leaves the tile */
@@ -277,7 +315,7 @@ var METHODS = {
 		var lx = px + gap + tw <= ow ? px + gap : px - gap - tw;
 		lx = Math.max(-el.chartOver.offsetLeft, Math.min(ow - tw, lx));
 		el.chartTip.style.left = lx.toFixed(0) + 'px';
-		if (at.t != null) txt(el.chartLive, [ new Date(tp).toLocaleTimeString() ].concat(said).join('; '));
+		if (at.t != null) txt(el.chartLive, [ stamp ].concat(said).join('; '));
 	},
 
 	chartHide: function() {

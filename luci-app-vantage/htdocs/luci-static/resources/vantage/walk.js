@@ -81,7 +81,8 @@ function create(mac, sid, now) {
 }
 
 function full(w) {
-	return w.samples.length >= MAX_SAMPLES || w.gaps.length >= MAX_GAPS || w.marks.length >= MAX_MARKS || w.srcs.length >= MAX_SRCS;
+	return w.samples.length >= MAX_SAMPLES || w.gaps.length >= MAX_GAPS || w.marks.length >= MAX_MARKS ||
+		w.rooms.length >= MAX_ROOMS || w.srcs.length >= MAX_SRCS;
 }
 
 /* a full walk ends at t, whichever limit it reached */
@@ -170,7 +171,6 @@ function mark(w, name, now) {
 	if (!name || !w.running || full(w)) return false;
 	var i = w.rooms.indexOf(name), t = Math.max(w.seen, now - w.at), last = w.marks[w.marks.length - 1];
 	if (i < 0) {
-		if (w.rooms.length >= MAX_ROOMS) return false;
 		i = w.rooms.push(name) - 1;
 	}
 	if (last && last[1] === i) return false;
@@ -244,27 +244,30 @@ function note(w, o) {
 	/* hidden (from is ahead) or stopped: nothing of now */
 	if (!w.running || t < w.from) return false;
 	var all = o.local.concat(o.aps), got = pick(all), was = lastAp(w);
+	/* A move can be newer than the last plotted association even if its
+	   first report was too old to plot. Keep that evidence across gaps. */
+	var previous = w.on != null ? w.on : was;
 	/* this router's list failed and the client was on it: an access
 	   point that still lists it says nothing of now */
-	if (got && got.src.ap && o.localMissing && was === '') {
+	if (got && got.src.ap && o.localMissing && previous === '') {
 		got = null;
 		all = [];
 	}
 	/* the list it was on is gone or holds it no more, and this one has an
 	   older association: left from before, no move */
-	if (got && was !== null && got.src.ap !== was && got.began != null && w.began != null && w.began - got.began >= OVERLAP_MS) {
+	if (got && previous !== null && got.src.ap !== previous &&
+	    (got.began != null && w.began != null ? w.began - got.began >= OVERLAP_MS : o.missing)) {
 		got = null;
 		all = [];
 	}
 	if (!got) {
-		w.on = null;
 		miss(w, t, all.length ? 'overlap' : o.missing ? 'missing' : 'gone');
 		return false;
 	}
 	/* where the client is follows from the lists alone, whatever the
 	   last reading's time: the 2 s lane reads none but this router's */
+	if (got.began != null || got.src.ap !== previous) w.began = got.began;
 	w.on = got.src.ap;
-	w.began = got.began;
 	var limit = got.src.ap || was ? (o.low ? AP_GAP_LOW_MS : AP_GAP_MS) : localGap(o.idle);
 	if (take(w, got, limit)) return true;
 	/* a bad signal; or it moved, and the report that says so was made
@@ -421,10 +424,13 @@ var METHODS = {
 			if (this.walkShown()) this.paintWalk();
 			return;
 		}
-		var aps = raw.collector ? model.collectorAps(raw.collector) : [];
+		var since = w.at + w.from;
+		if (raw.started < since) return;
+		var current = raw.collector && raw.collectorAsked >= since;
+		var aps = current ? model.collectorAps(raw.collector) : [];
 		var took = note(w, { now: Date.now(), low: lowPower(), idle: this.walkIdle(w), localMissing: !!raw.wifiMissing,
-			missing: !!raw.wifiMissing || aps.some(function(a) { return a.state !== 'ok'; }) || (!raw.collector && this.walkOnAp()),
-			local: localCands(w.mac, this.m, raw.assoc, raw.started), aps: apCands(w.mac, aps, this.collectorAt) });
+			missing: !!raw.wifiMissing || aps.some(function(a) { return a.state !== 'ok' || a.incomplete; }) || (!current && this.walkOnAp()),
+			local: localCands(w.mac, this.m, raw.assoc, raw.started), aps: apCands(w.mac, aps, raw.collectorAt) });
 		if (took || w.open) keep(w);
 	},
 
@@ -448,8 +454,14 @@ var METHODS = {
 	/* the interfaces to read every 2 s, [] for none */
 	walkWants: function() {
 		var w = this.walk, out = [];
-		if (!w || !w.running || !w.fast || document.hidden || !w.samples.length || !this.walkMayFast()) return out;
-		((this.m && this.m.ssids) || []).forEach(function(s) { if (s.up && s.ifname) out.push.apply(out, [ s.ifname ].concat(s.vlans || [])); });
+		/* Only the full poll can end a gap. */
+		if (!w || !w.running || !w.fast || w.open || document.hidden || !w.samples.length || !this.walkMayFast()) return out;
+		var c = this.walkClient(w.mac), target = c && !c.ap && (c.vlanIf || c.ifname);
+		((this.m && this.m.ssids) || []).forEach(function(s) {
+			if (s.up && s.ifname) out.push.apply(out, [ s.ifname ].concat(s.vlans || []));
+		});
+		var at = out.indexOf(target);
+		if (at > 0) out.unshift(out.splice(at, 1)[0]);
 		return out;
 	},
 
@@ -653,7 +665,12 @@ var METHODS = {
 			el.sumOf = summary(w);
 			dom.content(el.sum, this.walkSum(w, el.sumOf));
 		}
-		dom.content(el.line, this.walkLine(w, el.sumOf));
+		/* Even a paused walk shares the dashboard's paint loop. */
+		var lineKey = [ key, w.seen, w.open ].join();
+		if (el.lineKey !== lineKey) {
+			dom.content(el.line, this.walkLine(w, el.sumOf));
+			el.lineKey = lineKey;
+		}
 	},
 
 	/* signal over time, a line in its band's colour; a gap is a grey field

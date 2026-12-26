@@ -113,11 +113,18 @@ var METHODS = {
 		el.flows = E('div', { 'class': 'vt-flows', 'aria-hidden': 'true' });
 		el.path.appendChild(el.wires);
 		el.path.appendChild(el.flows);
+		el.upstream = E('div', { 'class': 'vt-upstreams', 'hidden': '' });
+		el.connectionBar = E('span');
+		el.connectionValue = E('strong', { 'class': 'vt-tn' });
+		el.connections = E('span', { 'class': 'vt-connections', 'hidden': '' }, [
+			E('span', {}, [ _('Active connections') ]), el.connectionValue,
+			E('span', { 'class': 'vt-connection-track', 'aria-hidden': 'true' }, [ el.connectionBar ])
+		]);
 		this.wireMap = Object.create(null);
 		this.hero = null;
 		var tile = this.foldable('hero', E('section', { 'class': 'vt-tile vt-hero', 'aria-label': _('Network path') }, [
-			tileHead('pulse', _('Network path'), [ this.foldButton('hero', _('Show or hide the network path')) ]),
-			el.path
+			tileHead('pulse', _('Network path'), [ el.connections, this.foldButton('hero', _('Show or hide the network path')) ]),
+			el.path, el.upstream
 		]));
 		/* packets or stars behind the path, moved by the uplink's rate */
 		this.backdrop = backdrop.mount(tile, el.path, lowPower() ? 'none' : this.backdropStyle, { external: true, unfocused: movesUnfocused, unit: unitPx });
@@ -256,7 +263,40 @@ var METHODS = {
 		var key = this.heroKey();
 		if (!this.hero || this.hero.key !== key) this.buildHeroNodes(key);
 		this.updateHero();
+		this.paintUpstreams();
 		this.paintWireState();
+	},
+
+	/* Global connection usage belongs in the heading, once even with
+	   multiple uplinks. Keep routing details on their own family. */
+	paintUpstreams: function() {
+		var el = this.el, counts = this.connections, rows = [];
+		if (!el || !el.upstream) return;
+		var links = this.m.uplinks || [];
+		el.connections.hidden = !counts;
+		if (counts) {
+			txt(el.connectionValue, fmt.count(counts.count) + ' / ' + fmt.count(counts.max));
+			kit.setW(el.connectionBar, 100 * counts.count / counts.max);
+		}
+		links.forEach(function(line) {
+			(line.families || []).forEach(function(f) {
+				var proto = f.proto && f.proto !== 'none' ? f.proto : '';
+				var up = f.uptime != null ? _('up %s').format(fmt.duration(f.uptime)) : '';
+				rows.push(E('div', { 'class': 'vt-upstream vt-tn' }, [
+					E('strong', { 'class': 'vt-up-family' }, [ f.family === 6 ? _('IPv6') : _('IPv4'),
+						links.length > 1 ? kit.sens(f.iface) : '' ]),
+					E('span', { 'class': 'vt-up-address' }, [
+						f.addresses.length ? kit.sens(f.addresses.join(', ')) : '',
+						f.prefixes.length ? E('span', {}, [ _('IPv6 prefix'), ' ', kit.sens(f.prefixes.join(', ')) ]) : ''
+					]),
+					E('span', { 'class': 'vt-up-method' }, [ proto, proto && up ? ' · ' : '', up ]),
+					E('span', { 'class': 'vt-up-gateway' }, f.gateway ? [ _('Gateway'), ' ', kit.sens(f.gateway) ] : []),
+					E('span', { 'class': 'vt-up-dns' }, f.dns.length ? [ _('DNS'), ' ', kit.sens(f.dns.join(', ')) ] : [])
+				]));
+			});
+		});
+		el.upstream.hidden = !rows.length;
+		kit.patch(el.upstream, rows);
 	},
 
 	buildHeroNodes: function(key) {

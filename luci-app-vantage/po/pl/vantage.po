@@ -653,6 +653,10 @@ msgstr "Punkty dostępowe"
 msgid "Active"
 msgstr "Aktywne"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Active connections"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "Add"
 msgstr ""
@@ -848,6 +852,7 @@ msgid "Clear filter"
 msgstr "Wyczyść filtr"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Client list incomplete"
@@ -965,6 +970,7 @@ msgid "DHCP hostname"
 msgstr "Nazwa hosta DHCP"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/names.js
 msgid "DNS"
 msgstr "DNS"
@@ -1361,6 +1367,7 @@ msgid "IP addresses"
 msgstr "Adresy IP"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "IPv4"
 msgstr "IPv4"
 
@@ -1369,10 +1376,12 @@ msgid "IPv4 weight %d"
 msgstr "Waga IPv4: %d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "IPv6"
 msgstr "IPv6"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "IPv6 prefix"
 msgstr "Prefiks IPv6"
 
@@ -2498,6 +2507,7 @@ msgstr "Inteligentne gniazdko"
 msgid "Solar panel"
 msgstr "Panel fotowoltaiczny"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Some devices may be missing"

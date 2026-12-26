@@ -342,6 +342,11 @@ function counters() {
 		return { v: 1, state: 'busy', took: now_ms() - t0, more: false, ports: {} };
 
 	let ports = {}, d = dsa_ports();
+	// Rotate the first probe so a slow switch does not starve the
+	// same ports every poll. Only the order uses the empty lock's age.
+	// Time limits and sample stamps stay on the monotonic clock.
+	let age = time() - (lstat(DIR + '/lock')?.mtime ?? 0);
+	let turn = int((age < 0 ? -age : age) / 10);
 
 	if (!length(d.found)) {
 		let swl = switch_ports(), switches = {};
@@ -349,6 +354,8 @@ function counters() {
 		if (!length(swl.found) || !access(SWCONFIG, 'x'))
 			return { v: 1, state: 'none', took: now_ms() - t0, more: false, ports };
 
+		let i = turn % length(swl.found);
+		swl.found = [ ...slice(swl.found, i), ...slice(swl.found, 0, i) ];
 		for (let swp in swl.found) {
 			let at = now_ms();
 
@@ -362,6 +369,8 @@ function counters() {
 	if (!access(ETHTOOL, 'x'))
 		return { v: 1, state: 'no-ethtool', took: now_ms() - t0, more: d.more, ports };
 
+	let i = turn % length(d.found);
+	d.found = [ ...slice(d.found, i), ...slice(d.found, 0, i) ];
 	for (let name in d.found) {
 		let at = now_ms();
 
