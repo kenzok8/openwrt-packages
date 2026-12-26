@@ -73,6 +73,7 @@
 // vantage_theme.appearance.power and .rates). Writes only its own state, in DIR
 // (/var/run: RAM, gone at reboot; the package's postrm removes it):
 //   lock         held while a read runs, so that one runs at a time (0600)
+//                and a failed save can delay the next scan for all viewers
 //   state.json   { v, at, flows: { key: [ orig bytes, reply bytes, read
 //                at ] }, totals: { mac: [ rx, tx, counted at ] } }, at:
 //                when the read that wrote it began; about 100 bytes an
@@ -123,6 +124,7 @@ const NUD_VALID = 0x9e;           // REACHABLE, STALE, DELAY, PROBE, PERMANENT
 
 // Patterns, compiled once (ucode compiles a literal each time it is reached)
 const RE_MAC = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
+const RE_RETRY = /^([0-9]{1,16}) ([0-9]{1,6})\n$/;
 
 // The kernel's layout of a line by protocol: [ the timeout's field, the
 // first src= field's when there is no timeout, a tuple's fields + 1 ].
@@ -309,6 +311,7 @@ function add(mac, rx, tx, now, st) {
 // counts whole; one whose counters went down counts from 0. Entries are
 // updated in place. Counts in locals: a field of st costs a lookup.
 function feed(f, neigh, now, stop, st) {
+	let empty = !length(flows);
 	// "src=A" -> its host's MAC, '' (no host), false (no src field): once each
 	let memo = {}, e = [], n = 0, counted = 0, noacct = 0, off = 0, hw = 0, zeroed = 0, partial = false;
 	let who = (a) => {
@@ -421,15 +424,29 @@ function feed(f, neigh, now, stop, st) {
 	// when one sees it again: by less than KEEP_BYTES, once. Lookups and
 	// short exchanges that ended stay one read or SEEN_MS, not KEEP_MS,
 	// on a router where connections come and go
-	let gone = [], recent = [], older = [], kept = 0;
-	for (let k, v in flows)
-		if (v[2] != now)
-			push((v[2] == before) ? recent : (now - v[2] < SEEN_MS) ? older : (!partial && v[0] + v[1] < KEEP_BYTES) ? gone : (now - v[2] < KEEP_MS) ? older : gone, k);
-	for (let k in [ ...recent, ...older ])
-		if (++kept > MAX_ENTRIES)
-			push(gone, k);
-	for (let k in gone)
+	// A cold read has nothing to age. Only an overfull map needs a
+	// separate pass to reserve places for entries missed just once.
+	if (empty)
+		return;
+	let room = MAX_ENTRIES, kept = 0;
+	if (length(flows) > MAX_ENTRIES)
+		for (let k, v in flows)
+			if (v[2] == before)
+				room--;
+	for (let k, v in flows) {
+		if (v[2] == now)
+			continue;
+		if (v[2] == before) {
+			if (++kept <= MAX_ENTRIES)
+				continue;
+		}
+		else if (room > 0 && (now - v[2] < SEEN_MS ||
+		    ((partial || v[0] + v[1] >= KEEP_BYTES) && now - v[2] < KEEP_MS))) {
+			room--;
+			continue;
+		}
 		delete flows[k];
+	}
 }
 
 /* -------------------------------------------------------------- state */
@@ -468,12 +485,46 @@ function entry_ok(v) {
 	return a === +a && b === +b && c === +c && a >= 0 && b >= 0 && c >= 0;
 }
 
+// Read only the writer's large flat maps this way. Every chunk is
+// parsed by json(), at an entry boundary within the flows object.
+function decode_state(text) {
+	let prefix = '{ "v": 3, "at": ', head = ', "flows": { ', tail = ' }, "totals": { ';
+	if (length(text) < 262144 || substr(text, 0, length(prefix)) != prefix || index(text, '\\') >= 0)
+		return json(text);
+
+	let start = index(substr(text, 0, 100), head), end = rindex(text, tail);
+	if (start < 0 || end <= start + length(head))
+		return json(text);
+
+	let pos = start + length(head);
+	let state = json(substr(text, 0, pos) + substr(text, end));
+	if (type(state?.flows) != 'object' || length(state.flows))
+		return null;
+
+	let target = state.flows;
+	while (pos < end) {
+		let n = end - pos;
+		if (n > 65536) {
+			// Include the closing bracket but skip the comma and space.
+			n = rindex(substr(text, pos, 65536), ' ], "');
+			if (n < 0)
+				return null;
+			n += 2;
+		}
+		let part = json('{' + substr(text, pos, n) + '}');
+		for (let k, v in part)
+			target[k] = v;
+		pos += n + 2;
+	}
+	return state;
+}
+
 // the state the last read left, all of it as this plugin writes it, or
 // none: the counting starts over
 function load_state() {
 	let text = readfile(DIR + '/state.json', MAX_STATE + 1), st = null;
 	if (type(text) == 'string' && length(text) <= MAX_STATE)
-		try { st = json(text); } catch (err) { st = null; }
+		try { st = decode_state(text); } catch (err) { st = null; }
 	let ok = type(st) == 'object' && st.v == 3 && type(st.flows) == 'object' && type(st.totals) == 'object' &&
 		(st.at == null || st.at === +st.at) && length(st.totals) <= MAX_HOSTS;
 	for (let k, v in (ok ? st.flows : {}))
@@ -494,7 +545,8 @@ function load_state() {
 
 // the counters' state for the next read; false when it could not be written
 function save_state(now) {
-	return put('state.json', sprintf('%J', { v: 3, at: now, flows, totals }));
+	// One string buffer. sprintf with %J builds a second full copy.
+	return put('state.json', join('', [ { v: 3, at: now, flows, totals } ]));
 }
 
 // the last answer and its text, or null
@@ -516,8 +568,10 @@ function read(t0) {
 	let st = { entries: 0, counted: 0, noacct: 0, partial: false, offloaded: 0, hw: 0, zeroed: 0, dropped: 0, over: {} };
 	let acct = acct_on(), f = (acct !== false) ? open(TABLE, 'r') : null;
 
-	load_state();
 	if (f) {
+		// Without a table we clear the counters. Do not materialise a
+		// large flow map just to discard it on low-memory routers.
+		load_state();
 		feed(f, neighbours(), t0, t0 + STOP_MS, st);
 		f.close();
 		if (acct == null)
@@ -559,7 +613,7 @@ function hosts() {
 	if (fresh(last, t0))
 		return last.text;
 
-	let lock = open(DIR + '/lock', 'a', 0600);
+	let lock = open(DIR + '/lock', 'a+', 0600);
 	if (!lock || lock.lock('xn') !== true)
 		return last?.text;
 
@@ -568,20 +622,29 @@ function hosts() {
 	if (fresh(last, now_ms()))
 		return last.text;
 
+	// No cached answer after a short write. Share just the failed
+	// read's time and backoff in the existing lock, never a partial
+	// answer. An empty, torn or future marker cannot block a retry.
+	lock.seek(0);
+	let retry = match(lock.read(32) ?? '', RE_RETRY);
+	if (retry && t0 >= int(retry[1]) && t0 - int(retry[1]) < min(int(retry[2]), MAX_EVERY_MS))
+		return null;
+
 	// no answer without the state it comes from (the next read would
 	// count from an older one), nor the last one again (a dashboard would
 	// show its rates as current)
 	let win = window_ms(), r = read(t0), took = now_ms() - t0;
-	if (!r.saved)
-		return null;
 	let every = min(max(win, took * SLOW_FACTOR), MAX_EVERY_MS);
 
-	let text = sprintf('%J', {
+	let text = r.saved ? sprintf('%J', {
 		v: 1, at: t0, took, every, slow: took * SLOW_FACTOR > win, low: win == LOW_MS, acct: r.acct,
 		entries: r.st.entries, partial: r.st.partial, offloaded: r.st.offloaded, hw: r.st.hw,
 		zeroed: r.st.zeroed, dropped: r.st.dropped, hosts: r.hosts
-	});
-	put('answer.json', text);
+	}) : null;
+	if (!r.saved || !put('answer.json', text)) {
+		if (lock.seek(0) && lock.truncate(0))
+			lock.write(sprintf('%d %d\n', t0, max(WINDOW_MS, every)));
+	}
 	return text;
 }
 
