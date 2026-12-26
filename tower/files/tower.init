@@ -15,6 +15,8 @@ start_service() {
 
 	procd_open_instance tower
 	procd_set_param command "$PROG" -data "$data_dir" -listen "$listen"
+	# apk upgrades only call start; watch the binary so a new one restarts it.
+	procd_set_param file "$PROG"
 	procd_set_param respawn
 	procd_set_param stdout 1
 	procd_set_param stderr 1
