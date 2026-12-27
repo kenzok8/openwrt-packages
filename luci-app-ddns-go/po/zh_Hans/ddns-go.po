@@ -15,6 +15,9 @@ msgstr "启用"
 msgid "Listen port"
 msgstr "监听端口"
 
+msgid "Setting"
+msgstr "设置"
+
 msgid "DDNS-GO Service Not Running"
 msgstr "DDNS-GO服务未启用"
 
