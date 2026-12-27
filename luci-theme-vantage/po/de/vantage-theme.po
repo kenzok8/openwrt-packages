@@ -121,7 +121,7 @@ msgstr "Auto"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Back"
-msgstr ""
+msgstr "Zurück"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
@@ -255,11 +255,11 @@ msgstr "Die Verarbeitung wird in %s fortgesetzt und kehrt dann hierher zurück"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Copied"
-msgstr ""
+msgstr "Kopiert"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Copy upgrade command"
-msgstr ""
+msgstr "Aktualisierungsbefehl kopieren"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not check for updates."
@@ -670,7 +670,7 @@ msgstr "Keiner"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Not copied"
-msgstr ""
+msgstr "Nicht kopiert"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
@@ -705,7 +705,7 @@ msgstr "Aus dem Internet erreichbar"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Open updater"
-msgstr ""
+msgstr "Aktualisierung öffnen"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Other pages in %s"
@@ -890,7 +890,7 @@ msgstr "Zum Inhalt springen"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Software"
-msgstr ""
+msgstr "Software"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Speed units"

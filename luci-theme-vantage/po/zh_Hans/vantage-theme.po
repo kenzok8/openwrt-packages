@@ -118,7 +118,7 @@ msgstr "自动"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Back"
-msgstr ""
+msgstr "返回"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
@@ -252,11 +252,11 @@ msgstr "转入 %s，随后返回此处"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Copied"
-msgstr ""
+msgstr "已复制"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Copy upgrade command"
-msgstr ""
+msgstr "复制升级命令"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not check for updates."
@@ -667,7 +667,7 @@ msgstr "无"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Not copied"
-msgstr ""
+msgstr "未复制"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
@@ -702,7 +702,7 @@ msgstr "对互联网开放"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Open updater"
-msgstr ""
+msgstr "打开更新程序"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Other pages in %s"
@@ -886,7 +886,7 @@ msgstr "跳至正文"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Software"
-msgstr ""
+msgstr "软件包"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Speed units"

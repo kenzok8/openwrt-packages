@@ -413,7 +413,7 @@ msgstr "全域網路選項"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Grid"
-msgstr "格狀"
+msgstr "網格"
 
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgctxt "vantage-theme"

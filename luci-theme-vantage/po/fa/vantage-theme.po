@@ -257,11 +257,11 @@ msgstr "در %s ادامه می‌یابد و سپس به اینجا برمی‌
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Copied"
-msgstr ""
+msgstr "رونوشت شد"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Copy upgrade command"
-msgstr ""
+msgstr "رونوشت از فرمان ارتقا"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not check for updates."
@@ -672,7 +672,7 @@ msgstr "هیچ‌کدام"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Not copied"
-msgstr ""
+msgstr "رونوشت نشد"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
@@ -707,7 +707,7 @@ msgstr "باز از اینترنت"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Open updater"
-msgstr ""
+msgstr "باز کردن به‌روزرسان"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Other pages in %s"
@@ -892,7 +892,7 @@ msgstr "پرش به محتوا"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Software"
-msgstr ""
+msgstr "نرم‌افزار"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Speed units"

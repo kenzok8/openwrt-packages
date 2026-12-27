@@ -73,9 +73,12 @@ expand the sidebar to pin pages or press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search.
 
 ## Languages
 
-English, Simplified Chinese ([ntbowen](https://github.com/ntbowen)), Russian
-([akorshun](https://github.com/akorshun)), German ([bakaranadnan-a11y](https://github.com/bakaranadnan-a11y))
-and Persian ([m38d1](https://github.com/m38d1)). [Install a language](docs/INSTALL.md#languages) or [add a translation](CONTRIBUTING.md#translations).
+English, German ([bakaranadnan-a11y](https://github.com/bakaranadnan-a11y)),
+Persian ([m38d1](https://github.com/m38d1)), Polish ([Payti](https://github.com/Payti)),
+Russian ([akorshun](https://github.com/akorshun)), Simplified Chinese
+([ntbowen](https://github.com/ntbowen)) and Traditional Chinese
+([ting10688](https://github.com/ting10688)).
+[Install a language](docs/INSTALL.md#languages) or [add a translation](CONTRIBUTING.md#translations).
 
 ## Security
 
