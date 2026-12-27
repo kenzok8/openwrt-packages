@@ -107,7 +107,7 @@ return baseclass.extend({
 		   this boot, and only for its first day up */
 		var crash = live.crash, last = crash && crash.last;
 		if (last && crash.sinceBoot === true && finite(dev.uptime) && dev.uptime < RESTART_S)
-			out.push({ id: 'restart', level: 'warn', title: _('Restart'), value: _('After a crash'),
+			out.push({ id: 'restart', level: 'warn', title: _('Restart', 'vantage'), value: _('After a crash'),
 				reason: last.fn ? _('%s in %s').format(this.crashKind(last.kind), last.fn) : this.crashKind(last.kind),
 				detail: _('Restarted after a crash: %s').format(this.crashText(last) + (last.reason ? ' (' + last.reason + ')' : '')), page: PAGES.syslog });
 

@@ -49,8 +49,8 @@ var METHODS = {
 				E('h3', { 'class': 'vt-tile-title' }, [ icon('pulse'), E('span', {}, [ _('Throughput', 'vantage') ]), el.chartSub ]),
 				E('div', { 'class': 'vt-tile-extra' }, [
 					E('span', { 'class': 'vt-legend vt-dir-legend' }, [
-						E('span', { 'class': 'vt-legend-item' }, [ dirKey('dn'), E('span', {}, [ _('Download') ]) ]),
-						E('span', { 'class': 'vt-legend-item' }, [ dirKey('up'), E('span', {}, [ _('Upload') ]) ])
+						E('span', { 'class': 'vt-legend-item' }, [ dirKey('dn'), E('span', {}, [ _('Download', 'vantage') ]) ]),
+						E('span', { 'class': 'vt-legend-item' }, [ dirKey('up'), E('span', {}, [ _('Upload', 'vantage') ]) ])
 					]),
 					this.foldButton('chart', _('Show or hide the throughput chart'))
 				])
@@ -166,9 +166,9 @@ var METHODS = {
 			return E('div', { 'class': 'vt-mult' }, [
 				E('div', { 'class': 'vt-mult-head' }, [
 					E('span', { 'class': 'vt-mult-name' }, [ s.label ]),
-					E('span', { 'class': 'vt-mult-now', 'title': _('Download') }, [ dirKey('dn'),
+					E('span', { 'class': 'vt-mult-now', 'title': _('Download', 'vantage') }, [ dirKey('dn'),
 						E('b', { 'class': 'vt-tn' }, [ dirArrow('dn'), ' ', fresh && sd.now != null ? fmt.bits(last[s.dn]) : fmt.DASH ]) ]),
-					E('span', { 'class': 'vt-mult-now vt-mult-now-up', 'title': _('Upload') }, [ dirKey('up'),
+					E('span', { 'class': 'vt-mult-now vt-mult-now-up', 'title': _('Upload', 'vantage') }, [ dirKey('up'),
 						E('b', { 'class': 'vt-tn' }, [ dirArrow('up'), ' ', fresh && su.now != null ? fmt.bits(last[s.up]) : fmt.DASH ]) ]),
 					E('span', { 'class': 'vt-mult-stats vt-tn' }, sd.n > 1 ? [
 						/* each direction its own item, so they wrap in the narrow readout column */
@@ -280,8 +280,8 @@ var METHODS = {
 				tip.rows.push(fields);
 				content.push(E('div', { 'class': 'vt-tip-link' }, [
 					fields.label,
-					E('div', { 'class': 'vt-tip-row' }, [ dirKey('dn'), E('span', {}, [ _('Download') ]), fields.dn ]),
-					E('div', { 'class': 'vt-tip-row' }, [ dirKey('up'), E('span', {}, [ _('Upload') ]), fields.up ])
+					E('div', { 'class': 'vt-tip-row' }, [ dirKey('dn'), E('span', {}, [ _('Download', 'vantage') ]), fields.dn ]),
+					E('div', { 'class': 'vt-tip-row' }, [ dirKey('up'), E('span', {}, [ _('Upload', 'vantage') ]), fields.up ])
 				]));
 			});
 			dom.content(el.chartTip, content);

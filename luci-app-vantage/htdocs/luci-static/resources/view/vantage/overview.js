@@ -19,7 +19,6 @@
 'require vantage.chart as chart';
 'require vantage.clients as clients';
 'require vantage.drawer as drawer';
-'require vantage.walk as walk';
 
 /* Vantage dashboard (luci-app-vantage): a live, read-only overview of the
    device, its uplink, radios, SSIDs and stations. The only write is the
@@ -1952,7 +1951,7 @@ return view.extend(Object.assign({
 	   last write: when the page is hidden or left */
 	watchStore: function() {
 		var self = this;
-		window.addEventListener('pagehide', function() { self.saveStore(true); self.walkHidden(true); });
+		window.addEventListener('pagehide', function() { self.saveStore(true); if (self.walkHidden) self.walkHidden(true); });
 		document.addEventListener('visibilitychange', function() { if (document.hidden) self.saveStore(true); });
 	},
 
@@ -2302,7 +2301,7 @@ return view.extend(Object.assign({
 		this.takeTraffic(!!st.traffic && st.traffic.every < POLL_S * 1000);
 		/* the walk test's interfaces (walkWants) in the same call, not a
 		   second read of the same station lists (refreshWalk) */
-		var want = this.ratesWant(m), wifs = this.fullDue() ? [] : this.walkWants(), room = RATES_MAX - want.ifs.length - want.ports.length;
+		var want = this.ratesWant(m), wifs = !this.walkWants || this.fullDue() ? [] : this.walkWants(), room = RATES_MAX - want.ifs.length - want.ports.length;
 		/* Keep the tracked interface even when the ordinary client lane
 		   filled its budget before reaching it. The poll still reads all. */
 		if (!room && wifs.length && want.ifs.indexOf(wifs[0]) < 0) {
@@ -2360,7 +2359,7 @@ return view.extend(Object.assign({
 	   long a wait after a slow answer, as refreshRates. Where Client rates
 	   is every 2 s too, that lane reads them in its own call instead */
 	refreshWalk: function() {
-		if (fastRates() && !lowPower()) return Promise.resolve();
+		if (!this.walkWants || (fastRates() && !lowPower())) return Promise.resolve();
 		var self = this, asked = Date.now(), w = this.walkWait, ifs = this.walkCall || this.fullDue() ? [] : this.walkWants().slice(0, RATES_MAX);
 		if (!ifs.length || (w && asked >= w.from && asked < w.until)) return Promise.resolve();
 		return this.walkCall = Promise.all(ifs.map(function(n) { return L.resolveDefault(callAssoc(n), null); })).then(function(r) {
@@ -2579,7 +2578,7 @@ return view.extend(Object.assign({
 		function lost(err) {
 			self.st.lastErr = err;
 			self.paintLive();
-			self.walkPoll(null);
+			if (self.walkPoll) self.walkPoll(null);
 		}
 		var request;
 		try { request = check ? this.checkNetwork() : this.fetch(); }
@@ -2593,7 +2592,7 @@ return view.extend(Object.assign({
 			self.ingest(raw);
 			self.st.lastOk = Date.now();
 			self.st.lastErr = null;
-			self.walkPoll(raw);
+			if (self.walkPoll) self.walkPoll(raw);
 			self.paint();
 		}, lost).catch(function(err) {
 			/* A view error says nothing about connectivity. Don't redraw
@@ -2708,7 +2707,7 @@ return view.extend(Object.assign({
 		document.addEventListener('visibilitychange', function() {
 			/* the tab shown again: someone is looking */
 			if (!document.hidden) self.inputAt = Date.now();
-			self.walkHidden(document.hidden);
+			if (self.walkHidden) self.walkHidden(document.hidden);
 			if (!document.hidden && self.st.paused && poll.active()) self.refresh();
 			else self.paintLive();
 		});
@@ -4196,4 +4195,4 @@ return view.extend(Object.assign({
 		}
 		if (ev.key === 'Escape' && t === this.el.filter && this.ui.filter) this.setFilter('');
 	}
-}, grid.methods, hero.methods, chart.methods, clients.methods, drawer.methods, walk.methods));
+}, grid.methods, hero.methods, chart.methods, clients.methods, drawer.methods));

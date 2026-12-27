@@ -805,7 +805,8 @@ return baseclass.extend({
 			uptime: finite(pick.uptime) ? pick.uptime : null,
 			up: !!pick.up,
 			carrier: (d && d.carrier === false) || (phys && phys.carrier === false) ? false : (d || phys) ? true : null,
-			speed: (d && this.parseSpeed(d.speed)) || (phys ? this.parseSpeed(phys.speed) : null),
+			/* cellular modems report the USB bus speed (e.g. 480H), not the radio link */
+			speed: (d && d.devtype === 'wwan') || (phys && phys.devtype === 'wwan') ? null : ((d && this.parseSpeed(d.speed)) || (phys ? this.parseSpeed(phys.speed) : null)),
 			/* what the link could be at best (bestLink), or null */
 			linkMax: bestLink(d) || bestLink(phys),
 			ipv4: cidrs(pick['ipv4-address']),

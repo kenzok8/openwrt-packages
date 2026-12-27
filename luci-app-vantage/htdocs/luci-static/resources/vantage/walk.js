@@ -24,7 +24,7 @@ var lowPower = kit.lowPower;
 
 /* an unfinished walk, for a phone that reloads the tab (login.js of the
    theme drops it with the dashboard's history) */
-var KEY = 'vantage.walk.v1';
+var KEY = kit.WALK_KEY;
 /* what a walk holds at most: 2 h 46 min at a sample every 5 s, 66 min at
    one every 2 s. A full one stops by itself */
 var MAX_SAMPLES = 2000;
@@ -547,13 +547,6 @@ var METHODS = {
 		return (m.clients || []).concat(m.wiredHosts || [], m.offline || []).filter(function(c) { return c.mac === mac; })[0] || null;
 	},
 
-	/* The button in a client's details */
-	walkButton: function(c) {
-		var self = this, w = this.walkNow();
-		return E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.openDrawer('walk', c.mac); } }, [
-			icon('signal'), E('span', {}, [ w && !w.done && w.mac === c.mac ? _('Resume walk test') : _('Walk test') ]) ]);
-	},
-
 	/* The frame (its buttons and the room field) is built anew only when
 	   the walk's phase or its rooms change, so that a poll never takes a
 	   button from under a finger or a text being typed; what is read is
@@ -746,5 +739,18 @@ return baseclass.extend({
 	exported: exported,
 	parse: parse,
 	full: full,
+	/* Only install the walk's known methods on the requesting view.
+	   The module contract test checks this list against METHODS. */
+	attach: function(view) {
+		Object.assign(view, {
+			walkNow: METHODS.walkNow, walkPoll: METHODS.walkPoll, walkOnAp: METHODS.walkOnAp,
+			walkIdle: METHODS.walkIdle, walkMayFast: METHODS.walkMayFast, walkWants: METHODS.walkWants,
+			walkFast: METHODS.walkFast, walkShown: METHODS.walkShown, walkHidden: METHODS.walkHidden,
+			walkPause: METHODS.walkPause, walkDo: METHODS.walkDo, walkMark: METHODS.walkMark,
+			walkExport: METHODS.walkExport, walkClient: METHODS.walkClient, paintWalk: METHODS.paintWalk,
+			walkRooms: METHODS.walkRooms, walkFastBox: METHODS.walkFastBox, walkExportBox: METHODS.walkExportBox,
+			walkLive: METHODS.walkLive, walkLine: METHODS.walkLine, walkSum: METHODS.walkSum
+		});
+	},
 	methods: METHODS
 });

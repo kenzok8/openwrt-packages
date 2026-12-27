@@ -769,6 +769,7 @@ function writeBackdrop(v) {
 }
 
 return baseclass.extend({
+	WALK_KEY: 'vantage.walk.v1',
 	POLL_S: POLL_S,
 	FAST_S: FAST_S,
 	LOW_IDLE_POLL_MS: LOW_IDLE_POLL_MS,
