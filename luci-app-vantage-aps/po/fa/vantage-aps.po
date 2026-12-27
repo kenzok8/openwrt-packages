@@ -86,7 +86,7 @@ msgstr "SSH نقطه‌ی دسترسی باید روشن و از این دستگ
 
 #: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Cancel"
-msgstr "انصراف"
+msgstr "لغو"
 
 #: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Check the address"

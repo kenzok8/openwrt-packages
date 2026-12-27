@@ -425,7 +425,7 @@ msgstr "其上未安裝 Vantage 的存取點附加元件。請在該裝置上重
 
 #: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Waiting for its first report"
-msgstr "等待首次報告"
+msgstr "正在等待首次回報"
 
 #: luci-app-vantage-aps/htdocs/luci-static/resources/view/vantage/aps.js
 msgid "Where this router reaches it. Change it only if the access point's own address is not reachable from here."
