@@ -77,6 +77,16 @@ msgctxt "vantage-theme"
 msgid "About client rates"
 msgstr "دربارهٔ نرخ انتقال کلاینت‌ها"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Accent"
+msgstr "رنگ تأکید"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Accent presets"
+msgstr "پیش‌تنظیم‌های رنگ تأکید"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Accept"
@@ -95,6 +105,16 @@ msgstr "کنش‌ها"
 msgctxt "vantage-theme"
 msgid "Actions"
 msgstr "اقدامات"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Active"
+msgstr "فعال"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Amber"
+msgstr "کهربایی"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "nft match any traffic"
@@ -122,6 +142,11 @@ msgid "Auto"
 msgstr "خودکار"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Auto adapts each color for dark and light modes. Switch to Dark or Light to override one mode."
+msgstr "حالت خودکار هر رنگ را برای حالت تیره و روشن تطبیق می‌دهد. برای تغییر تنها یک حالت به تیره یا روشن بروید."
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Back"
 msgstr "بازگشت"
 
@@ -143,6 +168,11 @@ msgstr "پشتیبان/فرم‌افزار"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Bits/s"
 msgstr "بیت/ثانیه"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Blue"
+msgstr "آبی"
 
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgctxt "vantage-theme"
@@ -188,6 +218,11 @@ msgstr "حافظه پنهان"
 msgid "Cached"
 msgstr "ذخیره در حافظه‌ی نهان"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Catppuccin"
+msgstr "Catppuccin"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Chains"
@@ -226,6 +261,11 @@ msgstr "کارخواهان"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Collapse navigation"
 msgstr "جمع کردن منو"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Colors"
+msgstr "رنگ‌ها"
 
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Colour theme"
@@ -270,6 +310,16 @@ msgstr "بررسی به‌روزرسانی ممکن نشد."
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not save this for every browser. Try again."
 msgstr "ذخیره‌ی این برای همه‌ی مرورگرها ممکن نشد. دوباره تلاش کنید."
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Custom colors"
+msgstr "رنگ‌های سفارشی"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Cyan"
+msgstr "فیروزه‌ای"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -335,9 +385,29 @@ msgctxt "vantage-theme"
 msgid "Drops unmatched"
 msgstr "ناهمخوان‌ها را دور می‌اندازد"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Editing dark mode overrides while light mode is active."
+msgstr "در حال ویرایش رنگ‌های حالت تیره در حالی که حالت روشن فعال است."
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Editing light mode overrides while dark mode is active."
+msgstr "در حال ویرایش رنگ‌های حالت روشن در حالی که حالت تیره فعال است."
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Egress"
 msgstr "خروج"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Emerald"
+msgstr "زمردی"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Error"
+msgstr "خطا"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Every 2 s"
@@ -420,6 +490,11 @@ msgstr "تنظیمات کلی شبکه"
 msgid "Grid"
 msgstr "شطرنجی"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Gruvbox"
+msgstr "Gruvbox"
+
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgctxt "vantage-theme"
 msgid "Home"
@@ -433,6 +508,11 @@ msgstr "نام میزبان"
 msgctxt "vantage-theme"
 msgid "Hostnames"
 msgstr "نام میزبان‌ها"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Hover to open sidebar"
+msgstr "باز کردن نوار کناری با حرکت ماوس"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -476,6 +556,11 @@ msgctxt "vantage-theme"
 msgid "In use"
 msgstr "در استفاده"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Info"
+msgstr "اطلاعات"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Ingress"
 msgstr "ورود"
@@ -508,6 +593,10 @@ msgid "Jump to a page or action…"
 msgstr "پرش به یک صفحه یا کنش…"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Jump to a page, device or action…"
+msgstr "رفتن به صفحه، دستگاه یا کنش…"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Language and Style"
 msgstr "زبان و ظاهر"
@@ -526,6 +615,11 @@ msgstr "ناهمخوان‌ها را بی‌تغییر می‌گذارد"
 msgctxt "vantage-theme"
 msgid "Light"
 msgstr "روشن"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Lime"
+msgstr "لیمویی"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -671,6 +765,11 @@ msgid "None"
 msgstr "هیچ‌کدام"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Nord"
+msgstr "Nord"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Not copied"
 msgstr "رونوشت نشد"
 
@@ -687,6 +786,11 @@ msgstr "چیزی یافت نشد"
 msgctxt "vantage-theme"
 msgid "Nslookup"
 msgstr "جستجوی DNS"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "OLED"
+msgstr "OLED"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Off"
@@ -706,8 +810,18 @@ msgid "Open from the internet"
 msgstr "باز از اینترنت"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Open the collapsed desktop sidebar on hover with its submenus expanded. For this browser only."
+msgstr "نوار کناری جمع‌شده در دسکتاپ را هنگام حرکت ماوس با زیرمنوهای بازشده نمایش می‌دهد. فقط برای این مرورگر."
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Open updater"
 msgstr "باز کردن به‌روزرسان"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Orange"
+msgstr "نارنجی"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Other pages in %s"
@@ -735,6 +849,10 @@ msgstr "زبانه‌های صفحه"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Pages and actions"
 msgstr "صفحه‌ها و کنش‌ها"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Palette"
+msgstr "پالت رنگ"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
@@ -801,6 +919,16 @@ msgstr "رله"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Reset"
+msgstr "بازنشانی"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Reset %s"
+msgstr "بازنشانی %s"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "Resolv & Hosts Files"
 msgstr "پرونده‌های resolv و hosts"
 
@@ -823,6 +951,16 @@ msgstr "بازنویسی مقصد"
 msgctxt "vantage-theme"
 msgid "Rewrite source"
 msgstr "بازنویسی مبدأ"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Rose"
+msgstr "رز"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Rosé Pine"
+msgstr "Rosé Pine"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -857,6 +995,10 @@ msgstr "جست‌وجو"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Search pages"
 msgstr "جست‌وجوی صفحه‌ها"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Search pages and devices"
+msgstr "جستجوی صفحه‌ها و دستگاه‌ها"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "See the latest release"
@@ -895,6 +1037,11 @@ msgid "Software"
 msgstr "نرم‌افزار"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Solarized"
+msgstr "Solarized"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Speed units"
 msgstr "یکای سرعت"
 
@@ -925,6 +1072,11 @@ msgstr "فضای ذخیره‌سازی"
 msgctxt "vantage-theme"
 msgid "Storage"
 msgstr "ذخیره‌ساز"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Surface"
+msgstr "پس‌زمینه"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -971,6 +1123,11 @@ msgstr "این پنجره برای بیش از %s× بیش از حد باریک 
 msgctxt "vantage-theme"
 msgid "Time Synchronization"
 msgstr "همگام‌سازی زمان"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Tokyo Night"
+msgstr "Tokyo Night"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -1036,6 +1193,11 @@ msgctxt "vantage-theme"
 msgid "VC"
 msgstr "VC"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Vantage"
+msgstr "Vantage"
+
 #: luci-theme-vantage/root/usr/share/rpcd/acl.d/luci-theme-vantage.json
 msgid "Vantage theme: save its Appearance (colour mode, login and network path backgrounds) and the dashboard's chart style and layouts for every browser, in /etc/config/vantage_theme only"
 msgstr "پوسته‌ی Vantage: ظاهر آن (حالت رنگ، پس‌زمینه‌های صفحه‌ی ورود و مسیر شبکه) و سبک نمودار و چیدمان‌های داشبورد را برای همه‌ی مرورگرها، فقط در /etc/config/vantage_theme ذخیره می‌کند"
@@ -1053,6 +1215,16 @@ msgstr "نسخه‌ی %s موجود است."
 msgctxt "vantage-theme"
 msgid "View"
 msgstr "نما"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Violet"
+msgstr "بنفش"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Warning"
+msgstr "هشدار"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "What's new"
@@ -1109,6 +1281,11 @@ msgstr "%s ناهمخوان را دور می‌اندازد"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "free"
 msgstr "آزاد"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "hex"
+msgstr "هگز"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "navigate"

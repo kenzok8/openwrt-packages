@@ -72,6 +72,16 @@ msgctxt "vantage-theme"
 msgid "About client rates"
 msgstr "關於用戶端速率"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Accent"
+msgstr "強調色"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Accent presets"
+msgstr "強調色預設"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Accept"
@@ -90,6 +100,16 @@ msgstr "動作"
 msgctxt "vantage-theme"
 msgid "Actions"
 msgstr "動作"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Active"
+msgstr "正常"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Amber"
+msgstr "琥珀"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "nft match any traffic"
@@ -117,6 +137,11 @@ msgid "Auto"
 msgstr "自動"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Auto adapts each color for dark and light modes. Switch to Dark or Light to override one mode."
+msgstr "「自動」會為深色與淺色模式自動調整每種顏色。切換至「深色」或「淺色」可單獨覆寫該模式。"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Back"
 msgstr "返回"
 
@@ -138,6 +163,11 @@ msgstr "備份/韌體"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Bits/s"
 msgstr "位元/秒"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Blue"
+msgstr "藍色"
 
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgctxt "vantage-theme"
@@ -183,6 +213,11 @@ msgstr "快取"
 msgid "Cached"
 msgstr "已快取"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Catppuccin"
+msgstr "Catppuccin"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Chains"
@@ -221,6 +256,11 @@ msgstr "用戶端"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Collapse navigation"
 msgstr "收合導覽"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Colors"
+msgstr "色彩"
 
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Colour theme"
@@ -265,6 +305,16 @@ msgstr "無法檢查更新。"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Could not save this for every browser. Try again."
 msgstr "無法為所有瀏覽器儲存此設定，請再試一次。"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Custom colors"
+msgstr "自訂色彩"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Cyan"
+msgstr "青色"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -330,9 +380,29 @@ msgctxt "vantage-theme"
 msgid "Drops unmatched"
 msgstr "丟棄未符合的流量"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Editing dark mode overrides while light mode is active."
+msgstr "目前為淺色模式，正在編輯深色模式覆寫。"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Editing light mode overrides while dark mode is active."
+msgstr "目前為深色模式，正在編輯淺色模式覆寫。"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Egress"
 msgstr "傳出"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Emerald"
+msgstr "翠綠"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Error"
+msgstr "錯誤"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Every 2 s"
@@ -415,6 +485,11 @@ msgstr "全域網路選項"
 msgid "Grid"
 msgstr "網格"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Gruvbox"
+msgstr "Gruvbox"
+
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgctxt "vantage-theme"
 msgid "Home"
@@ -428,6 +503,11 @@ msgstr "主機名稱"
 msgctxt "vantage-theme"
 msgid "Hostnames"
 msgstr "主機名稱"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Hover to open sidebar"
+msgstr "滑鼠移入開啟側邊欄"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -471,6 +551,11 @@ msgctxt "vantage-theme"
 msgid "In use"
 msgstr "使用中"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Info"
+msgstr "資訊"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Ingress"
 msgstr "傳入"
@@ -503,6 +588,10 @@ msgid "Jump to a page or action…"
 msgstr "跳至頁面或動作…"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Jump to a page, device or action…"
+msgstr "跳至頁面、裝置或動作…"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Language and Style"
 msgstr "語言與樣式"
@@ -521,6 +610,11 @@ msgstr "未符合的流量維持不變"
 msgctxt "vantage-theme"
 msgid "Light"
 msgstr "淺色"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Lime"
+msgstr "萊姆"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -666,6 +760,11 @@ msgid "None"
 msgstr "無"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Nord"
+msgstr "Nord"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Not copied"
 msgstr "未複製"
 
@@ -682,6 +781,11 @@ msgstr "找不到任何項目"
 msgctxt "vantage-theme"
 msgid "Nslookup"
 msgstr "Nslookup"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "OLED"
+msgstr "OLED"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Off"
@@ -701,8 +805,18 @@ msgid "Open from the internet"
 msgstr "對網際網路開放"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Open the collapsed desktop sidebar on hover with its submenus expanded. For this browser only."
+msgstr "在桌面版收合側邊欄時，滑鼠移入即開啟浮動面板並預先展開子選單。僅套用於此瀏覽器。"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Open updater"
 msgstr "開啟更新工具"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Orange"
+msgstr "橙色"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Other pages in %s"
@@ -730,6 +844,10 @@ msgstr "頁面分頁"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Pages and actions"
 msgstr "頁面與動作"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Palette"
+msgstr "配色方案"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
@@ -796,6 +914,16 @@ msgstr "中繼"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Reset"
+msgstr "重設"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Reset %s"
+msgstr "重設%s"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "Resolv & Hosts Files"
 msgstr "Resolv 與 Hosts 檔案"
 
@@ -818,6 +946,16 @@ msgstr "改寫目的位址"
 msgctxt "vantage-theme"
 msgid "Rewrite source"
 msgstr "改寫來源位址"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Rose"
+msgstr "玫紅"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Rosé Pine"
+msgstr "Rosé Pine"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -852,6 +990,10 @@ msgstr "搜尋"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Search pages"
 msgstr "搜尋頁面"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Search pages and devices"
+msgstr "搜尋頁面與裝置"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "See the latest release"
@@ -889,6 +1031,11 @@ msgid "Software"
 msgstr "軟體"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Solarized"
+msgstr "Solarized"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Speed units"
 msgstr "速率單位"
 
@@ -919,6 +1066,11 @@ msgstr "儲存"
 msgctxt "vantage-theme"
 msgid "Storage"
 msgstr "儲存空間"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Surface"
+msgstr "背景"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -965,6 +1117,11 @@ msgstr "此視窗太窄，最多只能放大到 %s×。"
 msgctxt "vantage-theme"
 msgid "Time Synchronization"
 msgstr "時間同步"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Tokyo Night"
+msgstr "Tokyo Night"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -1030,6 +1187,11 @@ msgctxt "vantage-theme"
 msgid "VC"
 msgstr "廠商類別"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Vantage"
+msgstr "Vantage"
+
 #: luci-theme-vantage/root/usr/share/rpcd/acl.d/luci-theme-vantage.json
 msgid "Vantage theme: save its Appearance (colour mode, login and network path backgrounds) and the dashboard's chart style and layouts for every browser, in /etc/config/vantage_theme only"
 msgstr "Vantage 主題：將外觀（色彩模式、登入頁與網路路徑背景）以及儀表板的圖表樣式與版面配置儲存為所有瀏覽器共用，僅寫入 /etc/config/vantage_theme"
@@ -1047,6 +1209,16 @@ msgstr "版本 %s 已可使用。"
 msgctxt "vantage-theme"
 msgid "View"
 msgstr "檢視"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Violet"
+msgstr "紫色"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Warning"
+msgstr "警告"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "What's new"
@@ -1103,6 +1275,11 @@ msgstr "丟棄未符合的 %s"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "free"
 msgstr "可用"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "hex"
+msgstr "十六進位"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "navigate"

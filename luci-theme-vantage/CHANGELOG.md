@@ -9,6 +9,54 @@ packages are listed at
 
 ## Unreleased
 
+- **[Wi-Fi walk test](docs/screenshots/README.md#wi-fi-walk-test)** (#306).
+  Open the details for the phone you're carrying and choose **Walk test**.
+  Tap each room as you enter. The timeline shows signal, band and changes
+  of access point, with gaps when there's no fresh reading. Compare the
+  median and weakest signal in each room. This tab can resume an unfinished
+  walk after a reload. JSON exports omit the client's name, MAC address
+  and Wi-Fi names unless you include them. Thanks to Vikk20.
+- **Offloaded Wi-Fi traffic** (#374). On routers where hardware wireless
+  offload (such as MediaTek `mt76` WED) bypasses AP netdev byte
+  counters, radio and wireless network rates now fall back per interface
+  and direction to the local station rate sum so charts and network
+  rates stay live. Thanks to Payti.
+- **Collapsed sidebar hover option** (#345). Appearance → Display now
+  includes a per-browser **Hover to open sidebar** toggle (off by
+  default). When enabled on desktop, hovering a category icon in the
+  collapsed rail opens its floating flyout with submenus already
+  expanded, while keeping the pinned sidebar and touch navigation
+  unchanged.
+- **Theme palettes and custom colours.** Appearance now includes a
+  Colors tab with eight paired light/dark predefined palettes (Vantage,
+  OLED, Nord, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine and
+  Solarized), quick accent presets, and custom colour overrides for
+  Accent, Active, Warning, Error, Info and Surface. Custom picks can
+  auto-adapt across dark and light modes (maintaining >= 4.5:1 contrast
+  for text, inks and hovered rows) or override Dark and Light
+  separately, apply on the login page before first paint, and save
+  router-wide in `/etc/config/vantage_theme` with no ACL changes.
+- **Proxies in the network path** (#7). Known proxy suites (OpenClash,
+  PassWall, PassWall 2, Mihomo, Nikki, HomeProxy and sing-box) now
+  appear with their running state on the main uplink in the Network path
+  and in the Uplink drawer, linking to their LuCI page when your login
+  has access. Adds one read-only, argument-free rpcd method
+  (`luci.vantage proxies`) that reads procd's `service list` inside rpcd
+  and returns only allowlisted `{ id, running }` pairs (no command
+  arguments, environment variables or other services).
+- **Support summary.** Open Support summary from the System tile footer
+  or Device details to preview and copy a local plain-text summary of
+  software versions, sampling mode, observed capabilities and aggregate
+  counts for bug reports. Addresses, SSIDs, names, error details and
+  provider text are excluded, and permission-hidden data is labelled
+  unavailable.
+- **Clients on phones.** When narrow tiles switch the Clients table to
+  cards, a sort bar now offers order, direction and a "By network"
+  grouping toggle (when two or more networks are present), reusing each
+  list's saved sort order.
+- **Command palette.** Pages that answer device search (such as the
+  dashboard) now mention devices in the command palette prompt and its
+  accessible label.
 - **Network path** (#344). See the active connection count and limit
   when your login can read LuCI's status counters. IPv4 and IPv6 now
   show their own addresses, gateways, DNS and uptime on each uplink.
@@ -19,8 +67,16 @@ packages are listed at
 - **Vantage Updates.** The updater now checks all 42 packages if you
   have every translation installed. Above the limit it stops before
   offering a partial upgrade.
-- **Uplink traffic** (#351). Two lines sharing one physical port keep
-  their own VLAN counters. Switching lines starts a fresh measurement,
+- **Copied apk upgrade command** (#332). The command from Appearance
+  checks for a repository source for every selected package before it
+  changes any file pins. If the feed is incomplete, it tells you which
+  package is missing. Thanks to BalderSKY.
+- **PassWall** (#335). Component update buttons now line up with the
+  other fields on desktop and stack under their labels on phones.
+- **Uplink traffic** (#348, #351). On a dedicated port, a VLAN uplink
+  can use the parent port's counters when hardware offload bypasses
+  the VLAN counters. Thanks to Payti. Two lines sharing one physical port
+  keep their own VLAN counters. Switching lines starts a fresh measurement,
   even when an earlier read is still in flight. A missing byte counter
   no longer causes a false reading when the counter returns.
 - **Cellular uplinks** (#358). Modems identified as WWAN can report
@@ -33,7 +89,9 @@ packages are listed at
   fresh traffic measurement.
 - **Dashboard performance.** The timer and chart pointer do less work
   between polls. The walk test loads on first use. A missing sensor
-  no longer speeds up unrelated reads in Low-power mode.
+  no longer speeds up unrelated reads in Low-power mode. Each wireless
+  status poll closes its ubus connection immediately (#343). Thanks to
+  Alex-WU-Gen-9-png for the connection fix.
 - **Switch counters** (#357). When the time budget runs out, ports
   later in the list get a turn on subsequent reads.
 - **Per-device traffic.** The add-on uses less memory when connections
@@ -52,13 +110,6 @@ packages are listed at
   Wi-Fi client or WireGuard rate until the next valid measurement.
   Duplicate readings keep the previous rate. The switch chip's
   20-second fallback window is unchanged.
-- **Wi-Fi walk test** (#306). Open a Wi-Fi client's details and choose
-  Walk test, then carry it around and tap each room as you enter it. The
-  timeline shows signal, band and changes of access point, and each room
-  gets its median and weakest signal. Times without a fresh reading are
-  shown as gaps. The samples stay in this tab, a reload offers to resume
-  an unfinished walk, and the results export as JSON, without MAC
-  addresses and Wi-Fi names unless you include them.
 
 ## 1.4.1 - 2026-12-20
 

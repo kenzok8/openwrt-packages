@@ -6,11 +6,11 @@
 
 **A live dashboard and theme for LuCI, OpenWrt's web interface.**
 
-See who's connected, follow traffic across your network and spot weak Wi-Fi links.
+See who's connected, follow traffic across access points and check Wi-Fi room by room.
 
 [![Release](https://img.shields.io/github/v/release/anothaDev/luci-theme-vantage?style=flat-square&color=2b7a78)](https://github.com/anothaDev/luci-theme-vantage/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/anothaDev/luci-theme-vantage/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/anothaDev/luci-theme-vantage/actions/workflows/ci.yml) ![OpenWrt 25.12 and 24.10](https://img.shields.io/badge/OpenWrt-25.12%20%7C%2024.10-00B5E2?style=flat-square) [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-3d8b40?style=flat-square)](LICENSE)
 
-[Install](#install) · [Add-ons](#optional-add-ons) · [Screenshots](docs/screenshots/README.md) · [Website](https://anothadev.github.io/luci-theme-vantage/) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/anothaDev/luci-theme-vantage/discussions)
+**[Try the live demo](https://anothadev.github.io/luci-theme-vantage/demo/)** · [Install](#install) · [Add-ons](#optional-add-ons) · [Features & screenshots](docs/screenshots/README.md) · [Website](https://anothadev.github.io/luci-theme-vantage/) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/anothaDev/luci-theme-vantage/discussions)
 
 </div>
 
@@ -18,14 +18,21 @@ See who's connected, follow traffic across your network and spot weak Wi-Fi link
   <a id="screenshots" href="https://anothadev.github.io/luci-theme-vantage/#video-h">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/vantage-promo-poster.png">
-      <img src="docs/screenshots/vantage-promo.webp" alt="Watch the Vantage 1.4 tour of the dashboard, pinned pages, search, client details, Appearance and the phone layout" width="100%">
+      <img src="docs/screenshots/vantage-promo.webp" alt="Watch the Vantage 1.5 tour of the dashboard, Wi-Fi walk test, dual WAN, phone controls and colour palettes" width="100%">
     </picture>
   </a>
 </p>
 
+## Highlights in 1.5
+
+- **[Wi-Fi walk test](docs/screenshots/README.md#wi-fi-walk-test)** — Tap each room on your phone to compare signal strength and see where it switches access points.
+- **[Network path](docs/screenshots/README.md#network-path)** — Compare IPv4 and IPv6 routes, check active connections and see which supported proxy services are running.
+- **[Clients](docs/screenshots/README.md#clients)** — Sort by signal or traffic and group devices by network on a phone.
+- **[Appearance](docs/screenshots/README.md#appearance)** — Pick from eight light and dark palettes, set custom colours or enable hover on the collapsed sidebar.
+
 ## Install
 
-Choose your OpenWrt version and run the commands once over SSH on the router.
+For the [latest release](https://github.com/anothaDev/luci-theme-vantage/releases/latest), choose your OpenWrt version and run the commands once over SSH on the router.
 They verify the repository key before trusting it. Install both packages or
 keep just `luci-theme-vantage` or `luci-app-vantage` on the last line.
 
@@ -85,6 +92,7 @@ Russian ([akorshun](https://github.com/akorshun)), Simplified Chinese
 The dashboard reads network status without reading Wi-Fi keys. Device naming,
 AP pairing and upgrades have separate permissions. Browser update checks
 contact GitHub Pages only on request or if you enable daily checks.
+For bug reports, preview the local **Support summary** in the System tile before copying it.
 
 [Security notes](docs/INSTALL.md#security-notes) · [Known LuCI 404 issue](docs/luci-contract.md#what-core-adds-to-every-page-whatever-the-theme) · [Report a vulnerability privately](SECURITY.md#reporting-a-vulnerability)
 

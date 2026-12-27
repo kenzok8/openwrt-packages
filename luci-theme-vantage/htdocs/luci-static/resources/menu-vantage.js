@@ -25,6 +25,11 @@ const callWirelessDevices = rpc.declare({ object: 'luci-rpc', method: 'getWirele
 
 const THEME_KEY = 'vantage.theme';
 const RAIL_KEY = 'vantage.rail';
+/* Hover-to-expand for the collapsed desktop sidebar (#345): off by default
+   (click-to-open). Stored in this browser only, never in vantage_theme. */
+const RAIL_HOVER_KEY = 'vantage.rail.hover';
+const RAIL_HOVER_OPEN_MS = 90;
+const RAIL_HOVER_CLOSE_MS = 220;
 const PINS_KEY = 'vantage.nav.pins';
 const BRANCH_KEY = 'vantage.nav.branches';
 const LOGIN_KEY = 'vantage.login';      /* read by the login page's login.js */
@@ -107,7 +112,25 @@ const LOOK = {
 	rates: { own: 'vantage.rates.own', before: 'vantage.rates', ok: [ '5', '2' ] },
 	/* the size of everything, in percent of the browser's own text size
 	   (vantage.css, html; text.js) */
-	text: { own: 'vantage.text.own', before: 'vantage.text', ok: [ '100', '125', '150', '200' ] }
+	text: { own: 'vantage.text.own', before: 'vantage.text', ok: [ '100', '125', '150', '200' ] },
+	/* predefined colour palette (vantage.css, palette.js) */
+	palette: { own: 'vantage.palette.own', before: 'vantage.palette', ok: [ 'vantage', 'oled', 'nord', 'catppuccin', 'tokyo', 'gruvbox', 'rosepine', 'solarized' ] },
+	/* custom colour overrides ([d.|l.]<role>:<rrggbb>, or '-' for none; palette.js) */
+	colors: { own: 'vantage.colors.own', before: 'vantage.colors', def: '-', ok: v => {
+		if (typeof v !== 'string' || !v.length) return false;
+		if (v === '-') return true;
+		const parts = v.split(' ');
+		if (parts.length > 18) return false;
+		const seen = Object.create(null);
+		for (const p of parts) {
+			const m = /^([dl]\.)?(accent|ok|warn|err|info|surface):[0-9a-f]{6}$/.exec(p);
+			if (!m) return false;
+			const key = (m[1] || '') + m[2];
+			if (seen[key]) return false;
+			seen[key] = true;
+		}
+		return true;
+	} }
 };
 const LOOK_SYNC = 'vantage.look';         /* another tab saved one: { name, value } */
 const LOOK_LOCK = 'vantage.look.save';    /* one tab saves at a time (lookWrite) */
@@ -190,7 +213,8 @@ const ICONS = {
 	auto: [ [ 'circle', { cx: '12', cy: '12', r: '8' } ], [ 'path', { d: 'M12 4a8 8 0 0 1 0 16z', 'class': 'vt-fill' } ] ],
 	logout: [ [ 'path', { d: 'M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14' } ], [ 'path', { d: 'M10 8l-4 4 4 4M6 12h10' } ] ],
 	info: [ [ 'circle', { cx: '12', cy: '12', r: '8.5' } ], [ 'path', { d: 'M12 11v5.5' } ], [ 'circle', { cx: '12', cy: '7.75', r: '.6' } ] ],
-	more: [ [ 'circle', { cx: '5.5', cy: '12', r: '.9' } ], [ 'circle', { cx: '12', cy: '12', r: '.9' } ], [ 'circle', { cx: '18.5', cy: '12', r: '.9' } ] ]
+	more: [ [ 'circle', { cx: '5.5', cy: '12', r: '.9' } ], [ 'circle', { cx: '12', cy: '12', r: '.9' } ], [ 'circle', { cx: '18.5', cy: '12', r: '.9' } ] ],
+	palette: [ [ 'path', { d: 'M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H13a2 2 0 0 1 0-4h4.5A3.5 3.5 0 0 0 21 8.5C21 5.4 17 3 12 3Z' } ], [ 'circle', { cx: '7.5', cy: '10.5', r: '.9' } ], [ 'circle', { cx: '10.5', cy: '7.5', r: '.9' } ], [ 'circle', { cx: '15', cy: '7.5', r: '.9' } ] ]
 };
 
 /* opened from the home screen as an app (manifest.json: standalone; iOS
@@ -329,9 +353,17 @@ function newerKnown(mem, running) {
 /* the value in force, from [ pending, own, router, before ]: the first
    the theme knows, else the first choice (the default); the templates'
    inline scripts and login.js do the same without the pending one */
-function lookValue(ok, list) {
-	for (const v of list) if (ok.indexOf(v) >= 0) return v;
-	return ok[0];
+function lookValue(ok, list, def) {
+	const check = typeof ok === 'function' ? ok : v => ok.indexOf(v) >= 0;
+	for (const v of list) if (check(v)) return v;
+	return def !== undefined ? def : ok[0];
+}
+function lookOk(k, v) {
+	return typeof k.ok === 'function' ? k.ok(v) : k.ok.indexOf(v) >= 0;
+}
+function setSwatchColor(el, hex) {
+	const c = window.vantagePalette && window.vantagePalette.hexToRgb(hex);
+	if (c) el.style.backgroundColor = 'rgb(' + (c[0] | 0) + ', ' + (c[1] | 0) + ', ' + (c[2] | 0) + ')';
 }
 /* A save's turn without Web Locks: the lock is a key in this browser's
    storage, { token, at }. A tab writes its own, waits a tick and reads it
@@ -393,6 +425,8 @@ function setLookAttr(root, name, value) {
 	else if (name === 'units') root.setAttribute('data-vt-look-units', value);
 	else if (name === 'rates') root.setAttribute('data-vt-look-rates', value);
 	else if (name === 'text') root.setAttribute('data-vt-look-text', value);
+	else if (name === 'palette') root.setAttribute('data-vt-look-palette', value);
+	else if (name === 'colors') root.setAttribute('data-vt-look-colors', value);
 }
 function storageSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 
@@ -1678,7 +1712,7 @@ return baseclass.extend({
 		draw(item, parent, tree, wasOpen ?? !!item._keepOpen);
 	},
 
-	pageList(cat, inline) {
+	pageList(cat, inline, expandSubs) {
 		const ul = E('ul', { 'class': inline ? 'vt-rail-sub' : 'vt-fly-list', 'role': 'list' });
 		const parentId = 'vt-pages-' + this.cats.indexOf(cat);
 		if (inline) ul.setAttribute('id', parentId);
@@ -1730,7 +1764,7 @@ return baseclass.extend({
 				top.appendChild(button);
 				item.classList.add('vt-has-kids');
 				item.appendChild(sub);
-				this.branch(item, top, button, sub, cur, false);
+				this.branch(item, top, button, sub, cur || (!inline && !!expandSubs), false);
 			}
 			else connect(item, top, page);
 			ul.appendChild(item);
@@ -1853,6 +1887,7 @@ return baseclass.extend({
 				link = E('a', { 'class': 'vt-rail-link', 'href': L.url('admin', cat.name), 'aria-current': active ? 'page' : null, 'aria-label': cat.title }, [
 					svg(cat.icon), E('span', { 'class': 'vt-rail-label' }, [ cat.title ])
 				]);
+				li.addEventListener('pointerenter', ev => { if (!ev.pointerType || ev.pointerType === 'mouse') this.scheduleRailHoverClose(); });
 			}
 			else {
 				link = E('button', {
@@ -1862,6 +1897,8 @@ return baseclass.extend({
 				link.lastChild.setAttribute('class', 'vt-rail-caret');
 
 				link.addEventListener('click', ev => this.handleRailClick(ev, cat, li, link));
+				li.addEventListener('pointerenter', ev => { if (this.canRailHover(ev)) this.scheduleRailHoverOpen(cat, li, link); });
+				li.addEventListener('pointerleave', ev => { if (!ev.pointerType || ev.pointerType === 'mouse') this.scheduleRailHoverClose(); });
 				const sub = this.pageList(cat, true);
 				this.branch(li, link, link, sub, active, true);
 				li.appendChild(link);
@@ -1899,6 +1936,8 @@ return baseclass.extend({
 		list.addEventListener('keydown', ev => this.handleRailKeys(ev, list));
 
 		fly.addEventListener('keydown', ev => this.handleFlyKeys(ev));
+		fly.addEventListener('pointerenter', ev => { if (!ev.pointerType || ev.pointerType === 'mouse') this.clearRailHover(); });
+		fly.addEventListener('pointerleave', ev => { if (!ev.pointerType || ev.pointerType === 'mouse') this.scheduleRailHoverClose(); });
 		/* the switcher closes once focus moves on past it (a null target is
 		   a click on nothing focusable, which the document click handles) */
 		fly.addEventListener('focusout', ev => this.leaveSwitch(ev.relatedTarget));
@@ -1974,16 +2013,71 @@ return baseclass.extend({
 		list.scrollLeft += (r.left + r.right - l.left - l.right) / 2;
 	},
 
+	railHoverPref() {
+		return storageGet(RAIL_HOVER_KEY) === 'on' ? 'on' : 'off';
+	},
+
+	setRailHoverPref(pref) {
+		storageSet(RAIL_HOVER_KEY, pref === 'on' ? 'on' : null);
+		this.applyRailHover();
+	},
+
+	applyRailHover() {
+		this.clearRailHover();
+		if (this.railHoverPref() !== 'on' && this.flyHover) this.closeFlyout(false);
+		this.syncAppearance();
+	},
+
+	canRailHover(ev) {
+		if (this.railHoverPref() !== 'on' || this.isPinned() || this.mqMobile.matches) return false;
+		if (this.switchOpen() || this.appearBtn || this.pal) return false;
+		return !ev || !ev.pointerType || ev.pointerType === 'mouse';
+	},
+
+	clearRailHover() {
+		if (this.railHoverOpenTimer) { window.clearTimeout(this.railHoverOpenTimer); this.railHoverOpenTimer = 0; }
+		if (this.railHoverCloseTimer) { window.clearTimeout(this.railHoverCloseTimer); this.railHoverCloseTimer = 0; }
+	},
+
+	scheduleRailHoverOpen(cat, li, link) {
+		this.clearRailHover();
+		if (this.fly && !this.fly.hidden && !this.switchOpen()) {
+			if (this.fly.getAttribute('data-cat') !== cat.name) this.openFlyout(cat, li, link, false, true);
+			return;
+		}
+		this.railHoverOpenTimer = window.setTimeout(() => {
+			this.railHoverOpenTimer = 0;
+			if (!this.canRailHover()) return;
+			this.openFlyout(cat, li, link, false, true);
+		}, RAIL_HOVER_OPEN_MS);
+	},
+
+	scheduleRailHoverClose() {
+		if (this.railHoverOpenTimer) { window.clearTimeout(this.railHoverOpenTimer); this.railHoverOpenTimer = 0; }
+		if (!this.flyHover || !this.fly || this.fly.hidden || this.switchOpen()) return;
+		if (this.railHoverCloseTimer) window.clearTimeout(this.railHoverCloseTimer);
+		this.railHoverCloseTimer = window.setTimeout(() => {
+			this.railHoverCloseTimer = 0;
+			if (this.flyHover && !this.switchOpen()) this.closeFlyout(false);
+		}, RAIL_HOVER_CLOSE_MS);
+	},
+
 	handleRailClick(ev, cat, li, link) {
+		this.clearRailHover();
 		if (this.isPinned()) {
 			li._reveal(!li._expanded);
 			return;
 		}
 		if (!this.fly.hidden && this.fly.getAttribute('data-cat') === cat.name) {
+			/* Clicking a hover-opened flyout pins it open instead of closing it on the first click. */
+			if (this.flyHover && ev.detail !== 0) {
+				this.flyHover = false;
+				return;
+			}
 			this.closeFlyout(true);
 			return;
 		}
-		this.openFlyout(cat, li, link, ev.detail === 0);
+		this.openFlyout(cat, li, link, ev.detail === 0, false);
 	},
 
 	handleRailKeys(ev, list) {
@@ -2088,20 +2182,25 @@ return baseclass.extend({
 		(next || el).focus();
 	},
 
-	openFlyout(cat, li, link, focusFirst) {
+	openFlyout(cat, li, link, focusFirst, fromHover) {
 		const fly = this.fly;
+		const expandSubs = !!fromHover;
+		const wantExpand = expandSubs ? '1' : '0';
+		this.clearRailHover();
 		this.endSwitch();
-		if (fly.getAttribute('data-cat') !== cat.name || fly.hidden) {
+		if (fly.getAttribute('data-cat') !== cat.name || fly.getAttribute('data-expand') !== wantExpand || fly.hidden) {
 			fly.textContent = '';
 			fly.appendChild(E('div', { 'class': 'vt-fly-head' }, [
 				E('span', { 'class': 'vt-fly-title', 'id': 'vt-fly-title' }, [ cat.title ])
 			]));
-			const ul = this.pageList(cat, false);
+			const ul = this.pageList(cat, false, expandSubs);
 			fly.appendChild(ul);
 			fly.setAttribute('data-cat', cat.name);
+			fly.setAttribute('data-expand', wantExpand);
 			fly.setAttribute('role', 'region');
 			fly.setAttribute('aria-labelledby', 'vt-fly-title');
 		}
+		this.flyHover = !!fromHover;
 
 		document.querySelectorAll('.vt-rail-item.is-open').forEach(n => {
 			if (n === li) return;
@@ -2135,6 +2234,8 @@ return baseclass.extend({
 	},
 
 	closeFlyout(refocus) {
+		this.clearRailHover();
+		this.flyHover = false;
 		if (!this.fly || this.fly.hidden) return;
 		this.fly.hidden = true;
 		if (this.scrim) this.scrim.hidden = true;
@@ -2152,6 +2253,7 @@ return baseclass.extend({
 	openSwitch(cat, page, btn, focusFirst) {
 		const fly = this.fly;
 		if (!fly) return;
+		this.clearRailHover();
 		this.closeFlyout(false);
 		fly.textContent = '';
 		fly.appendChild(E('div', { 'class': 'vt-fly-head' }, [
@@ -2345,7 +2447,7 @@ return baseclass.extend({
 		const overlay = E('div', { 'class': 'vt-pal-overlay' }, box);
 		overlay.addEventListener('mousedown', ev => { if (ev.target === overlay) this.closePalette(); });
 
-		this.pal = { overlay, input, list, count, items: [], active: 0 };
+		this.pal = { overlay, input, list, count, items: [], active: 0, answered: false };
 		input.addEventListener('input', () => this.filterPalette());
 		input.addEventListener('keydown', ev => this.handlePaletteKeys(ev));
 
@@ -2384,6 +2486,11 @@ return baseclass.extend({
 		const q = pal.input.value.trim();
 		const pool = this.entries.concat(this.actions());
 		const got = this.provided(q);
+		if (pal.answered !== got.answered) {
+			pal.answered = got.answered;
+			pal.input.setAttribute('placeholder', got.answered ? _('Jump to a page, device or action…') : _('Jump to a page or action…'));
+			pal.input.setAttribute('aria-label', got.answered ? _('Search pages and devices') : _('Search pages'));
+		}
 		const found = q ? rankPalette(q, pool) : null;
 		const results = q ? found.slice(0, 40) : pool.map(e => ({ e, idx: [] }));
 		/* without a query a provider's entries come after the pages and
@@ -2499,7 +2606,7 @@ return baseclass.extend({
 	/* one Appearance setting (LOOK), the value in force */
 	lookPref(name) {
 		const k = LOOK[name], mine = this.lookState() === 'yes' ? null : storageGet(k.own);
-		return lookValue(k.ok, [ (this.lookPending || {})[name], mine, this.root.getAttribute('data-vt-look-' + name), storageGet(k.before) ]);
+		return lookValue(k.ok, [ (this.lookPending || {})[name], mine, this.root.getAttribute('data-vt-look-' + name), storageGet(k.before) ], k.def);
 	},
 
 	/* Save one for every browser where this login may, else for this
@@ -2510,7 +2617,7 @@ return baseclass.extend({
 		const k = LOOK[name];
 		const pending = this.lookPending || (this.lookPending = {});
 		const failed = this.lookFailed || (this.lookFailed = {});
-		if (k.ok.indexOf(value) < 0 || (pending[name] === value && !failed[name])) return;
+		if (!lookOk(k, value) || (pending[name] === value && !failed[name])) return;
 		if (this.lookState() !== 'yes') {
 			storageSet(k.own, value);
 			storageSet(k.before, value);
@@ -2554,6 +2661,7 @@ return baseclass.extend({
 		const dark = pref === 'dark' || (pref === 'auto' && sysDark);
 		this.root.setAttribute('data-darkmode', dark ? 'true' : 'false');
 		this.root.setAttribute('data-theme', pref);
+		this.applyPalette();
 		/* the browser's own bars (an app window's title bar, Android's status
 		   bar) in the page's --bg, the pick's and not only the system's */
 		const bar = document.querySelector('meta[name="theme-color"]');
@@ -2740,6 +2848,92 @@ return baseclass.extend({
 		this.syncAppearance();
 	},
 
+	paletteNames() {
+		return {
+			vantage: _('Vantage', 'vantage-theme'),
+			oled: _('OLED', 'vantage-theme'),
+			nord: _('Nord', 'vantage-theme'),
+			catppuccin: _('Catppuccin', 'vantage-theme'),
+			tokyo: _('Tokyo Night', 'vantage-theme'),
+			gruvbox: _('Gruvbox', 'vantage-theme'),
+			rosepine: _('Rosé Pine', 'vantage-theme'),
+			solarized: _('Solarized', 'vantage-theme')
+		};
+	},
+
+	palettePref() {
+		return this.lookPref('palette');
+	},
+
+	setPalettePref(pref) {
+		this.setLook('palette', pref, () => this.applyPalette());
+	},
+
+	colorsPref() {
+		return this.lookPref('colors');
+	},
+
+	colorsMap() {
+		const spec = this.colorsPreview !== undefined ? this.colorsPreview : this.colorsPref();
+		return window.vantagePalette ? window.vantagePalette.parse(spec) : {};
+	},
+
+	setColorsPref(spec) {
+		this.colorsPreview = undefined;
+		clearTimeout(this.colorsTimer);
+		this.setLook('colors', spec, () => this.applyPalette());
+	},
+
+	/* Live preview while dragging a colour picker; persisted on commit/change
+	   so router flash is never written on every drag frame. */
+	previewColors(spec) {
+		if (!lookOk(LOOK.colors, spec)) return;
+		this.colorsPreview = spec;
+		if (window.vantagePalette) window.vantagePalette.apply({ palette: this.palettePref(), colors: spec });
+		this.syncColors();
+	},
+
+	applyPalette() {
+		const spec = this.colorsPreview !== undefined ? this.colorsPreview : this.colorsPref();
+		if (window.vantagePalette) window.vantagePalette.apply({ palette: this.palettePref(), colors: spec });
+		this.syncAppearance();
+	},
+
+	colorKey(role) {
+		const scope = this.colorScope || 'auto';
+		return (scope === 'dark' ? 'd.' : scope === 'light' ? 'l.' : '') + role;
+	},
+
+	mutateColor(role, hex, persist) {
+		const vp = window.vantagePalette;
+		if (!vp) return;
+		const map = Object.assign({}, this.colorsMap()), key = this.colorKey(role);
+		if (hex) map[key] = hex.toLowerCase();
+		else delete map[key];
+		const spec = vp.serialize(map);
+		if (persist) this.setColorsPref(spec);
+		else this.previewColors(spec);
+	},
+
+	resetColors() {
+		const vp = window.vantagePalette;
+		if (!vp) return;
+		const scope = this.colorScope || 'auto', map = this.colorsMap();
+		const prefix = scope === 'dark' ? 'd.' : scope === 'light' ? 'l.' : '';
+		let changed = false;
+		for (const role of vp.ROLES) {
+			if (Object.prototype.hasOwnProperty.call(map, prefix + role)) {
+				delete map[prefix + role];
+				changed = true;
+			}
+		}
+		if (!changed) {
+			/* Nothing in the active scope: clear all custom overrides. */
+			for (const k of Object.keys(map)) { delete map[k]; changed = true; }
+		}
+		if (changed) this.setColorsPref(vp.serialize(map));
+	},
+
 	setupTheme() {
 		const toggle = document.getElementById('vt-theme');
 		if (toggle) toggle.addEventListener('click', () => { if (this.themeNext) this.setTheme(this.themeNext); });
@@ -2763,13 +2957,14 @@ return baseclass.extend({
 		const keys = [ LOOK_SYNC ];
 		Object.keys(LOOK).forEach(n => keys.push(LOOK[n].own, LOOK[n].before));
 		window.addEventListener('storage', ev => {
-			/* the daily check, switched or answered in another tab */
+			/* the daily check and per-browser sidebar hover, switched in another tab */
 			if (ev.key === UPDATE_AUTO_KEY || ev.key === UPDATE_LAST_KEY) this.applyUpdate();
+			if (ev.key === RAIL_HOVER_KEY) this.applyRailHover();
 			if (keys.indexOf(ev.key) < 0) return;
 			if (ev.key === LOOK_SYNC) {
 				let m = null;
 				try { m = JSON.parse(ev.newValue); } catch (e) {}
-				if (m && Object.prototype.hasOwnProperty.call(LOOK, m.name) && LOOK[m.name].ok.indexOf(m.value) >= 0) {
+				if (m && Object.prototype.hasOwnProperty.call(LOOK, m.name) && lookOk(LOOK[m.name], m.value)) {
 					setLookAttr(this.root, m.name, m.value);
 					/* saved there: a pick that failed here is over */
 					if (this.lookPending) delete this.lookPending[m.name];
@@ -2777,6 +2972,7 @@ return baseclass.extend({
 				}
 			}
 			this.applyTheme();
+			this.applyPalette();
 			this.applyBackdrop();
 			this.applyPower();
 			this.applyUnfocused();
@@ -2804,6 +3000,7 @@ return baseclass.extend({
 				.then(() => d.done(true), () => d.done(false)).catch(() => {});
 		});
 		this.applyTheme();
+		this.applyPalette();
 		this.applyBackdrop();
 		this.applyPower();
 		this.applyUnfocused();
@@ -2817,7 +3014,7 @@ return baseclass.extend({
 	/* Keep one setting and save path per group. Binary choices present a
 	   single switch that selects the corresponding native radio. */
 	appearGroup(name, legend, opts, set) {
-		const look = { 'vt-colour': 'theme', 'vt-text': 'text', 'vt-logo-name': 'brand', 'vt-login': 'login', 'vt-backdrop': 'backdrop', 'vt-units': 'units', 'vt-rates': 'rates', 'vt-power': 'power', 'vt-unfocused': 'unfocused' }[name];
+		const look = { 'vt-colour': 'theme', 'vt-palette': 'palette', 'vt-text': 'text', 'vt-logo-name': 'brand', 'vt-login': 'login', 'vt-backdrop': 'backdrop', 'vt-units': 'units', 'vt-rates': 'rates', 'vt-power': 'power', 'vt-unfocused': 'unfocused' }[name];
 		const inputs = [];
 		const track = E('div', { 'class': 'vt-appear-track' }, opts.map(o => {
 			const input = E('input', { 'type': 'radio', 'name': name, 'value': o[0] });
@@ -2827,7 +3024,7 @@ return baseclass.extend({
 			input.addEventListener('click', () => { if (input.checked && (this.lookFailed || {})[look]) set(o[0]); });
 			return E('label', { 'class': 'vt-appear-opt' }, [ input ].concat(o[2] ? [ svg(o[2], 16) ] : [], [ E('span', { 'data-text': o[1] }, [ o[1] ]) ]));
 		}));
-		if (![ 'vt-power', 'vt-unfocused', 'vt-update' ].includes(name))
+		if (![ 'vt-power', 'vt-unfocused', 'vt-rail-hover', 'vt-update' ].includes(name))
 			return E('fieldset', { 'class': 'vt-appear-set' }, [ E('legend', {}, [ legend ]), track ]);
 
 		track.hidden = true;
@@ -2848,7 +3045,16 @@ return baseclass.extend({
 			if (retry) retry.hidden = !(this.lookFailed || {})[look];
 		};
 		if (name === 'vt-update') toggle.setAttribute('aria-describedby', 'vt-update-help');
+		else if (name === 'vt-rail-hover') toggle.setAttribute('aria-describedby', 'vt-rail-hover-help');
 		return field;
+	},
+
+	railHoverGroup() {
+		const set = this.appearGroup('vt-rail-hover', _('Hover to open sidebar', 'vantage-theme'), [ [ 'off', _('Off') ], [ 'on', _('On') ] ], v => this.setRailHoverPref(v));
+		set.setAttribute('aria-describedby', 'vt-rail-hover-help');
+		set.appendChild(E('p', { 'class': 'vt-appear-note', 'id': 'vt-rail-hover-help' }, [
+			_('Open the collapsed desktop sidebar on hover with its submenus expanded. For this browser only.', 'vantage-theme') ]));
+		return set;
 	},
 
 	/* Text size, with a line under it where the window holds the size down */
@@ -2925,6 +3131,174 @@ return baseclass.extend({
 		this.appear.scrollTop = 0;
 	},
 
+	colorsGroups() {
+		const vp = window.vantagePalette;
+		const names = this.paletteNames();
+		this.colorChips = [];
+		const presets = E('div', { 'class': 'vt-clr-presets', 'role': 'radiogroup', 'aria-label': _('Palette') }, LOOK.palette.ok.map(id => {
+			const input = E('input', { 'type': 'radio', 'name': 'vt-palette', 'value': id });
+			input.addEventListener('change', () => { if (input.checked) this.setPalettePref(id); });
+			input.addEventListener('click', () => { if (input.checked && (this.lookFailed || {}).palette) this.setPalettePref(id); });
+			const dotA = E('span', { 'class': 'vt-clr-dot', 'aria-hidden': 'true' });
+			const dotB = E('span', { 'class': 'vt-clr-dot', 'aria-hidden': 'true' });
+			const chip = E('span', { 'class': 'vt-clr-chip', 'aria-hidden': 'true' }, [ dotA, dotB ]);
+			this.colorChips.push({ id, chip, dotA, dotB });
+			return E('label', { 'class': 'vt-clr-preset' }, [ input, chip, E('span', { 'class': 'vt-clr-pname' }, [ names[id] ]) ]);
+		}));
+		const presetSet = E('fieldset', { 'class': 'vt-appear-set' }, [ E('legend', {}, [ _('Palette') ]), presets ]);
+
+		this.colorScope = this.colorScope || 'auto';
+		const resetBtn = E('button', { 'type': 'button', 'class': 'vt-clr-reset', 'hidden': 'hidden' }, [ _('Reset', 'vantage-theme') ]);
+		resetBtn.addEventListener('click', () => this.resetColors());
+		this.colorResetBtn = resetBtn;
+
+		const scopeTrack = E('div', { 'class': 'vt-appear-track' }, [
+			[ 'auto', _('Auto', 'vantage-theme') ],
+			[ 'dark', _('Dark', 'vantage-theme') ],
+			[ 'light', _('Light', 'vantage-theme') ]
+		].map(o => {
+			const input = E('input', { 'type': 'radio', 'name': 'vt-clr-scope', 'value': o[0] });
+			input.addEventListener('change', () => {
+				if (!input.checked) return;
+				this.colorScope = o[0];
+				this.syncAppearance();
+			});
+			return E('label', { 'class': 'vt-appear-opt' }, [ input, E('span', { 'data-text': o[1] }, [ o[1] ]) ]);
+		}));
+
+		const swList = vp ? vp.SWATCHES : [];
+		this.colorSwatches = [];
+		const swatchNames = {
+			c8f031: _('Lime', 'vantage-theme'),
+			'38bdf8': _('Cyan', 'vantage-theme'),
+			'3b82f6': _('Blue', 'vantage-theme'),
+			a855f7: _('Violet', 'vantage-theme'),
+			f43f5e: _('Rose', 'vantage-theme'),
+			f97316: _('Orange', 'vantage-theme'),
+			eab308: _('Amber', 'vantage-theme'),
+			'10b981': _('Emerald', 'vantage-theme')
+		};
+		const swatches = E('div', { 'class': 'vt-clr-swatches', 'role': 'group', 'aria-label': _('Accent presets', 'vantage-theme') }, swList.map(hex => {
+			const label = swatchNames[hex] || ('#' + hex);
+			const btn = E('button', { 'type': 'button', 'class': 'vt-clr-sw', 'aria-label': label, 'title': label, 'aria-pressed': 'false' });
+			setSwatchColor(btn, hex);
+			btn.addEventListener('click', () => this.mutateColor('accent', hex, true));
+			this.colorSwatches.push({ hex, btn });
+			return btn;
+		}));
+
+		const roleLabels = {
+			accent: _('Accent', 'vantage-theme'),
+			ok: _('Active', 'vantage-theme'),
+			warn: _('Warning', 'vantage-theme'),
+			err: _('Error', 'vantage-theme'),
+			info: _('Info', 'vantage-theme'),
+			surface: _('Surface', 'vantage-theme')
+		};
+		this.colorRows = {};
+		const rows = E('div', { 'class': 'vt-clr-rows' }, (vp ? vp.ROLES : []).map(role => {
+			const label = roleLabels[role] || role;
+			const pick = E('input', { 'type': 'color', 'class': 'vt-clr-pick', 'aria-label': label });
+			const hex = E('input', {
+				'type': 'text', 'class': 'vt-clr-hex', 'maxlength': '7', 'spellcheck': 'false',
+				'autocomplete': 'off', 'aria-label': '%s (%s)'.format(label, _('hex', 'vantage-theme'))
+			});
+			const clear = E('button', { 'type': 'button', 'class': 'vt-clr-clear', 'aria-label': _('Reset %s', 'vantage-theme').format(label), 'title': _('Reset %s', 'vantage-theme').format(label), 'hidden': 'hidden' }, [ svg('unpin', 14) ]);
+			const row = E('div', { 'class': 'vt-clr-row' }, [
+				E('span', { 'class': 'vt-clr-label' }, [ label ]),
+				pick, hex, clear
+			]);
+			pick.addEventListener('input', () => {
+				const h = String(pick.value || '').replace(/^#/, '').toLowerCase();
+				if (/^[0-9a-f]{6}$/.test(h)) {
+					hex.value = '#' + h;
+					hex.removeAttribute('aria-invalid');
+					this.mutateColor(role, h, false);
+				}
+			});
+			pick.addEventListener('change', () => {
+				const h = String(pick.value || '').replace(/^#/, '').toLowerCase();
+				if (/^[0-9a-f]{6}$/.test(h)) this.mutateColor(role, h, true);
+			});
+			hex.addEventListener('input', () => {
+				const raw = String(hex.value || '').trim();
+				if (!raw) { hex.removeAttribute('aria-invalid'); return; }
+				const m = /^#?([0-9a-f]{6})$/i.exec(raw);
+				if (!m) { hex.setAttribute('aria-invalid', 'true'); return; }
+				const h = m[1].toLowerCase();
+				hex.removeAttribute('aria-invalid');
+				pick.value = '#' + h;
+				this.mutateColor(role, h, false);
+				clearTimeout(this.colorsTimer);
+				this.colorsTimer = setTimeout(() => {
+					if (this.colorsPreview !== undefined) this.setColorsPref(this.colorsPreview);
+				}, 300);
+			});
+			hex.addEventListener('change', () => {
+				const raw = String(hex.value || '').trim();
+				if (!raw) { this.mutateColor(role, null, true); return; }
+				const m = /^#?([0-9a-f]{6})$/i.exec(raw);
+				if (m) this.mutateColor(role, m[1].toLowerCase(), true);
+				else this.syncColors();
+			});
+			clear.addEventListener('click', () => this.mutateColor(role, null, true));
+			this.colorRows[role] = { row, pick, hex, clear };
+			return row;
+		}));
+
+		const note = E('p', { 'class': 'vt-appear-note' });
+		this.colorNote = note;
+		const customSet = E('fieldset', { 'class': 'vt-appear-set' }, [
+			E('legend', { 'class': 'vt-clr-head' }, [ E('span', {}, [ _('Custom colors', 'vantage-theme') ]), resetBtn ]),
+			scopeTrack, swatches, rows, note
+		]);
+		return [ presetSet, customSet ];
+	},
+
+	syncColors() {
+		const vp = window.vantagePalette;
+		if (!this.appear || !vp || !this.colorRows) return;
+		const dark = this.root.getAttribute('data-darkmode') === 'true';
+		const mode = dark ? 'dark' : 'light';
+		const pid = this.palettePref();
+		const map = this.colorsMap();
+		const scope = this.colorScope || 'auto';
+		const targetMode = scope === 'dark' ? 'dark' : scope === 'light' ? 'light' : mode;
+		const base = (vp.PRESETS[pid] || vp.PRESETS.vantage)[targetMode];
+		for (const c of this.colorChips || []) {
+			const p = (vp.PRESETS[c.id] || vp.PRESETS.vantage)[mode];
+			setSwatchColor(c.chip, p.bg);
+			setSwatchColor(c.dotA, p.accent);
+			setSwatchColor(c.dotB, p.ok);
+		}
+		const prefix = scope === 'dark' ? 'd.' : scope === 'light' ? 'l.' : '';
+		const activeAccent = map[prefix + 'accent'] || (scope !== 'auto' ? map.accent : '') || '';
+		for (const sw of this.colorSwatches || [])
+			sw.btn.setAttribute('aria-pressed', String(activeAccent === sw.hex));
+		for (const role of vp.ROLES) {
+			const ui = this.colorRows[role];
+			if (!ui) continue;
+			const ownKey = prefix + role;
+			const explicit = map[ownKey] || '';
+			const effective = explicit || (scope !== 'auto' ? map[role] : '') || (role === 'surface' ? base.bg : base[role]);
+			const hexVal = '#' + effective;
+			ui.row.setAttribute('data-custom', explicit ? 'true' : 'false');
+			if (ui.pick.value !== hexVal) ui.pick.value = hexVal;
+			if (document.activeElement !== ui.hex) {
+				if (ui.hex.value !== hexVal) ui.hex.value = hexVal;
+				ui.hex.removeAttribute('aria-invalid');
+			}
+			ui.clear.hidden = !explicit;
+		}
+		if (this.colorResetBtn) this.colorResetBtn.hidden = Object.keys(map).length === 0;
+		if (this.colorNote) {
+			let msg = _('Auto adapts each color for dark and light modes. Switch to Dark or Light to override one mode.', 'vantage-theme');
+			if (scope === 'dark' && !dark) msg = _('Editing dark mode overrides while light mode is active.', 'vantage-theme');
+			else if (scope === 'light' && dark) msg = _('Editing light mode overrides while dark mode is active.', 'vantage-theme');
+			if (this.colorNote.textContent !== msg) this.colorNote.textContent = msg;
+		}
+	},
+
 	appearanceEl() {
 		if (this.appear) return this.appear;
 		const group = (name, legend, opts, set) => this.appearGroup(name, legend, opts, set);
@@ -2968,8 +3342,10 @@ return baseclass.extend({
 				[ 'none', _('Logo only') ], [ 'hostname', _('Hostname') ], [ 'model', _('Model') ]
 			], v => this.setBrandPref(v)),
 			group('vt-login', _('Login background'), [ [ 'grid', login.grid ], [ 'stars', login.stars ], [ 'none', login.none ] ], v => this.setLoginPref(v)),
-			group('vt-unfocused', _('Motion when unfocused', 'vantage-theme'), [ [ 'still', _('Off') ], [ 'moving', _('On') ] ], v => this.setUnfocusedPref(v))
+			group('vt-unfocused', _('Motion when unfocused', 'vantage-theme'), [ [ 'still', _('Off') ], [ 'moving', _('On') ] ], v => this.setUnfocusedPref(v)),
+			this.railHoverGroup()
 		]);
+		add('colors', 'palette', _('Colors', 'vantage-theme'), this.colorsGroups());
 		this.appearDashboard = add('dashboard', 'dashboard', _('Dashboard', 'vantage-theme'), []);
 		this.appearDashboard.tab.hidden = true;
 		const [daily, version] = [
@@ -2981,7 +3357,7 @@ return baseclass.extend({
 		box.addEventListener('keydown', ev => {
 			if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); this.closeAppearance(true); }
 			else if (ev.key === 'Tab') {
-				const stops = Array.from(box.querySelectorAll('button, input:checked, a[href]'))
+				const stops = Array.from(box.querySelectorAll('button, input[type="radio"]:checked, input[type="color"], input[type="text"], a[href]'))
 					.filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
 				const edge = ev.shiftKey ? stops[0] : stops[stops.length - 1];
 				if (edge === ev.target) { ev.preventDefault(); this.closeAppearance(true); }
@@ -3228,13 +3604,14 @@ return baseclass.extend({
 
 	syncAppearance() {
 		if (!this.appear) return;
-		const now = { 'vt-colour': this.themePref(), 'vt-text': this.textPref(), 'vt-logo-name': this.brandPref(), 'vt-login': this.loginPref(), 'vt-backdrop': this.backdropPref(), 'vt-units': this.unitsPref(), 'vt-rates': this.ratesPref(), 'vt-power': this.powerPref(), 'vt-unfocused': this.unfocusedPref(), 'vt-update': this.updatePref() };
+		const now = { 'vt-colour': this.themePref(), 'vt-palette': this.palettePref(), 'vt-clr-scope': this.colorScope || 'auto', 'vt-text': this.textPref(), 'vt-logo-name': this.brandPref(), 'vt-login': this.loginPref(), 'vt-backdrop': this.backdropPref(), 'vt-units': this.unitsPref(), 'vt-rates': this.ratesPref(), 'vt-power': this.powerPref(), 'vt-unfocused': this.unfocusedPref(), 'vt-rail-hover': this.railHoverPref(), 'vt-update': this.updatePref() };
 		Array.prototype.forEach.call(this.appear.querySelectorAll('input[type="radio"]'), r => {
 			r.checked = (now[r.name] === r.value);
 			if (r._syncSwitch) r._syncSwitch();
-			else if (r.checked && !r.parentNode.parentNode.hidden) this.glide?.radio(r);
+			else if (r.checked && r.name !== 'vt-palette' && !r.parentNode.parentNode.hidden) this.glide?.radio(r);
 		});
 		this.syncTextNote();
+		this.syncColors();
 		const updates = this.appearUpdates.tab;
 		if (this.updateTold) {
 			updates.setAttribute('data-vt-update', '');
@@ -3256,6 +3633,7 @@ return baseclass.extend({
 
 	/* `back`: what had the focus before a Text size pick closed the panel (applyText) */
 	openAppearance(btn, back) {
+		this.clearRailHover();
 		this.closeActMenu(false);
 		this.closeHelp(false);
 		const box = this.appearanceEl();
@@ -3284,6 +3662,7 @@ return baseclass.extend({
 	closeAppearance(refocus) {
 		const btn = this.appearBtn;
 		if (!btn) return;
+		if (this.colorsPreview !== undefined) this.setColorsPref(this.colorsPreview);
 		this.appearBtn = null;
 		this.appear.hidden = true;
 		btn.setAttribute('aria-expanded', 'false');

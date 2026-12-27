@@ -4,6 +4,8 @@
 # Appearance button; an option left out keeps each browser's own pick:
 #
 #   option theme 'auto'       auto, light or dark
+#   option palette 'vantage'  colour palette: vantage, oled, nord, catppuccin, tokyo, gruvbox, rosepine or solarized
+#   option colors '-'         custom colour overrides ([d.|l.]role:rrggbb, space-separated), or - for none
 #   option text '100'         the size of everything, in percent: 100, 125, 150 or 200
 #   option login 'grid'       the login page's background: grid, stars or none
 #   option backdrop 'grid'    the dashboard's network path background, likewise
