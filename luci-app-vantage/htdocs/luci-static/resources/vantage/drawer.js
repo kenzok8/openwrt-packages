@@ -6,6 +6,7 @@
 'require vantage.names as names';
 'require vantage.model as model';
 'require vantage.insight as insight';
+'require vantage.series as series';
 'require vantage.kit as kit';
 
 /* Slide-over details drawer for clients, wired hosts, offline devices, radios,
@@ -74,7 +75,7 @@ var METHODS = {
 		}
 		/* the address names what is shown, also when the open drawer
 		   moves on (from a radio to one of its clients) */
-		try { history.replaceState(null, '', '#' + kind + (kind === 'uplink' && !id ? '' : '=' + encodeURIComponent(id))); } catch (e) {}
+		try { history.replaceState(null, '', '#' + kind + ((kind === 'uplink' && !id) || kind === 'support' ? '' : '=' + encodeURIComponent(id))); } catch (e) {}
 		if (switching) { this.paintDrawer(); this.paintClients(); return; }
 		/* what gets the focus back (closeDrawer): the control that
 		   opened this, or, once a poll has built another in its place,
@@ -123,8 +124,9 @@ var METHODS = {
 	   takes no id. Anything else is dropped from the address bar,
 	   so a crafted link cannot put its own text in the drawer title. */
 	openFromHash: function() {
-		var hash = location.hash || '', m = /^#(client|walk|radio|uplink|device|port)=(.{1,128})$/.exec(hash), id = null;
+		var hash = location.hash || '', m = /^#(client|walk|radio|uplink|device|support|port)=(.{1,128})$/.exec(hash), id = null;
 		if (hash === '#uplink') { this.openDrawer('uplink', ''); return; }
+		if (hash === '#support') { this.openDrawer('support', 'support'); return; }
 		if (m) {
 			try { id = decodeURIComponent(m[2]); } catch (e) { id = null; }
 			if (id == null) { /* malformed escape */ }
@@ -135,7 +137,7 @@ var METHODS = {
 			else id = m[1];
 		}
 		if (id != null) { this.openDrawer(m[1], id); return; }
-		if (/^#(client|walk|radio|uplink|device|port)=/.test(hash)) {
+		if (/^#(client|walk|radio|uplink|device|support|port)=/.test(hash)) {
 			try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
 		}
 	},
@@ -195,6 +197,7 @@ var METHODS = {
 		else if (d.kind === 'radio') content = this.drawerRadio(d.id);
 		else if (d.kind === 'uplink') content = this.drawerUplink(d.id);
 		else if (d.kind === 'port') content = this.drawerPort(d.id);
+		else if (d.kind === 'support') content = this.drawerSupport();
 		else content = this.drawerDevice();
 		/* a poll's rebuild takes the focus with the old controls: the one
 		   in the same place (a Copy button say) has it again. A host's
@@ -774,7 +777,7 @@ var METHODS = {
 	   line, and said to be down when it is no line any more (never
 	   another interface under its name) */
 	drawerUplink: function(id) {
-		var m = this.m, st = this.st, lines = m.uplinks || [];
+		var self = this, m = this.m, st = this.st, lines = m.uplinks || [];
 		var up = id ? lines.filter(function(x) { return x.iface === id; })[0] : m.uplink;
 		var r = up && up === m.uplink ? st.uplinkRate : model.lineRate(up, st.devRates);
 		var hist = up ? st.hist.net[lineKey(up)] : null, several = lines.length > 1;
@@ -823,7 +826,12 @@ var METHODS = {
 					kv(_('Interface up for'), up.uptime != null ? fmt.duration(up.uptime) : fmt.DASH),
 					/* a full-tunnel VPN over this line: ordinary traffic goes through it */
 					up.tunnel ? kv(_('Tunnel'), up.tunnel.iface + (up.tunnel.proto ? ' · ' + up.tunnel.proto : '')) : '',
-					up.tunnel ? kv(_('In the tunnel'), tunR ? '↓ ' + fmt.bits(tunR.rx) + ' · ↑ ' + fmt.bits(tunR.tx) : fmt.DASH) : ''
+					up.tunnel ? kv(_('In the tunnel'), tunR ? '↓ ' + fmt.bits(tunR.rx) + ' · ↑ ' + fmt.bits(tunR.tx) : fmt.DASH) : '',
+					m.proxies && m.proxies.length ? kv(_('Proxies'), m.proxies.map(function(p) {
+						var state = p.running ? _('running', 'vantage') : _('stopped', 'vantage');
+						var link = p.page ? self.pageLink(p.page, p.name) : '';
+						return E('div', { 'class': 'vt-dproxy' }, [ link || E('span', {}, [ p.name ]), ' ', E('small', {}, [ state ]) ]);
+					})) : ''
 				]) ]),
 				this.section(_('Addresses'), [ E('dl', { 'class': 'vt-kvs' }, [
 					kv(_('IPv4'), up.ipv4.length ? up.ipv4.map(this.addrLine, this) : fmt.DASH, true),
@@ -845,14 +853,18 @@ var METHODS = {
 	},
 
 	drawerDevice: function() {
-		var d = this.m.device, cpu = this.cpuShown(), temps = this.st.temps || [];
+		var self = this, d = this.m.device, cpu = this.cpuShown(), temps = this.st.temps || [];
 		return {
 			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('ap') ]), E('div', { 'class': 'vt-drawer-titles' }, [
 				E('div', { 'class': 'vt-drawer-name' }, [ d.model ]),
 				E('div', { 'class': 'vt-drawer-sub vt-sens' }, [ d.hostname || '' ])
 			]) ],
 			body: [
-				E('div', { 'class': 'vt-dactions' }, [ this.pageLink([ 'admin', 'system', 'system' ], _('System settings')), this.pageLink(insight.PAGES.processes, _('Processes')) ]),
+				E('div', { 'class': 'vt-dactions' }, [
+					this.pageLink([ 'admin', 'system', 'system' ], _('System settings')),
+					this.pageLink(insight.PAGES.processes, _('Processes')),
+					E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.openDrawer('support', 'support'); } }, [ icon('info'), E('span', {}, [ _('Support summary') ]) ])
+				]),
 				this.section(_('Device'), [ E('dl', { 'class': 'vt-kvs' }, [
 					kv(_('Model'), d.model),
 					kv(_('Platform', 'vantage'), [ d.target || fmt.DASH, d.system ? E('small', {}, [ d.system ]) : '' ]),
@@ -888,6 +900,147 @@ var METHODS = {
 			kv(_('Cause'), insight.crashKind(last.kind) + (last.reason ? ' · ' + last.reason : '')),
 			kv(_('In', 'vantage'), last.fn ? last.fn + (last.module ? ' [' + last.module + ']' : '') : fmt.DASH, true)
 		];
+	},
+
+	/* Local plain-text support summary built only from what the dashboard
+	   already holds in memory. Never includes addresses, MACs, SSIDs, names,
+	   arbitrary error strings or provider text; permission-hidden data is
+	   labelled "unavailable". */
+	supportSummary: function() {
+		var m = this.m || {}, d = m.device || {}, st = this.st || {};
+		function ver(v, max) {
+			if (typeof v !== 'string') return 'unavailable';
+			var s = fmt.safeText(v.replace(/\s+/g, ' ').trim(), max);
+			return s || 'unavailable';
+		}
+		var vantageVer = typeof this.version === 'string' && /^\d{1,4}(\.\d{1,4}){1,3}$/.test(this.version) ? this.version : 'unavailable';
+		var low = kit.lowPower(), fast = kit.fastRates();
+		var chart = series.CHART_STYLES.indexOf(this.chartStyle) >= 0 ? this.chartStyle : series.CHART_STYLES[0];
+		var pathForm = this.pathForm === 'compact' ? 'compact' : 'full';
+		var tier = this.lay && /^(wide|mid|narrow)$/.test(this.lay.tier) ? this.lay.tier : 'unavailable';
+
+		var aps = m.accessPoints || [], apsOk = aps.filter(function(a) { return a && a.state === 'ok'; }).length;
+		var radios = m.radios || [], radiosUp = radios.filter(function(r) { return r && r.up; }).length;
+		var ssids = m.ssids || [];
+		var clients = m.clients || [], localWifi = 0, apWifi = 0;
+		clients.forEach(function(c) { if (c && c.ap) apWifi++; else if (c) localWifi++; });
+		var wired = m.wiredHosts || [], localWired = 0, apWired = 0;
+		wired.forEach(function(c) { if (c && c.ap) apWired++; else if (c) localWired++; });
+		var ups = m.uplinks || [], tunnels = ups.filter(function(u) { return u && u.tunnel; }).length;
+		var ports = m.ports || [], portsUp = ports.filter(function(p) { return p && p.link === true; }).length;
+		var wgList = Array.isArray(st.wg) ? st.wg : [], wgPeers = 0;
+		wgList.forEach(function(t) { wgPeers += (t && Array.isArray(t.peers) ? t.peers.length : 0); });
+		var extraShown = Array.isArray(m.extra) ? m.extra.length : 0;
+		var extraPermitted = Array.isArray(this.tileAll) ? this.tileAll.length : null;
+		var crowded = !!(this.lastRaw && this.lastRaw.fdbCrowded);
+
+		var trafficCap = st.traffic && st.traffic.acct === false ? 'accounting-off'
+			: st.traffic ? 'active'
+			: (st.trafficSeen > 0 || this.trafficCall || this.trafficNext) ? 'available' : 'unavailable';
+		var apsCap = this.collectorPerm !== true ? 'unavailable' : aps.length ? 'active' : 'none';
+		var wgCap = this.wgAnswered ? 'active' : 'unavailable';
+		var upnpCap = this.upnpAnswered ? 'active' : (this.upnpAsks === true && !this.upnpOff) ? 'available' : 'unavailable';
+		var statusCap = this.statusRead !== true ? 'unavailable' : this.connections ? 'active' : 'available';
+		var switchCap = this.hwGot ? 'active' : this.hwOff ? 'none' : this.hwAnswered ? 'available' : 'pending';
+		var providerCap = extraPermitted == null ? 'unavailable' : extraShown + ' active of ' + extraPermitted + ' permitted';
+		var pstoreCap = !st.crash ? 'unavailable' : st.crash.pstore ? 'available' : 'none';
+
+		var wifiCount = m.wifiMissing && !localWifi ? 'unavailable'
+			: localWifi + (this.collectorPerm === true && apWifi ? ' local, ' + apWifi + ' via APs' : '') + (m.wifiMissing ? ' (partial)' : '');
+		var wiredCount = crowded ? 'crowded'
+			: m.wiredPartial && !localWired ? 'unavailable'
+			: localWired + (this.collectorPerm === true && apWired ? ' local, ' + apWired + ' via APs' : '') + (m.wiredPartial ? ' (partial)' : '');
+		var apsCount = this.collectorPerm !== true ? 'unavailable'
+			: !aps.length ? '0' : apsOk + ' of ' + aps.length + ' reporting';
+		var wgCount = !this.wgAnswered ? 'unavailable' : wgList.length + ' tunnels, ' + wgPeers + ' peers';
+		var upnpCount = !this.upnpAnswered ? 'unavailable'
+			: st.upnp && Array.isArray(st.upnp.maps) ? st.upnp.maps.length + ' maps' : 'unavailable';
+		var connCount = this.statusRead !== true ? 'unavailable'
+			: this.connections && this.connections.max > 0 ? this.connections.count + ' of ' + this.connections.max : 'unavailable';
+
+		return [
+			'Vantage: ' + vantageVer,
+			'Firmware: ' + ver(d.firmware, 80),
+			'Kernel: ' + ver(d.kernel, 48),
+			'Target: ' + ver(d.target, 48),
+			'Theme: ' + (kit.vantageTheme() ? 'vantage' : 'other'),
+			'',
+			'Sampling:',
+			'- Power mode: ' + (low ? 'low-power' : 'standard'),
+			'- Client rates: ' + (fast ? (low ? '2s (paused by low-power)' : '2s') : '5s'),
+			'- Speed units: ' + kit.speedUnits(),
+			'- Network path: ' + pathForm,
+			'- Chart style: ' + chart,
+			'- Unfocused motion: ' + (kit.movesUnfocused() ? 'moving' : 'still'),
+			'- Layout tier: ' + tier,
+			'',
+			'Capabilities:',
+			'- Device naming: ' + (this.canWrite === true ? 'available' : 'unavailable'),
+			'- Reverse DNS: ' + (st.rdnsOff === false ? 'available' : 'unavailable'),
+			'- Per-device traffic: ' + trafficCap,
+			'- Paired access points: ' + apsCap,
+			'- WireGuard: ' + wgCap,
+			'- UPnP: ' + upnpCap,
+			'- Status counters: ' + statusCap,
+			'- Switch counters: ' + switchCap,
+			'- Provider tiles: ' + providerCap,
+			'- mDNS: ' + (st.mdnsOff === false ? 'available' : 'unavailable'),
+			'- Kernel pstore: ' + pstoreCap,
+			'',
+			'Counts:',
+			'- Role: ' + (m.wired ? 'wired-only' : 'wireless'),
+			'- Uplinks: ' + ups.length + (tunnels ? ' (' + tunnels + ' full-tunnel)' : ''),
+			'- Networks: ' + (m.networks || []).length,
+			'- Radios: ' + (m.wifiMissing && !radios.length ? 'unavailable' : radios.length + ' (' + radiosUp + ' up)'),
+			'- SSIDs: ' + (m.wifiMissing && !ssids.length ? 'unavailable' : ssids.length),
+			'- Wi-Fi clients: ' + wifiCount,
+			'- Wired devices: ' + wiredCount,
+			'- Ports: ' + ports.length + ' (' + portsUp + ' up)',
+			'- Paired APs: ' + apsCount,
+			'- WireGuard: ' + wgCount,
+			'- UPnP: ' + upnpCount,
+			'- Active connections: ' + connCount,
+			'- Provider tiles: ' + (extraPermitted == null ? 'unavailable' : extraShown + ' of ' + extraPermitted),
+			'- Thermal zones: ' + (st.temps ? st.temps.length : 0)
+		].join('\n');
+	},
+
+	drawerSupport: function() {
+		var self = this, summary = this.supportSummary();
+		var pre = E('pre', { 'class': 'vt-support-pre vt-mono', 'tabindex': '0' }, [ summary ]);
+		var now = this.copied && this.copied.kind === 'support' && Date.now() - this.copied.at < COPIED_MS ? this.copied : null;
+		var word = function(c) { return !c ? _('Copy summary') : c.ok ? _('Copied') : _('Not copied'); };
+		var label = E('span', { 'class': 'vt-support-copy-label' }, [ word(now) ]);
+		var copyBtn = E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-primary vt-support-copy', 'click': function() {
+			var current = self.supportSummary();
+			txt(pre, current);
+			self.copyText(current, pre).then(function(ok) {
+				var mine = self.copied = { kind: 'support', text: current, at: Date.now(), ok: ok }, say = self.el.drawerSay, body = self.el.drawerBody;
+				txt(label, word(mine));
+				if (body) Array.prototype.forEach.call(body.querySelectorAll('.vt-support-copy-label'), function(l) { txt(l, word(mine)); });
+				if (say) { txt(say, ''); window.setTimeout(function() { txt(say, word(mine)); }, 30); }
+				window.setTimeout(function() {
+					if (self.copied !== mine) return;
+					self.copied = null;
+					txt(label, word(null));
+					if (body) Array.prototype.forEach.call(body.querySelectorAll('.vt-support-copy-label'), function(l) { txt(l, word(null)); });
+				}, COPIED_MS);
+			});
+		} }, [ label ]);
+		return {
+			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('info') ]), E('div', { 'class': 'vt-drawer-titles' }, [
+				E('div', { 'class': 'vt-drawer-name' }, [ _('Support summary') ]),
+				E('div', { 'class': 'vt-drawer-sub' }, [ _('Local diagnostics for bug reports') ])
+			]) ],
+			body: [
+				E('div', { 'class': 'vt-banner vt-banner-muted' }, [ icon('info'), E('span', {}, [ _('Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable.') ]) ]),
+				E('div', { 'class': 'vt-dactions' }, [
+					copyBtn,
+					E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.openDrawer('device', 'device'); } }, [ _('Device details') ])
+				]),
+				this.section(_('Preview'), [ pre ])
+			]
+		};
 	},
 
 	/* this device's own networks, each with the addresses it has there

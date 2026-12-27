@@ -377,6 +377,10 @@ msgstr "%s jest węższy"
 msgid "%s is not up"
 msgstr "%s jest nieaktywny"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "%s is running"
+msgstr "%s działa"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "%s is shared by %d devices (a switch or another access point behind it); its %s link is not theirs"
 msgstr "%s jest współdzielony przez %d urządzeń (switch lub inny punkt dostępowy za nim); jego łącze %s nie należy wyłącznie do nich"
@@ -384,6 +388,10 @@ msgstr "%s jest współdzielony przez %d urządzeń (switch lub inny punkt dost�
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "%s is shared by %d devices behind the switch"
 msgstr "%s jest współdzielony przez %d urządzeń za switchem"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "%s is stopped"
+msgstr "%s jest zatrzymany"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%s is wider"
@@ -718,6 +726,10 @@ msgstr "Dowolna strefa"
 msgid "Anything on the internet can reach that network. Remove the forwarding unless you mean it."
 msgstr "Cokolwiek z internetu może dotrzeć do tej sieci. Usuń przekierowanie, chyba że jest celowe."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Ascending, reverse order"
+msgstr "Rosnąco, odwróć kolejność"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "Automatycznie"
@@ -753,6 +765,10 @@ msgstr "Sypialnia"
 msgid "Behind %s, its port %s"
 msgstr "Za %s, jego port %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
+msgstr "Wygenerowano lokalnie z danych już załadowanych na tej stronie. Pomija adresy, SSID, nazwy, szczegóły błędów i teksty dostawców; dane ukryte przez uprawnienia są oznaczone jako niedostępne."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Busiest radio: %s of Wi-Fi traffic"
 msgstr "Najbardziej obciążone radio: %s ruchu Wi-Fi"
@@ -771,6 +787,10 @@ msgid_plural "Busy; load %s on %d cores; see the busiest processes"
 msgstr[0] "Zajęty; obciążenie %s na %d rdzeniu; zobacz najaktywniejsze procesy"
 msgstr[1] "Zajęty; obciążenie %s na %d rdzeniach; zobacz najaktywniejsze procesy"
 msgstr[2] "Zajęty; obciążenie %s na %d rdzeniach; zobacz najaktywniejsze procesy"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "By network"
+msgstr "Według sieci"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -915,6 +935,10 @@ msgstr "Skopiowano"
 msgid "Copy"
 msgstr "Kopiuj"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Copy summary"
+msgstr "Kopiuj podsumowanie"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Core %d: %s"
 msgstr "Rdzeń %d: %s"
@@ -989,9 +1013,17 @@ msgid "Dashboard"
 msgstr "Pulpit"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Descending, reverse order"
+msgstr "Malejąco, odwróć kolejność"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Device"
 msgstr "Urządzenie"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Device details"
+msgstr "Szczegóły urządzenia"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -1617,6 +1649,10 @@ msgid "Loading…"
 msgstr "Ładowanie…"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Local diagnostics for bug reports"
+msgstr "Lokalna diagnostyka do zgłoszeń błędów"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Local time"
 msgstr "Czas lokalny"
 
@@ -2221,6 +2257,10 @@ msgstr "Porty"
 msgid "Ports opened for IPv6 addresses are not listed here."
 msgstr "Porty otwarte dla adresów IPv6 nie są tutaj wymienione."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Preview"
+msgstr "Podgląd"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/names.js
 msgid "Private"
 msgstr "Prywatny"
@@ -2244,6 +2284,10 @@ msgstr "Procesy"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Protocol"
 msgstr "Protokół"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Proxies"
+msgstr "Proxy"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Public key %s"
@@ -2531,6 +2575,19 @@ msgstr "Panel fotowoltaiczny"
 msgid "Some devices may be missing"
 msgstr "Może brakować części urządzeń"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgctxt "vantage"
+msgid "Sort"
+msgstr "Sortuj"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Sort by"
+msgstr "Sortuj według"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Sort clients"
+msgstr "Sortuj klientów"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "Speed"
@@ -2580,6 +2637,11 @@ msgstr "Silny sygnał %s, łącze %s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Strong signal, %s"
 msgstr "Silny sygnał, %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "Support summary"
+msgstr "Podsumowanie dla wsparcia"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgctxt "vantage"
@@ -3006,8 +3068,8 @@ msgid "Vantage dashboard: name stations and ports, and keep a station's weak sig
 msgstr "Pulpit Vantage: nazywanie stacji i portów oraz wyciszanie ostrzeżeń o słabym sygnale (luci.vantage set_alias, set_port, set_quiet w /etc/config/vantage)"
 
 #: luci-app-vantage/root/usr/share/rpcd/acl.d/luci-app-vantage.json
-msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
-msgstr "Pulpit Vantage: status tylko do odczytu urządzenia, uplinku, radia, stacji, czujników temperatury, awarii jądra (pstore), hostów przewodowych, portów switcha, tras domyślnych oraz liczników portów"
+msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+msgstr "Pulpit Vantage: status tylko do odczytu urządzenia, uplinku, radia, stacji, czujników temperatury, awarii jądra (pstore), hostów przewodowych, portów switcha, tras domyślnych, stanu dozwolonych pakietów proxy (luci.vantage proxies) oraz liczników portów"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Vantage's access point add-on is not installed on it"
@@ -3603,6 +3665,12 @@ msgid "router port %s"
 msgstr "port routera %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgctxt "vantage"
+msgid "running"
+msgstr "działa"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "sent on %s"
 msgstr "wysłano na %s"
 
@@ -3619,6 +3687,12 @@ msgstr "Głośnik"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "static entry"
 msgstr "wpis statyczny"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgctxt "vantage"
+msgid "stopped"
+msgstr "zatrzymany"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "switch port %s"
@@ -3697,3 +3771,6 @@ msgstr "strefy %s i %s, jeśli dzielą urządzenie"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "−%d min"
 msgstr "−%d min"
+
+#~ msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+#~ msgstr "Pulpit Vantage: status tylko do odczytu urządzenia, uplinku, radia, stacji, czujników temperatury, awarii jądra (pstore), hostów przewodowych, portów switcha, tras domyślnych oraz liczników portów"

@@ -78,6 +78,21 @@ var METHODS = {
 			'click': function(ev) { ev.preventDefault(); self.filterMenu(); } }, [ icon('filter') ]);
 		el.filterMenu = E('div', { 'class': 'vt-fmenu', 'role': 'menu', 'aria-label': _('Quick filters'), 'hidden': 'hidden',
 			'keydown': function(ev) { self.filterMenuKey(ev); } });
+		/* sort order, direction and network grouping when cards replace table headings */
+		el.sortSelect = E('select', { 'class': 'vt-select vt-sort-select', 'aria-label': _('Sort by'),
+			'change': function(ev) {
+				var v = ev.target.value;
+				if (v && v !== self.ui.sorts[self.ui.kind].key) self.setSort(v);
+			} });
+		el.sortDir = E('button', { 'type': 'button', 'class': 'vt-sort-dir', 'aria-label': _('Ascending, reverse order'), 'title': _('Ascending, reverse order'),
+			'click': function() { self.setSort(self.ui.sorts[self.ui.kind].key); } }, [ icon('up') ]);
+		el.sortGroup = E('button', { 'type': 'button', 'class': 'vt-sort-group', 'aria-pressed': 'false', 'hidden': 'hidden',
+			'click': function() { self.toggleGroup(); } }, [ _('By network') ]);
+		el.sortBar = E('div', { 'class': 'vt-sort-bar', 'role': 'group', 'aria-label': _('Sort clients') }, [
+			E('label', { 'class': 'vt-sort-field' }, [ E('span', { 'class': 'vt-sort-label' }, [ _('Sort', 'vantage') ]), el.sortSelect ]),
+			el.sortDir,
+			el.sortGroup
+		]);
 		/* Wi-Fi or wired clients, on a device that has both */
 		el.kinds = E('div', { 'class': 'vt-kinds', 'data-vt-segments': '', 'role': 'group', 'aria-label': _('Kind of client'), 'hidden': 'hidden' });
 		el.count = E('span', { 'class': 'vt-count vt-tn' });
@@ -92,7 +107,8 @@ var METHODS = {
 				E('div', { 'class': 'vt-filter-wrap' }, [
 					E('label', { 'class': 'vt-filter' }, [ icon('search'), el.filterTag, el.filter, E('kbd', { 'class': 'vt-key-hint' }, [ 'F' ]), el.filterClear, el.filterBtn ]),
 					el.filterMenu
-				])
+				]),
+				el.sortBar
 			]),
 			E('div', { 'class': 'vt-table-wrap' }, [ E('table', { 'class': 'vt-ctable' }, [ el.thead, el.tbody ]) ]),
 			el.clientsEmpty
@@ -359,16 +375,68 @@ var METHODS = {
 
 	/* a header's click: its column, or the other way round on a second
 	   one. Only this list's pick is written: the other one's may be newer
-	   in the store, from another tab. */
-	setSort: function(key) {
-		var so = this.ui.sorts[this.ui.kind], all = readSorts();
-		if (so.key === key) so.dir = -so.dir;
+	   in the store, from another tab. Optional dir (1 or -1) sets that
+	   direction directly (restoring a sort after ungrouping). */
+	setSort: function(key, dir) {
+		var kind = this.ui.kind, so = this.ui.sorts[kind], all = readSorts();
+		var netKey = (kind === 'wired' || kind === 'all') ? 'net' : 'ssid';
+		if (so.key !== netKey && key === netKey) {
+			this.priorSort = this.priorSort || Object.create(null);
+			this.priorSort[kind] = { key: so.key, dir: so.dir };
+		}
+		if (dir === 1 || dir === -1) { so.key = key; so.dir = dir; }
+		else if (so.key === key) so.dir = -so.dir;
 		else { so.key = key; so.dir = (key === 'name' || key === 'ssid' || key === 'net' || key === 'seen') ? 1 : -1; }
-		if (this.ui.kind === 'all') all.all = { key: so.key, dir: so.dir };
-		else if (this.ui.kind === 'wired') all.wired = { key: so.key, dir: so.dir };
+		if (kind === 'all') all.all = { key: so.key, dir: so.dir };
+		else if (kind === 'wired') all.wired = { key: so.key, dir: so.dir };
 		else all.wifi = { key: so.key, dir: so.dir };
 		writeSorts(all);
+		if (this.held) delete this.held.clients;
 		this.paintClients();
+		if (typeof this.scheduleLayout === 'function') this.scheduleLayout();
+	},
+
+	/* toggle grouping by network on card layouts, restoring the prior sort */
+	toggleGroup: function() {
+		var kind = this.ui.kind, so = this.ui.sorts[kind], netKey = (kind === 'wired' || kind === 'all') ? 'net' : 'ssid';
+		this.priorSort = this.priorSort || Object.create(null);
+		if (so.key === netKey) {
+			var prev = this.priorSort[kind];
+			if (prev && prev.key && prev.key !== netKey) this.setSort(prev.key, prev.dir);
+			else this.setSort('name', 1);
+		}
+		else {
+			this.priorSort[kind] = { key: so.key, dir: so.dir };
+			this.setSort(netKey, 1);
+		}
+	},
+
+	/* sort bar shown only when cards replace table headings (app.css @container vtcl) */
+	paintSortBar: function(cols, so, off, canGroup, netKey) {
+		var el = this.el;
+		if (!el.sortBar) return;
+		el.sortBar.hidden = off;
+		if (off) return;
+		var optsSig = cols.map(function(c) { return c[0] + '\u0000' + c[1]; }).join('\n');
+		var rebuilt = this.sortOptsSig !== optsSig;
+		if (rebuilt) {
+			this.sortOptsSig = optsSig;
+			dom.content(el.sortSelect, cols.map(function(c) {
+				return E('option', { 'value': c[0] }, [ c[1] ]);
+			}));
+		}
+		if (rebuilt || el.sortSelect.value !== so.key) el.sortSelect.value = so.key;
+		if (this.sortDirVal !== so.dir) {
+			this.sortDirVal = so.dir;
+			var dirLabel = so.dir > 0 ? _('Ascending, reverse order') : _('Descending, reverse order');
+			dom.content(el.sortDir, [ icon(so.dir > 0 ? 'up' : 'down') ]);
+			el.sortDir.setAttribute('aria-label', dirLabel);
+			el.sortDir.setAttribute('title', dirLabel);
+		}
+		var grouped = !!(canGroup && so.key === netKey);
+		el.sortGroup.hidden = !canGroup;
+		el.sortGroup.classList.toggle('vt-sort-group-on', grouped);
+		el.sortGroup.setAttribute('aria-pressed', String(grouped));
 	},
 
 	paintClients: function() {
@@ -448,12 +516,19 @@ var METHODS = {
 		   networks or more is grouped (#178): a heading a network, the
 		   networks in the order picked, the clients of each by name (those
 		   that left last among them); one network shows no heading */
+		var netKey = wired || mixed ? 'net' : 'ssid';
+		var canGroup = false;
+		if (!off && all.length > 1) {
+			var firstKey = self.groupOf(all[0]).key;
+			for (var gi = 1; gi < all.length; gi++) {
+				if (self.groupOf(all[gi]).key !== firstKey) { canGroup = true; break; }
+			}
+		}
+		this.paintSortBar(cols, so, off, canGroup, netKey);
 		var groups = null;
-		if (!off && so.key === (wired || mixed ? 'net' : 'ssid') && all.length) {
+		if (canGroup && so.key === netKey) {
 			groups = new Map();
 			all.concat(gone).forEach(function(c) { groups.set(c, self.groupOf(c)); });
-			var first = groups.get(all[0]).key;
-			if (all.every(function(c) { return groups.get(c).key === first; })) groups = null;
 		}
 		function order(a, b) {
 			if (groups) {

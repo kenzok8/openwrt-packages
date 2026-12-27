@@ -359,6 +359,10 @@ msgstr "%s باریک‌تر می‌شود"
 msgid "%s is not up"
 msgstr "%s برپا نیست"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "%s is running"
+msgstr "%s در حال اجراست"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "%s is shared by %d devices (a switch or another access point behind it); its %s link is not theirs"
 msgstr "%s میان %d دستگاه مشترک است (سوئیچی یا نقطه‌ی دسترسی‌ای دیگر پشتش)؛ پیوند %s آن از آنِ آن‌ها نیست"
@@ -366,6 +370,10 @@ msgstr "%s میان %d دستگاه مشترک است (سوئیچی یا نقط�
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "%s is shared by %d devices behind the switch"
 msgstr "%s میان %d دستگاه پشت سوئیچ مشترک است"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "%s is stopped"
+msgstr "%s متوقف شده است"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%s is wider"
@@ -697,6 +705,10 @@ msgstr "هر ناحیه"
 msgid "Anything on the internet can reach that network. Remove the forwarding unless you mean it."
 msgstr "هرچیزی در اینترنت می‌تواند به آن شبکه برسد. مگر آنکه خواسته باشید، این هدایت را بردارید."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Ascending, reverse order"
+msgstr "صعودی، معکوس کردن ترتیب"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "خودکار"
@@ -732,6 +744,10 @@ msgstr "اتاق خواب"
 msgid "Behind %s, its port %s"
 msgstr "پشت %s، پورت %s آن"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
+msgstr "به‌صورت محلی از داده‌هایی که این صفحه از قبل می‌داند ساخته شده است. نشانی‌ها، SSIDها، نام‌ها، جزئیات خطا و متن ارائه‌دهندگان حذف می‌شوند؛ داده‌های پنهان‌شده با مجوز به‌عنوان در دسترس نیست مشخص می‌شوند."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Busiest radio: %s of Wi-Fi traffic"
 msgstr "پرمشغله‌ترین رادیو: %s از ترافیک Wi-Fi"
@@ -749,6 +765,10 @@ msgid "Busy; load %s on %d core; see the busiest processes"
 msgid_plural "Busy; load %s on %d cores; see the busiest processes"
 msgstr[0] "مشغول؛ بار %s روی %d هسته؛ پرمشغله‌ترین پردازه‌ها را ببینید"
 msgstr[1] "مشغول؛ بار %s روی %d هسته؛ پرمشغله‌ترین پردازه‌ها را ببینید"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "By network"
+msgstr "بر اساس شبکه"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -893,6 +913,10 @@ msgstr "رونوشت شد"
 msgid "Copy"
 msgstr "رونوشت"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Copy summary"
+msgstr "کپی خلاصه"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Core %d: %s"
 msgstr "هسته‌ی %d: %s"
@@ -967,9 +991,17 @@ msgid "Dashboard"
 msgstr "داشبورد"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Descending, reverse order"
+msgstr "نزولی، معکوس کردن ترتیب"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Device"
 msgstr "دستگاه"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Device details"
+msgstr "جزئیات دستگاه"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -1593,6 +1625,10 @@ msgid "Loading…"
 msgstr "در حال بارگیری…"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Local diagnostics for bug reports"
+msgstr "عیب‌یابی محلی برای گزارش اشکال"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Local time"
 msgstr "زمان محلی"
 
@@ -2196,6 +2232,10 @@ msgstr "پورت‌ها"
 msgid "Ports opened for IPv6 addresses are not listed here."
 msgstr "پورت‌هایی که برای نشانی‌های IPv6 گشوده شده‌اند اینجا فهرست نشده‌اند."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Preview"
+msgstr "پیش‌نمایش"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/names.js
 msgid "Private"
 msgstr "خصوصی"
@@ -2219,6 +2259,10 @@ msgstr "پردازه‌ها"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Protocol"
 msgstr "پروتکل"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Proxies"
+msgstr "پروکسی‌ها"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Public key %s"
@@ -2506,6 +2550,19 @@ msgstr "پنل خورشیدی"
 msgid "Some devices may be missing"
 msgstr "شاید برخی دستگاه‌ها در فهرست نباشند"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgctxt "vantage"
+msgid "Sort"
+msgstr "مرتب‌سازی"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Sort by"
+msgstr "مرتب‌سازی بر اساس"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Sort clients"
+msgstr "مرتب‌سازی کارخواهان"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "Speed"
@@ -2554,6 +2611,11 @@ msgstr "سیگنال قوی %s، پیوند %s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Strong signal, %s"
 msgstr "سیگنال قوی، %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "Support summary"
+msgstr "خلاصه پشتیبانی"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgctxt "vantage"
@@ -2980,8 +3042,8 @@ msgid "Vantage dashboard: name stations and ports, and keep a station's weak sig
 msgstr "داشبورد Vantage: نام‌گذاری ایستگاه‌ها و پورت‌ها و بیرون گذاشتن سیگنال ضعیف یک ایستگاه از هشدارها (luci.vantage set_alias و set_port و set_quiet: نام‌های اعتبارسنجی‌شده و MACهای آرام، فقط در /etc/config/vantage، حداکثر 512 نام ایستگاه، 64 نام پورت و 512 MAC آرام)"
 
 #: luci-app-vantage/root/usr/share/rpcd/acl.d/luci-app-vantage.json
-msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
-msgstr "داشبورد Vantage: دسترسی فقط‌خواندنی به وضعیت دستگاه، پیوند بالادست، رادیوها و ایستگاه‌ها (تنظیمات بی‌سیم بدون کلیدها از طریق luci.vantage wireless)، حسگرهای دما (luci.vantage thermal)، علت آخرین خرابی‌های هسته در /sys/fs/pstore (از طریق luci.vantage crash شامل نوع، علت خطای بحرانی، تابع و ماژول، بدون متن گزارش)، میزبان‌های سیمی شناسایی‌شده توسط پل‌ها و در شبکه‌ی بدون پل، میزبان‌های جدول همسایه‌های هسته (از طریق luci.vantage wired شامل MAC، درگاه یا دستگاه، زمان آخرین فعالیت و درگاه‌های سوئیچ در VLAN آن درگاه)، وضعیت پیوند این درگاه‌ها (luci getSwconfigPortState)، مسیر پیش‌فرض هسته به اینترنت (از طریق luci.vantage routes شامل خانواده‌ی نشانی، دستگاه و متریک، بدون دروازه‌ها)، سطح نویز هر رادیو (بررسی کانال با nl80211 از طریق luci.vantage survey)، شمارنده‌های بایت و بسته‌ی ایستگاه‌ها در رادیوهای Qualcomm با qcawificfg80211 (با luci.vantage stations یک درخواست nl80211 برای هر ایستگاه) و شمارنده‌های بایت درگاه‌های تراشه‌ی سوئیچ (luci.vantage.ports counters در صورت نصب ethtool برای هر درگاه DSA دستگاه ethtool -S را اجرا می‌کند یا با swconfig شمارنده‌های درگاه WAN سوئیچ قدیمی را می‌خواند)"
+msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+msgstr "داشبورد Vantage: دسترسی فقط‌خواندنی به وضعیت دستگاه، پیوند بالادست، رادیوها و ایستگاه‌ها (تنظیمات بی‌سیم بدون کلیدها از طریق luci.vantage wireless)، حسگرهای دما (luci.vantage thermal)، علت آخرین خرابی‌های هسته در /sys/fs/pstore (از طریق luci.vantage crash شامل نوع، علت خطای بحرانی، تابع و ماژول، بدون متن گزارش)، میزبان‌های سیمی شناسایی‌شده توسط پل‌ها و در شبکه‌ی بدون پل، میزبان‌های جدول همسایه‌های هسته (از طریق luci.vantage wired شامل MAC، درگاه یا دستگاه، زمان آخرین فعالیت و درگاه‌های سوئیچ در VLAN آن درگاه)، وضعیت پیوند این درگاه‌ها (luci getSwconfigPortState)، مسیر پیش‌فرض هسته به اینترنت (از طریق luci.vantage routes شامل خانواده‌ی نشانی، دستگاه و متریک، بدون دروازه‌ها)، وضعیت اجرای مجموعه‌های پروکسی مجاز (از طریق luci.vantage proxies شامل تنها شناسه و وضعیت اجرا، هرگز آرگومان‌های دستور، متغیرهای محیطی یا سرویس‌های دیگر)، سطح نویز هر رادیو (بررسی کانال با nl80211 از طریق luci.vantage survey)، شمارنده‌های بایت و بسته‌ی ایستگاه‌ها در رادیوهای Qualcomm با qcawificfg80211 (با luci.vantage stations یک درخواست nl80211 برای هر ایستگاه) و شمارنده‌های بایت درگاه‌های تراشه‌ی سوئیچ (luci.vantage.ports counters در صورت نصب ethtool برای هر درگاه DSA دستگاه ethtool -S را اجرا می‌کند یا با swconfig شمارنده‌های درگاه WAN سوئیچ قدیمی را می‌خواند)"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Vantage's access point add-on is not installed on it"
@@ -3576,6 +3638,12 @@ msgid "router port %s"
 msgstr "پورت روتر %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgctxt "vantage"
+msgid "running"
+msgstr "در حال اجرا"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "sent on %s"
 msgstr "فرستاده روی %s"
 
@@ -3592,6 +3660,12 @@ msgstr "بلندگو"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "static entry"
 msgstr "ورودی ایستا"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgctxt "vantage"
+msgid "stopped"
+msgstr "متوقف"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "switch port %s"
@@ -3670,6 +3744,9 @@ msgstr "ناحیه‌های %s و %s اگر دستگاهی مشترک داشته
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "−%d min"
 msgstr "−%d دقیقه"
+
+#~ msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+#~ msgstr "داشبورد Vantage: دسترسی فقط‌خواندنی به وضعیت دستگاه، پیوند بالادست، رادیوها و ایستگاه‌ها (تنظیمات بی‌سیم بدون کلیدها از طریق luci.vantage wireless)، حسگرهای دما (luci.vantage thermal)، علت آخرین خرابی‌های هسته در /sys/fs/pstore (از طریق luci.vantage crash شامل نوع، علت خطای بحرانی، تابع و ماژول، بدون متن گزارش)، میزبان‌های سیمی شناسایی‌شده توسط پل‌ها و در شبکه‌ی بدون پل، میزبان‌های جدول همسایه‌های هسته (از طریق luci.vantage wired شامل MAC، درگاه یا دستگاه، زمان آخرین فعالیت و درگاه‌های سوئیچ در VLAN آن درگاه)، وضعیت پیوند این درگاه‌ها (luci getSwconfigPortState)، مسیر پیش‌فرض هسته به اینترنت (از طریق luci.vantage routes شامل خانواده‌ی نشانی، دستگاه و متریک، بدون دروازه‌ها)، سطح نویز هر رادیو (بررسی کانال با nl80211 از طریق luci.vantage survey)، شمارنده‌های بایت و بسته‌ی ایستگاه‌ها در رادیوهای Qualcomm با qcawificfg80211 (با luci.vantage stations یک درخواست nl80211 برای هر ایستگاه) و شمارنده‌های بایت درگاه‌های تراشه‌ی سوئیچ (luci.vantage.ports counters در صورت نصب ethtool برای هر درگاه DSA دستگاه ethtool -S را اجرا می‌کند یا با swconfig شمارنده‌های درگاه WAN سوئیچ قدیمی را می‌خواند)"
 
 #~ msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
 #~ msgstr "داشبورد Vantage: وضعیت فقط‌خواندنی دستگاه، خط اینترنت، رادیوها و ایستگاه‌ها (پیکربندی بی‌سیم بی‌کلیدها، از راه luci.vantage wireless)، حسگرهای دمایش (luci.vantage thermal)، میزبان‌های سیمی‌ای که پل‌هایش آموخته‌اند و، روی شبکه‌ای بی‌پل، آن‌هایی که در جدول همسایه‌های هسته‌اند (luci.vantage wired: MAC، پورت یا دستگاه و زمان آخرین مشاهده، و اینکه VLAN یک پورت کدام پورت‌های سوئیچ را دارد)، وضعیت پیوند آن پورت‌های سوئیچ (luci getSwconfigPortState)، مسیر پیش‌فرضی که هسته به اینترنت می‌رود (luci.vantage routes: خانواده، دستگاه و سنجه، بی‌دروازه)، کف نویز هر رادیو (luci.vantage survey: پیمایش کانال، خوانده از راه nl80211)، روی رادیوهای Qualcomm qcawificfg80211 شمارنده‌های بایت و بسته‌ی ایستگاه‌ها (luci.vantage stations: یک درخواست ایستگاه nl80211 برای هر ایستگاه)، و شمارنده‌های بایتی که تراشه‌ی سوئیچ برای پورت‌هایش نگه می‌دارد (luci.vantage.ports counters: ethtool -S را برای هر یک از پورت‌های DSA خودِ دستگاه راه می‌اندازد، جایی که ethtool نصب است، یا swconfig را برای خواندن شمارنده‌های پورت WAN یک سوئیچ قدیمی‌تر)"

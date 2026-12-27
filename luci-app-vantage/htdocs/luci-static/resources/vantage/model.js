@@ -58,6 +58,19 @@ var SWITCH_STATES = [ 'ok', 'none', 'no-ethtool' ];
 /* WireGuard (luci.wireguard getWgInstances, LuCI's own), cut to what a
    tile can hold: the page never trusts a reply to be smaller */
 var MAX_WG_IFACES = 8, MAX_WG_PEERS = 128, MAX_WG_ALLOWED = 8;
+
+/* known proxy suites reported by luci.vantage proxies (#7): canonical
+   labels and optional LuCI pages (linked only when the login's menu has them) */
+var PROXY_SUITES = {
+	openclash: { name: 'OpenClash', page: [ 'admin', 'services', 'openclash' ] },
+	passwall: { name: 'PassWall', page: [ 'admin', 'services', 'passwall' ] },
+	passwall2: { name: 'PassWall 2', page: [ 'admin', 'services', 'passwall2' ] },
+	mihomo: { name: 'Mihomo', page: [ 'admin', 'services', 'mihomo' ] },
+	nikki: { name: 'Nikki', page: [ 'admin', 'services', 'nikki' ] },
+	homeproxy: { name: 'HomeProxy', page: [ 'admin', 'services', 'homeproxy' ] },
+	'sing-box': { name: 'sing-box', page: null }
+};
+var PROXY_ORDER = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'sing-box' ];
 /* a public key: 32 bytes in base64 */
 var WG_KEY = /^[A-Za-z0-9+/]{43}=$/;
 /* a peer's endpoint as wg prints it, 192.0.2.1:51820 or [2001:db8::1]:51820 */
@@ -2614,8 +2627,23 @@ return baseclass.extend({
 			ports: this.ports(devs, raw.switches, raw.switchState, wlNames, wired, uplinks),
 			/* the paired access points (collectorAps), [] without any */
 			accessPoints: aps,
-			apHosts: apHosts
+			apHosts: apHosts,
+			/* known proxy suites from luci.vantage proxies (#7) */
+			proxies: this.proxies(raw.proxies)
 		};
+	},
+
+	/* known proxy suites from luci.vantage proxies (#7) */
+	proxies: function(reply) {
+		var list = reply && Array.isArray(reply.suites) ? reply.suites : [];
+		var byId = Object.create(null);
+		list.forEach(function(s) {
+			if (!s || typeof s !== 'object' || typeof s.id !== 'string') return;
+			if (!own(PROXY_SUITES, s.id) || byId[s.id]) return;
+			var meta = PROXY_SUITES[s.id];
+			byId[s.id] = { id: s.id, name: meta.name, running: s.running === true, page: meta.page };
+		});
+		return PROXY_ORDER.filter(function(id) { return !!byId[id]; }).map(function(id) { return byId[id]; });
 	},
 
 	/* SSIDs with the same name and security across radios -> one entry

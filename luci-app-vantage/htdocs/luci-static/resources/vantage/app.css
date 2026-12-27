@@ -1011,6 +1011,27 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-link-tunnel-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--vt-fw-semibold); }
 .vt-app .vt-link-tunnel-proto { flex: none; color: var(--vt-text-3); text-transform: uppercase; letter-spacing: .04em; }
 .vt-app .vt-link-tunnel-proto:empty { display: none; }
+/* known proxy suites on the main uplink (#7) */
+.vt-app .vt-link-proxies {
+	display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem;
+	max-width: 100%; min-width: 0; margin-top: .25rem;
+}
+.vt-app .vt-link-proxies[hidden] { display: none; }
+.vt-app .vt-link-proxy {
+	display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; min-width: 0; padding: 1px .4375rem;
+	border: 1px solid var(--vt-line-2); border-radius: .375rem;
+	background: var(--vt-surface); color: var(--vt-text-2); font-size: var(--vt-fs-micro); white-space: nowrap; text-decoration: none;
+}
+.vt-app a.vt-link-proxy:hover { border-color: var(--vt-text-3); color: var(--vt-text); background: var(--vt-surface-2); text-decoration: none; }
+.vt-app .vt-link-proxy-on { border-color: color-mix(in oklab, var(--vt-ok) 55%, var(--vt-line)); }
+.vt-app .vt-link-proxy-dot { width: .375rem; height: .375rem; border-radius: 50%; flex: none; background: var(--vt-text-3); }
+.vt-app .vt-link-proxy-on .vt-link-proxy-dot { background: var(--vt-ok); }
+.vt-app .vt-link-proxy-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--vt-fw-semibold); color: var(--vt-text); }
+.vt-app .vt-link-proxy-off .vt-link-proxy-name { color: var(--vt-text-2); }
+.vt-app .vt-link-proxy-state { flex: none; color: var(--vt-text-3); }
+.vt-app .vt-dproxy { display: flex; flex-wrap: wrap; align-items: baseline; gap: .375rem; }
+.vt-app .vt-dproxy .vt-btn { height: auto; min-height: 0; padding: 0; border: 0; background: transparent; color: var(--vt-accent-text); font-weight: var(--vt-fw-semibold); }
+.vt-app .vt-dproxy .vt-btn:hover { text-decoration: underline; background: transparent; }
 
 /* more than one line to the internet (failover, mwan3): the main line,
    its rates and the device in one row as with one, the other lines
@@ -1135,6 +1156,7 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-node-gw, .vt-app .vt-node-ap { justify-self: start; min-width: min(13.75rem, 100%); max-width: 100%; }
 	.vt-app .vt-link-label { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; justify-content: flex-start; padding: 0 0 0 2.75rem; }
 	.vt-app .vt-link-label > * { align-self: center; }
+	.vt-app .vt-link-proxies { justify-content: flex-start; }
 	.vt-app .vt-branches { padding-left: 2.125rem; gap: .75rem; }
 	.vt-app .vt-branch-ssids .vt-node { max-width: none; align-self: stretch; }
 	/* one column: the main line, its rates, the other lines set in (their
@@ -1271,6 +1293,7 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-path.vt-path-compact > .vt-node-gw, .vt-app .vt-path.vt-path-compact > .vt-node-ap { justify-self: start; min-width: min(13.75rem, 100%); max-width: 100%; }
 	.vt-app .vt-path.vt-path-compact .vt-link-label { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; justify-content: flex-start; padding: 0 0 0 2.75rem; }
 	.vt-app .vt-path.vt-path-compact .vt-link-label > * { align-self: center; }
+	.vt-app .vt-path.vt-path-compact .vt-link-proxies { justify-content: flex-start; }
 	.vt-app .vt-path.vt-path-compact > .vt-branches { padding-left: 2.125rem; }
 	.vt-app .vt-path.vt-path-compact.vt-path-lines { grid-template-rows: none; }
 	.vt-app .vt-path.vt-path-compact.vt-path-lines > .vt-node-gw, .vt-app .vt-path.vt-path-compact.vt-path-lines > .vt-link-label,
@@ -1339,7 +1362,19 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-bar-fill { display: block; height: 100%; background: var(--vt-meter); }
 .vt-app .vt-bg-warn { background: var(--vt-warn); }
 .vt-app .vt-bg-err { background: var(--vt-err); }
-.vt-app .vt-fw { display: flex; flex-direction: column; gap: 1px; margin-top: auto; padding-top: .625rem; border-top: 1px dashed var(--vt-line); font-size: var(--vt-fs-sm); color: var(--vt-text-2); }
+.vt-app .vt-fw-foot {
+	display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .375rem .75rem;
+	margin-top: auto; padding-top: .625rem; border-top: 1px dashed var(--vt-line);
+}
+.vt-app .vt-fw { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--vt-fs-sm); color: var(--vt-text-2); }
+.vt-app .vt-support-open { font-size: var(--vt-fs-sm); }
+.vt-app .vt-support-pre {
+	margin: 0; padding: .75rem .875rem;
+	border: 1px solid var(--vt-line); border-radius: var(--vt-r);
+	background: var(--vt-surface-2); color: var(--vt-text);
+	font-size: var(--vt-fs-sm); line-height: 1.5;
+	white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
 
 /* ------------------------------------------------------------- 7. chart */
 
@@ -1584,6 +1619,31 @@ html[data-darkmode="true"] .vt-app {
 	color: var(--vt-text-2); font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-semibold); cursor: pointer; box-shadow: none; min-width: 0; text-transform: none;
 }
 .vt-app .vt-fchip:hover { border-color: var(--vt-line-2); color: var(--vt-text); background: var(--vt-surface-2); }
+/* sort controls for narrow card layouts; hidden while table headings are shown */
+.vt-app .vt-sort-bar { display: none; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; flex: 1 1 auto; min-width: 0; }
+.vt-app .vt-sort-field { display: inline-flex; align-items: center; gap: .375rem; flex: 1 1 9.5rem; max-width: 16rem; min-width: 0; margin: 0; }
+.vt-app .vt-sort-label { font-size: var(--vt-fs-sm); color: var(--vt-text-2); white-space: nowrap; flex: none; }
+.vt-app .vt-sort-bar .vt-sort-select { flex: 1 1 auto; min-width: 0; width: 100%; }
+.vt-app .vt-sort-dir {
+	display: inline-flex; align-items: center; justify-content: center; flex: none;
+	min-width: var(--vt-ctl); height: var(--vt-ctl); padding: 0; margin: 0;
+	border: 1px solid var(--vt-line-2); border-radius: var(--vt-r-ctl); background: var(--vt-surface);
+	color: var(--vt-text-2); cursor: pointer; box-shadow: none;
+}
+.vt-app .vt-sort-dir:hover { border-color: var(--vt-text-3); color: var(--vt-text); background: var(--vt-surface-2); }
+.vt-app .vt-sort-dir .vt-ico { width: 1rem; height: 1rem; }
+.vt-app .vt-sort-group {
+	display: inline-flex; align-items: center; justify-content: center; flex: none;
+	height: var(--vt-ctl); padding: 0 .75rem; margin: 0; min-width: 0;
+	border: 1px solid var(--vt-line-2); border-radius: var(--vt-r-ctl); background: var(--vt-surface);
+	color: var(--vt-text-2); font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-medium);
+	cursor: pointer; box-shadow: none; text-transform: none; white-space: nowrap;
+}
+.vt-app .vt-sort-group:hover { border-color: var(--vt-text-3); color: var(--vt-text); background: var(--vt-surface-2); }
+.vt-app .vt-sort-group.vt-sort-group-on, .vt-app .vt-sort-group.vt-sort-group-on:hover {
+	border-color: var(--vt-accent-line); background: var(--vt-accent-soft);
+	color: var(--vt-accent-text); font-weight: var(--vt-fw-semibold);
+}
 
 .vt-app .vt-table-wrap { overflow-x: auto; margin: 0 calc(-1 * var(--vt-card-px)); padding: 0 var(--vt-card-px); }
 .vt-app .vt-ctable { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: auto; min-width: 50rem; }
@@ -2054,6 +2114,8 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-filter { max-width: none; flex-basis: 100%; }
 	.vt-app .vt-key-hint { display: none; }
 	.vt-app .vt-filter-wrap { max-width: none; flex-basis: 100%; }
+	.vt-app .vt-sort-bar { flex-basis: 100%; }
+	.vt-app .vt-sort-field { max-width: none; }
 	.vt-app .vt-head { gap: .625rem; }
 	.vt-app .vt-headline { font-size: var(--vt-fs-lg); }
 	.vt-app .vt-orb { width: 2rem; height: 2rem; }
@@ -2092,6 +2154,7 @@ html[data-darkmode="true"] .vt-app {
    column on phones, a two-up grid on tablets */
 .vt-app .vt-clients { container: vtcl vtcell / inline-size; }
 @container vtcl (width < 57.5rem) {
+	.vt-app .vt-sort-bar { display: flex; }
 	.vt-app .vt-table-wrap { margin: 0; padding: 0; overflow: visible; }
 	.vt-app .vt-ctable { min-width: 0; }
 	.vt-app .vt-ctable thead { display: none; }
@@ -2160,7 +2223,7 @@ html[data-darkmode="true"] .vt-app {
 
 /* touch: 16px text in fields (iOS zooms into anything smaller) */
 @media (pointer: coarse) {
-	.vt-app .vt-filter .vt-filter-input, .vt-app .vt-rename .vt-rename-input { font-size: max(16px, var(--vt-fs-lg)); }
+	.vt-app .vt-filter .vt-filter-input, .vt-app .vt-rename .vt-rename-input, .vt-app .vt-sort-select { font-size: max(16px, var(--vt-fs-lg)); }
 	/* menu items are touch targets, as the theme's dropdown choices */
 	.vt-app .vt-fmenu-item, .vt-app .vt-select option { min-height: var(--vt-ctl); }
 	.vt-app .vt-wg-more, .vt-app .vt-upnp-more { min-height: var(--vt-ctl); }
@@ -2193,4 +2256,5 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-filter:focus-within, .vt-app .vt-select:focus, .vt-app .vt-rename .vt-rename-input:focus {
 		outline: .125rem solid CanvasText; outline-offset: .125rem;
 	}
+	.vt-app .vt-sort-group.vt-sort-group-on { background: Highlight; color: HighlightText; border-color: Highlight; }
 }

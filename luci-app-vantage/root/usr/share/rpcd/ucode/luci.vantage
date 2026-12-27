@@ -69,6 +69,10 @@
 //              when a lookup could not be sent. One lookup a family, so
 //              the work does not grow with the routing table. Read group
 //              luci-app-vantage.
+//   proxies    the running state of known proxy suites in PROXY_SERVICES,
+//              from procd's `service list`: only { id, running } for
+//              allowlisted service names, never arguments, environment or
+//              other services. Read group luci-app-vantage.
 //   survey     { device }: the channel survey of one Wi-Fi interface, for
 //              the noise floor: { mhz, noise } (dBm) for each channel the
 //              driver gives a noise value, at most MAX_SURVEY: one
@@ -181,6 +185,7 @@ const IFTYPE_AP_VLAN = 4;
 const MAX_VLAN_IFS = 32;         // VLAN interfaces named in a wireless reply
 const MAX_STATIONS = 128;        // stations asked for in one stations call
 const MAX_COUNTER = 9007199254740991; // 2^53 - 1: the most a browser holds exactly
+const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'sing-box' ];
 
 // Patterns, compiled once: ucode compiles a regular expression literal each
 // time the code reaches it, and a counted repeat ({1,64}) costs musl
@@ -1497,6 +1502,36 @@ function switches() {
 	return out;
 }
 
+// Known proxy suites from procd's service list: only { id, running } for
+// allowlisted names. Arguments, environment and other services stay here.
+function proxies(reply) {
+	let out = [];
+
+	if (type(reply) != 'object')
+		return out;
+
+	for (let id in PROXY_SERVICES) {
+		let svc = reply[id];
+
+		if (type(svc) != 'object')
+			continue;
+
+		let inst = svc.instances, running = false;
+
+		if (type(inst) == 'object') {
+			for (let name, i in inst)
+				if (type(i) == 'object' && i.running === true) {
+					running = true;
+					break;
+				}
+		}
+
+		push(out, { id, running });
+	}
+
+	return out;
+}
+
 /* ------------------------------------------------------------ methods */
 
 const methods = {
@@ -1554,6 +1589,16 @@ const methods = {
 	routes: {
 		call: function() {
 			return { routes: routes() };
+		}
+	},
+
+	proxies: {
+		call: function() {
+			const conn = connect();
+			let reply = conn?.call('service', 'list');
+			conn?.disconnect();
+
+			return { suites: proxies(reply) };
 		}
 	},
 

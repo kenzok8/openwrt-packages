@@ -71,16 +71,15 @@ function kindIcon(name) {
 	return E('span', { 'class': 'vt-node-kind' }, [ icon(name, 'vt-ico-sm') ]);
 }
 
-/* The same label straddles every uplink wire; only the main one can have a tunnel. */
-function linkLabel(line, tunnel) {
+/* The same label straddles every uplink wire; only the main one can have a tunnel or proxies. */
+function linkLabel(line, extra) {
 	line.dnVal = E('b'); line.dnUnit = E('small');
 	line.upVal = E('b'); line.upUnit = E('small');
 	line.linkMeta = E('span', { 'class': 'vt-link-meta' });
 	var below = [
 		E('span', { 'class': 'vt-link-rate vt-link-up' }, [ icon('up'), line.upVal, line.upUnit ]),
 		line.linkMeta
-	];
-	if (tunnel) below.push(tunnel);
+	].concat(extra || []);
 	return E('div', { 'class': 'vt-link-label' }, [
 		E('span', { 'class': 'vt-link-rate vt-link-down' }, [ icon('down'), line.dnVal, line.dnUnit ]),
 		E('span', { 'class': 'vt-link-below' }, below)
@@ -184,6 +183,34 @@ var METHODS = {
 	apStateMore: function(a) {
 		if (a.error === 'missing') return _('Vantage\'s access point add-on is not installed on it');
 		return a.state === 'offline' && a.error ? this.apOffline(a) : null;
+	},
+
+	/* Known proxy suites shown on the main uplink (#7). Rebuilt only when
+	   the suite list, running states or menu link availability changes. */
+	paintProxies: function(h, list) {
+		var self = this;
+		if (!h || !h.proxies) return;
+		var sig = list.map(function(p) {
+			var linked = !!(p.page && typeof self.hasPage === 'function' && self.hasPage(p.page));
+			return p.id + ':' + (p.running ? '1' : '0') + ':' + (linked ? '1' : '0');
+		}).join('\n');
+		if (h.proxies.hidden !== !list.length) h.proxies.hidden = !list.length;
+		if (h.proxySig === sig) return;
+		h.proxySig = sig;
+		dom.content(h.proxies, list.map(function(p) {
+			var linked = !!(p.page && typeof self.hasPage === 'function' && self.hasPage(p.page));
+			var state = p.running ? _('running', 'vantage') : _('stopped', 'vantage');
+			var tip = (p.running ? _('%s is running') : _('%s is stopped')).format(p.name);
+			var cls = 'vt-link-proxy ' + (p.running ? 'vt-link-proxy-on' : 'vt-link-proxy-off');
+			var kids = [
+				E('span', { 'class': 'vt-link-proxy-dot', 'aria-hidden': 'true' }),
+				E('span', { 'class': 'vt-link-proxy-name' }, [ p.name ]),
+				E('span', { 'class': 'vt-link-proxy-state' }, [ state ])
+			];
+			return linked
+				? E('a', { 'class': cls, 'href': L.url.apply(L, p.page), 'title': tip }, kids)
+				: E('span', { 'class': cls, 'title': tip }, kids);
+		}));
 	},
 
 	/* what the model gave the paired access points (never their raw
@@ -343,10 +370,12 @@ var METHODS = {
 		h.compact = this.pathForm === 'compact';
 		setClass(path, 'vt-path' + (extra.length ? ' vt-path-lines' : '') + (mesh ? ' vt-path-mesh' : '') + (sib ? ' vt-path-sib' : '') + (h.compact ? ' vt-path-compact' : ''));
 
-		/* a full-tunnel VPN over the line: named on the link it runs through */
+		/* a full-tunnel VPN and any known proxy suites over the line */
 		h.tunName = span('vt-link-tunnel-name'); h.tunProto = span('vt-link-tunnel-proto');
 		h.tunnel = E('span', { 'class': 'vt-link-tunnel', 'hidden': '' }, [ icon('lock'), h.tunName, h.tunProto ]);
-		h.link = linkLabel(h, h.tunnel);
+		h.proxies = E('span', { 'class': 'vt-link-proxies', 'hidden': '' });
+		h.proxySig = '';
+		h.link = linkLabel(h, [ h.tunnel, h.proxies ]);
 
 		h.apKicker = span('vt-node-kicker'); h.apTitle = span('vt-node-title'); h.apAddr = span('vt-node-addr vt-mono vt-sens'); h.apUp = span('vt-node-sub');
 		/* its other addresses: a label that counts them and opens to list
@@ -557,6 +586,7 @@ var METHODS = {
 			(tunR ? ' · ↓ ' + fmt.bits(tunR.rx) + ' · ↑ ' + fmt.bits(tunR.tx) : '') : '');
 		if (h.gwTag) txt(h.gwTag, tun ? _('default route via %s').format(tun.iface) :
 			up && up.routeWeight ? _('IPv4 weight %d').format(up.routeWeight) : _('default route'));
+		this.paintProxies(h, m.proxies || []);
 
 		txt(h.apKicker, m.wired ? _('This device') : _('This access point'));
 		txt(h.apTitle, d.model);

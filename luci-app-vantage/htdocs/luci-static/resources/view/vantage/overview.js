@@ -181,6 +181,10 @@ var TILE_SLOW_MS = 500;
 /* a provider gone under an open page is asked once a minute; its last
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
+/* known proxy suites (#7): every 15 s (30 s in Low-power) while a suite
+   is present, once a minute when none is running, and never while hidden */
+var PROXIES_MS = 15 * 1000;
+var PROXIES_IDLE_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
 var VERSION = '1.4.1';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
@@ -211,6 +215,9 @@ var callWired = rpc.declare({ object: 'luci.vantage', method: 'wired', reject: t
 /* the route the kernel takes to the internet: which one it kept of two
    with one metric; { routes: null } when it could not be asked */
 var callRoutes = rpc.declare({ object: 'luci.vantage', method: 'routes', expect: { '': {} } });
+/* running state of allowlisted proxy suites from procd (#7): only
+   { suites: [ { id, running } ] }; {} on an older plugin */
+var callProxies = rpc.declare({ object: 'luci.vantage', method: 'proxies', expect: { '': {} } });
 /* the paired access points as the collector service last read them;
    fails when none is paired (no object) or the ACL lacks it. In a request
    of its own (nobatch): LuCI sends the calls of one moment as one request
@@ -792,9 +799,11 @@ function searchHit(q, title, rest) {
 /* ================================================================= view */
 
 return view.extend(Object.assign({
+	version: VERSION,
 	handleSave: null,
 	handleSaveApply: null,
 	handleReset: null,
+	hasPage: function(page) { return hasPage(page); },
 	pageLink: function(page, label) { return pageLink(page, label); },
 
 	/* ---------------------------------------------------------- loading */
@@ -966,6 +975,7 @@ return view.extend(Object.assign({
 		if (this.collectorNone != null && now >= this.collectorNone && now - this.collectorNone < COLLECTOR_RETRY_MS) return Promise.resolve();
 		if (!this.collectorMay) this.collectorMay = L.resolveDefault(callAccess('access-group', 'luci-app-vantage-aps-view', 'read'), false);
 		var call = this.collectorCall = this.collectorMay.then(function(may) {
+			self.collectorPerm = may === true;
 			if (may !== true) return { none: true };
 			return callCollector().then(function(v) { return { v: v }; }, function(e) { return { none: /Object not found/.test(String(e && e.message)) }; });
 		}).then(function(a) {
@@ -1349,6 +1359,10 @@ return view.extend(Object.assign({
 			missed[name] = ok ? 0 : Math.min(3, (missed[name] || 0) + 1);
 		}
 		var wifiDue = due('wifi'), thermalDue = due('thermal'), wiredDue = due('wired');
+		var hasProxies = !!(this.proxiesCache && Array.isArray(this.proxiesCache.suites) && this.proxiesCache.suites.length);
+		var proxiesEvery = hasProxies ? (lowPower() ? LOW_SLOW_MS : PROXIES_MS) : PROXIES_IDLE_MS;
+		var proxiesAge = started - (this.proxiesAt || 0);
+		var proxiesDue = !this.proxiesOff && !this.hiddenHero && (!this.proxiesCache || !(proxiesAge >= 0 && proxiesAge < proxiesEvery));
 		/* the host hints: their last reply until they are due */
 		var hintsAge = started - (this.hintsAt || 0);
 		var hintsDue = (slow || !(missed.hints >= 2)) &&
@@ -1381,12 +1395,23 @@ return view.extend(Object.assign({
 			thermalDue ? L.resolveDefault(callThermal(), null) : Promise.resolve(kept.thermal),
 			wiredDue ? L.resolveDefault(callWired(), null) : Promise.resolve(kept.wired),
 			/* null when the call fails (an older plugin): netifd's metrics decide */
-			probe && probe.routes || L.resolveDefault(callRoutes(), null)
+			probe && probe.routes || L.resolveDefault(callRoutes(), null),
+			proxiesDue ? L.resolveDefault(callProxies(), null) : Promise.resolve(this.proxiesCache)
 		]).then(function(r) {
 			/* no answer, ubus' error code in its place (a number), or a
 			   reply without the uptime every answer carries */
 			var info = (r[0] && typeof r[0] === 'object' && !Array.isArray(r[0])) ? r[0] : {};
 			var lost = !(typeof info.uptime === 'number' && isFinite(info.uptime));
+			if (proxiesDue) {
+				if (r[9] && Array.isArray(r[9].suites)) {
+					self.proxiesCache = r[9];
+					self.proxiesAt = started;
+				}
+				else if (!lost) {
+					if (!self.proxiesCache) self.proxiesOff = true;
+					else self.proxiesAt = started;
+				}
+			}
 			var wifiRaw = wifiDue ? rpcTable(r[4]) : table(r[4]);
 			var wifiDevs = wifiRaw && Object.keys(wifiRaw).every(function(k) { return record(wifiRaw[k]); }) ? wifiRaw : null;
 			var wiredReply = record(r[7]) ? r[7] : {};
@@ -1615,7 +1640,7 @@ return view.extend(Object.assign({
 				var raw = { info: info, lost: lost, stat: r[1] || '', ifaces: r[2] || [], devs: r[3] || {}, wifi: wifiDevs, hints: self.hintsCache || {},
 					wifiMissing: wifiMissing, wiredPartial: wiredPartial, clientsPartial: wifiMissing || wiredPartial, thermal: r[6] || [],
 					fdb: Array.isArray(wiredReply.hosts) ? wiredReply.hosts : [], neigh: neigh, fdbCrowded: wiredReply.crowded === true, wiredOk: switches === wiredReply.switches, switches: switches, switchState: switchState,
-					routes: routes,
+					routes: routes, proxies: self.proxiesCache || null,
 					collector: null, wg: null, upnp: null, provided: null, traffic: traffic,
 					assoc: assoc, hapd: hapd, hapdStatus: hapdStatus, iwinfo: iwinfo, survey: survey, at: Date.now(), started: started, order: order };
 				return Promise.all([ collected, tunnels, provided, counted, mapped ]).then(function(x) {
@@ -1710,7 +1735,7 @@ return view.extend(Object.assign({
 		return {
 			board: this.board, info: raw.info, ifaces: raw.ifaces, devs: raw.devs, wifi: raw.wifi, iwinfo: raw.iwinfo,
 			assoc: raw.assoc, hapd: raw.hapd, hapdStatus: raw.hapdStatus, survey: raw.survey, hints: raw.hints, fdb: raw.fdb, neigh: raw.neigh,
-			switches: raw.switches, switchState: raw.switchState, routes: raw.routes, collector: raw.collector,
+			switches: raw.switches, switchState: raw.switchState, routes: raw.routes, proxies: raw.proxies, collector: raw.collector,
 			aliases: this.aliases, rdns: st.rdns, mdns: st.mdns,
 			vendor: st.oui ? function(k) { return k ? st.oui.lookup(k) : null; } : null
 		};
@@ -1816,15 +1841,26 @@ return view.extend(Object.assign({
 		/* A radio's and a network's traffic: their interfaces' counters,
 		   and for the stations on the interface of a VLAN (#164) each
 		   station's own: netifd lists such an interface, and so its
-		   counters, only where netifd made it */
-		var viaVlan = Object.create(null);
+		   counters, only where netifd made it. When hardware offload
+		   (e.g. mt76 WED) bypasses netdev stats, radio and network
+		   rates take each interface's larger value per direction from
+		   local stations (#374). */
+		var viaVlan = Object.create(null), viaIf = Object.create(null);
 		local.forEach(function(c) {
-			var r = c.vlanIf ? st.staRates[c.mac] : null, v = r ? viaVlan[c.ssidId] || (viaVlan[c.ssidId] = { rx: 0, tx: 0 }) : null;
-			if (v) { v.rx += r.rx; v.tx += r.tx; }
+			var r = st.staRates[c.mac];
+			if (!r) return;
+			var dst = c.vlanIf ? viaVlan : viaIf, key = c.vlanIf ? c.ssidId : c.ifname;
+			if (!key) return;
+			var v = dst[key] || (dst[key] = { rx: 0, tx: 0 });
+			v.rx += r.rx; v.tx += r.tx;
 		});
+		function ifRate(n) {
+			var d = st.devRates[n], s = viaIf[n];
+			return d && s ? { rx: Math.max(d.rx, s.rx), tx: Math.max(d.tx, s.tx) } : d || s || null;
+		}
 		function sum(list, ssids) {
 			var rx = 0, tx = 0, ok = false;
-			list.map(function(n) { return st.devRates[n]; }).concat(ssids.map(function(id) { return viaVlan[id]; })).forEach(function(r) {
+			list.map(ifRate).concat(ssids.map(function(id) { return viaVlan[id]; })).forEach(function(r) {
 				if (r) { rx += r.rx; tx += r.tx; ok = true; }
 			});
 			return ok ? { rx: rx, tx: tx } : null;
@@ -3119,7 +3155,7 @@ return view.extend(Object.assign({
 	/* ----------------------------------------------------------- system */
 
 	buildSystem: function() {
-		var el = this.el;
+		var self = this, el = this.el;
 		el.sysUptime = E('span', { 'class': 'vt-hint vt-tn' });
 		el.cpuVal = E('span', { 'class': 'vt-big vt-tn' });
 		el.cpuCores = E('div', { 'class': 'vt-cores' });
@@ -3132,6 +3168,8 @@ return view.extend(Object.assign({
 		el.swap = E('div', { 'class': 'vt-swap' });
 		el.storage = E('div', { 'class': 'vt-storage' });
 		el.fw = E('div', { 'class': 'vt-fw' });
+		el.supportBtn = E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost vt-support-open',
+			'click': function() { self.openDrawer('support', 'support'); } }, [ _('Support summary') ]);
 		el.sysCrash = E('div', { 'class': 'vt-hint vt-sys-crash' });
 		return this.foldable('sys', E('section', { 'class': 'vt-tile vt-sys', 'aria-label': _('System') }, [
 			tileHead('cpu', _('System'), [ el.sysUptime, this.foldButton('sys', _('Show or hide system details')) ]),
@@ -3153,7 +3191,7 @@ return view.extend(Object.assign({
 				el.memHead, el.memBar, el.memLegend, el.swap
 			]),
 			E('div', { 'class': 'vt-sys-store' }, [ E('span', { 'class': 'vt-label' }, [ _('Storage') ]), el.storage ]),
-			el.fw
+			E('div', { 'class': 'vt-fw-foot' }, [ el.fw, el.supportBtn ])
 		]));
 	},
 
