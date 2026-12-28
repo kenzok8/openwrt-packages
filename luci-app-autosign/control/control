@@ -1,0 +1,9 @@
+Package: luci-app-autosign
+Version: 1.4.0-1
+Depends: libc, curl
+Architecture: all
+Section: luci
+Category: LuCI
+Title: LuCI support for AutoSign
+Maintainer: shamisen-dev
+Description: Scheduled HTTP and script check-in plugin for OpenWrt LuCI.
