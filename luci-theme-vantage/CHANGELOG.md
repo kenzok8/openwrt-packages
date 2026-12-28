@@ -7,7 +7,18 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
-## Unreleased
+## 1.5.1 - 2026-12-28
+
+- **Collapsed sidebar** (#345, #382). With **Hover to open sidebar**
+  enabled, hover over **Network** to reach **Interfaces → Devices** and
+  other tab shortcuts without opening each submenu. Pinned navigation
+  and touch controls still open on click or tap.
+- **Multi-WAN** (#383). When a lower-metric default route outside netifd
+  moves traffic to another active WAN, the dashboard now follows it.
+  Open the uplink details to see the effective metric alongside the
+  configured metric and gateway. Vantage leaves routing unchanged.
+
+## 1.5.0 - 2026-12-28
 
 - **[Wi-Fi walk test](docs/screenshots/README.md#wi-fi-walk-test)** (#306).
   Open the details for the phone you're carrying and choose **Walk test**.
@@ -36,6 +47,10 @@ packages are listed at
   for text, inks and hovered rows) or override Dark and Light
   separately, apply on the login page before first paint, and save
   router-wide in `/etc/config/vantage_theme` with no ACL changes.
+- **Appearance on phones** (#377, #378). Opening Colors no longer
+  crashes the affected WebKit builds. Long translated labels have
+  more room, and the eight accent presets form two rows of four
+  when they cannot fit across the screen.
 - **Proxies in the network path** (#7). Known proxy suites (OpenClash,
   PassWall, PassWall 2, Mihomo, Nikki, HomeProxy and sing-box) now
   appear with their running state on the main uplink in the Network path
@@ -54,6 +69,9 @@ packages are listed at
   cards, a sort bar now offers order, direction and a "By network"
   grouping toggle (when two or more networks are present), reusing each
   list's saved sort order.
+- **Larger text on phones** (#379). The client filters and memory
+  breakdown now fit narrow screens with long labels in German and
+  Polish. You can reach the wired filter without scrolling sideways.
 - **Command palette.** Pages that answer device search (such as the
   dashboard) now mention devices in the command palette prompt and its
   accessible label.
@@ -110,6 +128,10 @@ packages are listed at
   Wi-Fi client or WireGuard rate until the next valid measurement.
   Duplicate readings keep the previous rate. The switch chip's
   20-second fallback window is unchanged.
+- **[Interactive demo](https://anothadev.github.io/luci-theme-vantage/#whats-new)**
+  (#376). Try a walk test with simulated signal readings, explore two
+  uplinks or change the colour palette and see it on the login page.
+  The updated 27-second tour loads when you open it.
 
 ## 1.4.1 - 2026-12-20
 

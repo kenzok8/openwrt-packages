@@ -1349,7 +1349,7 @@ a.vt-crumb:hover { color: var(--text); }
 	margin: 0; padding: 0; border: 0; cursor: pointer;
 }
 .vt-pref-tab {
-	flex: 1 1 0; flex-direction: column; min-width: 0; gap: .1875rem;
+	flex: 1 1 0; flex-direction: column; min-width: max-content; gap: .1875rem;
 	min-height: max(44px, 3.25rem); padding: .4375rem .25rem;
 	font-size: var(--fs-sm); font-weight: 500; line-height: 1.2;
 }
@@ -1443,6 +1443,8 @@ a.vt-crumb:hover { color: var(--text); }
 	color: var(--text-2); font-weight: 500; text-align: center; overflow-wrap: anywhere;
 	cursor: pointer;
 }
+/* Size Auto, Light and Dark together before sharing any spare room. */
+.vt-appear-track:has(input[value="auto"]) { grid-auto-columns: minmax(max-content, 1fr); }
 /* each label as wide as it is bold, picked: a pick changes no width */
 .vt-appear-opt > span { min-width: 0; display: inline-flex; flex-direction: column; align-items: center; }
 .vt-appear-opt > span::after { content: attr(data-text) / ""; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; user-select: none; }
@@ -1529,18 +1531,32 @@ a.vt-crumb:hover { color: var(--text); }
 /* WebKit 18.4 can crash when rendering a native colour input inside a
    size container. The panel leaves 1rem outside and has two 1px borders.
    text.js scales these viewport limits with the user's text size. */
-@media (width < 322px) {
-	.vt-pref-tab svg { display: none; }
-	.vt-pref-tab { min-height: max(44px, 2.75rem); padding: .375rem .1875rem; }
-	.vt-pref-pane { padding: .9rem .65rem; }
+@media (width < 376px) {
 	.vt-pref-tabs { gap: .125rem; padding-inline: .25rem; }
+	.vt-pref-tab { flex-basis: auto; min-width: 0; padding-inline: .1875rem; }
+	.vt-pref-tab > span { grid-template-columns: minmax(0, 1fr); white-space: normal; overflow-wrap: anywhere; }
 	.vt-appear-opt { padding-inline: .125rem; gap: .125rem; }
 }
-@media (width < 274px) {
-	.vt-pref-tab { font-size: var(--fs-micro); }
-	.vt-pref-tab > span { white-space: normal; overflow-wrap: break-word; }
-	.vt-appear-opt { font-size: var(--fs-sm); }
+/* Eight presets need more room with the larger touch targets. */
+@media (pointer: coarse) and (width < 352px), (width < 282px) {
+	.vt-clr-swatches { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; }
+}
+/* The icons take space from Light and Dark next to a long Auto label. */
+@media (width < 352px) {
 	.vt-appear-opt svg { display: none; }
+	.vt-appear-opt:has(> input[value="auto"]) { padding-inline: .375rem; }
+}
+@media (width < 322px) {
+	.vt-pref-tab svg { display: none; }
+	.vt-pref-tab { min-height: max(44px, 2.75rem); padding-block: .375rem; }
+	.vt-pref-pane { padding: .9rem .65rem; }
+}
+@media (width < 310px) {
+	.vt-pref-tabs { padding-inline: .125rem; }
+	.vt-pref-tab { padding-inline: 0; font-size: var(--fs-micro); }
+}
+@media (width < 274px) {
+	.vt-appear-opt { font-size: var(--fs-sm); }
 	.vt-clr-presets { grid-template-columns: minmax(0, 1fr); }
 	.vt-clr-hex { width: 4.75rem; }
 }

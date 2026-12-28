@@ -72,7 +72,7 @@ const MOTION_EVENT = 'vantage:tick';
    key, also what the dashboard reads under another theme) counts until
    the router has one. */
 /* this package's version, as its Makefile has it (tests/version.test.js) */
-const VERSION = '1.4.1';
+const VERSION = '1.5.1';
 /* Check for updates (Appearance): when asked, and never on its own unless
    the daily check below is on, the browser reads the project's 24.10
    package list on GitHub Pages (the same release as 25.12's), without
@@ -1665,9 +1665,13 @@ return baseclass.extend({
 		}
 		const wasOpen = item._expanded;
 		const target = wasOpen === undefined ? item._targetTab : null;
-		const expanded = new Set();
-		for (const link of item.querySelectorAll('[data-form-tab]'))
-			if (link.parentNode.parentNode._expanded) expanded.add(link.getAttribute('data-form-tab'));
+		/* A hover flyout opens new branches. Remember explicit collapses
+		   too when the loaded form replaces its hints. */
+		const expanded = new Map();
+		for (const link of item.querySelectorAll('[data-form-tab]')) {
+			const open = link.parentNode.parentNode._expanded;
+			if (open !== undefined) expanded.set(link.getAttribute('data-form-tab'), open);
+		}
 		if (item._clear) item._clear();
 		item._clear = null;
 		if (old) { old.remove(); item.lastElementChild.remove(); }
@@ -1675,7 +1679,7 @@ return baseclass.extend({
 		item.classList.remove('vt-open', 'vt-has-kids');
 		if (!tree.length) {
 			item._reveal = null;
-			item._expanded = false;
+			item._expanded = item._expandAll ? undefined : false;
 			return;
 		}
 		const draw = (slot, row, nodes, open) => {
@@ -1700,8 +1704,8 @@ return baseclass.extend({
 					if (node.subs.length) li._reveal(true);
 					this.selectFormTab(node.key, true);
 				});
-				if (node.subs.length) draw(li, child, node.subs, expanded.has(node.key) ||
-					target === node.key || !!target?.startsWith(node.key + '/'));
+				if (node.subs.length) draw(li, child, node.subs, expanded.get(node.key) ??
+					(!!item._expandAll || target === node.key || !!target?.startsWith(node.key + '/')));
 				ul.appendChild(li);
 			}
 			row.appendChild(b);
@@ -1709,7 +1713,7 @@ return baseclass.extend({
 			slot.appendChild(ul);
 			this.branch(slot, row, b, ul, open, false);
 		};
-		draw(item, parent, tree, wasOpen ?? !!item._keepOpen);
+		draw(item, parent, tree, wasOpen ?? !!(item._expandAll || item._keepOpen));
 	},
 
 	pageList(cat, inline, expandSubs) {
@@ -1728,6 +1732,7 @@ return baseclass.extend({
 				item.classList.add('vt-form-parent');
 				item.setAttribute('data-route', route);
 				item._segs = segs;
+				if (!inline && expandSubs) item._expandAll = true;
 				head.querySelector('a').addEventListener('click', ev => {
 					const live = this.liveTabs;
 					if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.button || live?.route !== route || !live.tree.length) return;
@@ -1744,7 +1749,7 @@ return baseclass.extend({
 				}
 				const pending = current && !this.liveTabs && window.MutationObserver &&
 					document.getElementById('view')?.firstElementChild?.classList.contains('spinning');
-				if (pending && !item._keepOpen)
+				if (pending && !item._keepOpen && !item._expandAll)
 					head.appendChild(E('span', { 'class': 'vt-nav-loading spinning', 'aria-hidden': 'true' }));
 				else this.formBranch(item, tabs, pending);
 			};
