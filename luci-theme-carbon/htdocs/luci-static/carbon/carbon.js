@@ -2872,8 +2872,28 @@
 		return out;
 	}
 
+	function isLoopbackIface(iface) {
+		return !iface || iface.interface === 'loopback' || iface.l3_device === 'lo' || iface.device === 'lo';
+	}
+
+	function isUnicastRoute(r) {
+		return r != null && (r.type == null || r.type === '' || r.type === 1 || r.type === '1' || r.type === 'unicast');
+	}
+
+	function isMainRouteTable(iface, r) {
+		const tbl = r && r.table != null ? r.table : iface && iface[r && r.target === '::' ? 'ip6table' : 'ip4table'];
+		return tbl == null || tbl === '' || tbl === 'main' || tbl === 254 || tbl === '254';
+	}
+
+	function isDefaultRoute(iface, r, familyTarget) {
+		if (isLoopbackIface(iface) || !isUnicastRoute(r)) return false;
+		if (r.mask !== 0 && r.mask !== '0') return false;
+		if (familyTarget ? r.target !== familyTarget : (r.target !== '0.0.0.0' && r.target !== '::')) return false;
+		return isMainRouteTable(iface, r);
+	}
+
 	function hasDefaultRoute(iface) {
-		return (iface.route || []).some((r) => (r.target === '0.0.0.0' || r.target === '::') && r.mask === 0);
+		return !isLoopbackIface(iface) && (iface.route || []).some((r) => isDefaultRoute(iface, r));
 	}
 
 	/* ------------------------------------------------------------------
@@ -3300,9 +3320,9 @@
 	C.parseArp = function (text, devices, ifs) {
 		const gateways = new Set();
 		(ifs || []).forEach((i) => {
-			if (!i.up) return;
+			if (!i.up || isLoopbackIface(i)) return;
 			(i.route || []).forEach((r) => {
-				if (r.target !== '0.0.0.0' || r.mask !== 0 || !r.nexthop || r.nexthop === '0.0.0.0') return;
+				if (!isUnicastRoute(r) || r.target !== '0.0.0.0' || (r.mask !== 0 && r.mask !== '0') || !r.nexthop || r.nexthop === '0.0.0.0') return;
 				[i.l3_device, i.device].forEach((d) => { if (d) gateways.add(d + '/' + r.nexthop); });
 			});
 		});
@@ -3453,10 +3473,10 @@
 
 	/* first global IPv6 address of the interface carrying the IPv6 default route */
 	C.wanIPv6 = function (ifs) {
-		const up = (ifs || []).filter((i) => i.up && (i.route || []).some((r) => r.target === '::' && r.mask === 0));
+		const up = (ifs || []).filter((i) => i && i.up && (i.route || []).some((r) => isDefaultRoute(i, r, '::')));
 		for (const i of up) {
 			const addrs = (i['ipv6-address'] || []).concat(i['ipv6-prefix-assignment'] || [], i['ipv6-prefix'] || []);
-			const a = addrs.find((x) => x && x.address && !/^fe80:/i.test(x.address));
+			const a = addrs.find((x) => x && x.address && !/^(?:fe80:|::1$)/i.test(x.address));
 			if (a) return { address: a.address, mask: a.mask, iface: i.interface };
 		}
 		return null;

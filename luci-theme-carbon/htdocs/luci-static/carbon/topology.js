@@ -141,9 +141,13 @@
 		return tbl == null || tbl === '' || tbl === 'main' || tbl === 254 || tbl === '254';
 	}
 
+	function isUnicastRoute(r) {
+		return r != null && (r.type == null || r.type === '' || r.type === 1 || r.type === '1' || r.type === 'unicast');
+	}
+
 	function defaultRoutes(i, includePolicy) {
 		return arr(i && i.route)
-			.filter((r) => r && (r.mask === 0 || r.mask === '0') && (r.target === '0.0.0.0' || r.target === '::') && (includePolicy || mainTable(i, r)))
+			.filter((r) => isUnicastRoute(r) && (r.mask === 0 || r.mask === '0') && (r.target === '0.0.0.0' || r.target === '::') && (includePolicy || mainTable(i, r)))
 			.sort((a, b) => (mainTable(i, b) - mainTable(i, a)) || ((a.target === '::') - (b.target === '::')) || routeMetric(i, a) - routeMetric(i, b));
 	}
 
