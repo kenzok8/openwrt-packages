@@ -880,6 +880,14 @@ msgstr "Kollisionen: %s"
 msgid "Compact, one line each"
 msgstr "Kompakt, je eine Zeile"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured gateway"
+msgstr "Konfiguriertes Gateway"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured metric"
+msgstr "Konfigurierte Metrik"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Connected"
 msgstr "Verbunden"

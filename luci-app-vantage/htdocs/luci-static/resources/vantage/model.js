@@ -212,6 +212,27 @@ function ridingTunnel(ifaces, ranked, devs, kernel) {
 	return t && (!line || t.metric < line.metric) ? { i: t.i, metric: t.metric } : null;
 }
 
+/* A route installed outside netifd can beat every configured default.
+   Only a single live L3 device can identify the line it belongs to. */
+function betterDefault(ranked, devs, kernel) {
+	var best = ranked[0], family = best.family ? 6 : 4;
+	if (ranked.length < 2 || best.tunnel || best.softwire || !kernel) return null;
+	var routes = arr(kernel).filter(function(r) { return r && r.family === family; });
+	if (routes.length !== 1) return null;
+	var k = routes[0];
+	if (k.stale || k.multipath != null || typeof k.dev !== 'string' || !k.dev ||
+	    !finite(k.metric) || k.metric < 0 || k.metric > 0xffffffff || k.metric % 1) return null;
+	var priority = family === 6 && k.metric === 0 ? 1024 : k.metric;
+	if (priority >= best.metric || k.dev === (best.i.l3_device || best.i.device)) return null;
+	var matches = ranked.filter(function(r) {
+		return r.family === best.family && (r.i.l3_device || r.i.device) === k.dev;
+	});
+	var line = matches[0], d = obj(devs[k.dev]);
+	if (matches.length !== 1 || line.tunnel || line.softwire || line.i.pending ||
+	    d.up === false || d.carrier === false) return null;
+	return { line: line, metric: priority };
+}
+
 /* The lines to the internet, the main one first: { r, members, metric }
    with the interfaces each is made of. A softwire (DS-Lite, MAP-E,
    464XLAT) that wins carries IPv4 over the IPv6 line, so that line is
@@ -222,10 +243,15 @@ function ridingTunnel(ifaces, ranked, devs, kernel) {
    counters hold the PPP session's). Two IPv4 lines that only share a
    parent device (two PPPoE sessions on eth0) stay two. The main line
    carries the full-tunnel VPN over it, if any (tunnel; ridingTunnel). */
-function groupLines(ifaces, devs, kernel) {
+function groupLines(model, ifaces, devs, wirelessNames, kernel) {
 	var ranked = rankRouted(upIfaces(ifaces), devs, kernel), main = ranked[0], groups = [];
 	if (!main) return groups;
 	var at = main.metric, rider = main.tunnel ? null : ridingTunnel(ifaces, ranked, devs, kernel);
+	var live = !rider && betterDefault(ranked, devs, kernel);
+	/* A VLAN or PPPoE session can outlive its port's carrier. Use the
+	   same physical link check as the dashboard, including nested VLANs. */
+	if (live && model.line(live.line.i, devs, wirelessNames, null, true).carrier === false) live = null;
+	if (live) { main = live.line; at = live.metric; }
 	if (main.softwire)
 		main = ranked.filter(function(r) { return !r.tunnel && !r.softwire && r.family === 1; })[0] || main;
 	/* l3: the members' L3 devices; dev4: the devices their IPv4 runs over */
@@ -241,6 +267,7 @@ function groupLines(ifaces, devs, kernel) {
 	}
 	start(main, at);
 	groups[0].tunnel = rider;
+	if (live) groups[0].configuredMetric = main.metric;
 	ranked.forEach(function(r) {
 		if (r === main || r.softwire || r.tunnel) return;
 		var l3 = r.i.l3_device || r.i.device;
@@ -313,6 +340,19 @@ function absorb(x, g) {
 	x.metric = g.metric;
 	x.ifaces = g.members.map(function(i) { return i.interface; });
 	x.families = upstreams(g.members);
+	if (g.configuredMetric != null) {
+		/* The lookup tells us the device and metric, never the next hop.
+		   Don't infer a bridge port from the configured gateway. */
+		x.configuredMetric = g.configuredMetric;
+		x.configuredGateway = x.gateway;
+		x.gateway = null;
+		x.families.forEach(function(f) {
+			if (f.family === (g.r.family ? 6 : 4)) {
+				f.metric = g.metric;
+				f.gateway = null;
+			}
+		});
+	}
 	return x;
 }
 /* Weights belong to the L3 devices in one IPv4 default, never to the
@@ -687,11 +727,10 @@ return baseclass.extend({
 
 	/* Pick the interface carrying traffic in/out of this device, and the
 	   physical device its counters live on. Prefer interfaces with a default
-	   route in the main table, as the kernel picks among them (groupLines):
-	   real lines before tunnels, IPv4 before IPv6, then the lowest metric
-	   (multi-WAN: the backup uplink has the higher one), with
-	   wan/wan6/*wan* priority only on a tie. A softwire (DS-Lite, MAP-E,
-	   464XLAT) carries IPv4 over the IPv6 uplink: the uplink shown is
+	   route in the main table (groupLines): real lines before tunnels,
+	   IPv4 before IPv6, then the lowest metric, with the kernel breaking
+	   ties and identifying a better live default. A softwire (DS-Lite,
+	   MAP-E, 464XLAT) carries IPv4 over the IPv6 uplink: the uplink shown is
 	   the line, not the tunnel. Fall back to WAN names, then
 	   the first up interface. A bridge, or a VLAN on one (br-lan.10), is
 	   followed to its wired member (wireless members skipped): the port
@@ -704,9 +743,10 @@ return baseclass.extend({
 	   VPN over the line, `tunnel` names it (ridingTunnel). */
 	resolveUplink: function(ifaces, devs, wirelessNames, via, kernel) {
 		devs = obj(devs);
-		var g = groupLines(ifaces, devs, kernel)[0], up = upIfaces(ifaces);
+		var g = groupLines(this, ifaces, devs, wirelessNames, kernel)[0], up = upIfaces(ifaces);
 		if (g) {
-			var x = absorb(this.line(g.r.i, devs, wirelessNames, via), g), t = g.tunnel && g.tunnel.i;
+			var x = absorb(this.line(g.r.i, devs, wirelessNames, via, g.configuredMetric != null), g);
+			var t = g.tunnel && g.tunnel.i;
 			x.tunnel = t ? { iface: t.interface, proto: t.proto && t.proto !== 'none' ? t.proto : null, dev: t.l3_device || t.device, metric: g.tunnel.metric } : null;
 			return x;
 		}
@@ -732,7 +772,7 @@ return baseclass.extend({
 		var self = this;
 		if (!main) return [];
 		devs = obj(devs);
-		return groupLines(ifaces, devs, kernel).filter(function(g) {
+		return groupLines(this, ifaces, devs, wirelessNames, kernel).filter(function(g) {
 			return g.l3.indexOf(main.l3dev) < 0 && !g.members.some(function(i) { return i.interface === main.iface; });
 		}).map(function(g) {
 			var r = defRoute(g.r.i), hop = r && r.nexthop;

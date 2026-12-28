@@ -859,6 +859,14 @@ msgstr "冲突：%s"
 msgid "Compact, one line each"
 msgstr "紧凑，每项一行"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured gateway"
+msgstr "配置的网关"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured metric"
+msgstr "配置的路由跃点数"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Connected"
 msgstr "已连接"

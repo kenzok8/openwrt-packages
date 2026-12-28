@@ -838,9 +838,10 @@ var METHODS = {
 					kv(_('IPv6'), up.ipv6.length ? up.ipv6.map(this.addrLine, this) : fmt.DASH, true),
 					/* the prefix the provider delegated, where there is one */
 					up.prefix6 && up.prefix6.length ? kv(_('IPv6 prefix'), sens(up.prefix6.join('\n')), true) : '',
-					kv(_('Gateway'), gates.length ? gates.map(this.addrLine, this) : fmt.DASH, true),
-					/* beside other lines, the metric says which one the kernel takes */
+					gates.length || !up.configuredGateway ? kv(_('Gateway'), gates.length ? gates.map(this.addrLine, this) : fmt.DASH, true) : '',
+					up.configuredGateway ? kv(_('Configured gateway'), this.addrLine(up.configuredGateway), true) : '',
 					several ? kv(_('Route metric'), metrics, true) : '',
+					up.configuredMetric != null ? kv(_('Configured metric'), String(up.configuredMetric), true) : '',
 					kv(_('DNS'), up.dns.length ? up.dns.map(this.addrLine, this) : fmt.DASH, true)
 				]) ]),
 				this.section(_('Counters since boot'), [ E('dl', { 'class': 'vt-kvs' }, [

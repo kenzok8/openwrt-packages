@@ -903,6 +903,14 @@ msgstr "Коллизии: %s"
 msgid "Compact, one line each"
 msgstr "Компактный, по одной строке"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured gateway"
+msgstr "Заданный шлюз"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured metric"
+msgstr "Заданная метрика"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Connected"
 msgstr "Подключено"

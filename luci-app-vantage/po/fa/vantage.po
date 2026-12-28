@@ -881,6 +881,14 @@ msgstr "برخوردها: %s"
 msgid "Compact, one line each"
 msgstr "فشرده، هرکدام یک خط"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured gateway"
+msgstr "دروازه‌ی تنظیم‌شده"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured metric"
+msgstr "سنجه‌ی تنظیم‌شده"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Connected"
 msgstr "متصل"

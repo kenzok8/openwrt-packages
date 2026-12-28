@@ -1344,6 +1344,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-seg-free { background: transparent; }
 .vt-app .vt-legend { display: flex; flex-wrap: wrap; gap: .25rem .875rem; font-size: var(--vt-fs-sm); color: var(--vt-text-2); }
 .vt-app .vt-legend-item { display: inline-flex; align-items: center; gap: .375rem; white-space: nowrap; }
+/* Wrap the memory label, keeping the value and its unit together. */
+.vt-app .vt-sys .vt-legend-item > span { white-space: normal; overflow-wrap: anywhere; }
 .vt-app .vt-legend-item b { font-family: var(--vt-mono); font-weight: var(--vt-fw-semibold); color: var(--vt-text); }
 .vt-app .vt-key { width: .625rem; height: .625rem; border-radius: var(--vt-r-xs); flex: none; }
 .vt-app .vt-key.vt-seg-free { background: var(--vt-surface-3); box-shadow: inset 0 0 0 1px var(--vt-line-2); }
@@ -1550,7 +1552,7 @@ html[data-darkmode="true"] .vt-app {
    tabs). Each segment is a control high; the 3px between the track's edge
    and the drawn segment is the segment's own transparent border */
 .vt-app .vt-kinds {
-	display: inline-flex; padding: 0; gap: 0; border: 0;
+	display: inline-flex; min-width: 0; padding: 0; gap: 0; border: 0;
 	border-radius: var(--vt-r-lg); background: var(--vt-seg-bg); box-shadow: inset 0 0 0 1px var(--vt-line);
 }
 .vt-app .vt-kind {
@@ -1560,6 +1562,7 @@ html[data-darkmode="true"] .vt-app {
 	color: var(--vt-text-2); font-size: var(--vt-fs-base); font-weight: var(--vt-fw-medium); cursor: pointer;
 }
 .vt-app .vt-kind:hover { color: var(--vt-text); }
+.vt-app .vt-kind > span:first-child { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .vt-app .vt-kind:focus-visible { outline-offset: -1px; }
 .vt-app .vt-kind.vt-kind-on, .vt-app .vt-kind.vt-kind-on:hover { background-color: var(--vt-seg-on); color: var(--vt-accent-text); font-weight: var(--vt-fw-semibold); box-shadow: var(--vt-seg-on-ring); }
 /* An opt-in segmented control. Other themes keep the static selection. */
@@ -2153,6 +2156,16 @@ html[data-darkmode="true"] .vt-app {
 /* clients as cards when the tile is too narrow for the table: one
    column on phones, a two-up grid on tablets */
 .vt-app .vt-clients { container: vtcl vtcell / inline-size; }
+/* Give long filter labels the full row, with the counts underneath. */
+@container vtcl (width < 20rem) {
+	.vt-app .vt-tile-extra:has(> .vt-kinds:not([hidden])) { flex-basis: 100%; }
+	.vt-app .vt-kinds { display: grid; grid-auto-flow: column; width: 100%; }
+	.vt-app .vt-kind { flex-direction: column; gap: 0; padding: .125rem; line-height: 1.25; }
+}
+@container vtcl (width < 15rem) {
+	.vt-app .vt-kinds { grid-auto-flow: row; grid-template-columns: auto auto; }
+	.vt-app .vt-kind:first-child { grid-column: span 2; flex-direction: row; gap: .375rem; }
+}
 @container vtcl (width < 57.5rem) {
 	.vt-app .vt-sort-bar { display: flex; }
 	.vt-app .vt-table-wrap { margin: 0; padding: 0; overflow: visible; }

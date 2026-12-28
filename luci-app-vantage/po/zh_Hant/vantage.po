@@ -857,6 +857,14 @@ msgstr "碰撞：%s"
 msgid "Compact, one line each"
 msgstr "精簡，每項一行"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured gateway"
+msgstr "設定的閘道"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Configured metric"
+msgstr "設定的路由計量"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Connected"
 msgstr "已連線"
