@@ -26,10 +26,18 @@ function finite(v) { return typeof v === 'number' && isFinite(v); }
 function own(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
 function speedLong(mbps) { return mbps >= 1000 ? _('%s Gbit/s').format(mbps / 1000) : _('%s Mbit/s').format(mbps); }
 function rank(level) { return { err: 3, warn: 2, info: 1, ok: 0 }[level] || 0; }
+function explainBad(reason) {
+	if (reason === 'sw')
+		return _('Shared with a LAN VLAN while software flow offloading is on: upload is counted as download too');
+	if (reason === 'hw')
+		return _('Shared with a LAN VLAN while hardware flow offloading is on: offloaded traffic bypasses the VLAN counters');
+	return _('Shared with a LAN VLAN and flow offloading status could not be checked');
+}
 
 return baseclass.extend({
 	PAGES: PAGES,
 	WEAK_DBM: WEAK_DBM,
+	explainUnreliable: explainBad,
 
 	/* ------------------------------------------------------------ health */
 
@@ -59,15 +67,29 @@ return baseclass.extend({
 		else if (up.speed && up.speed.mbps < 1000 && !(finite(up.linkMax) && up.speed.mbps >= up.linkMax)) out.push({ id: 'uplink', level: 'warn', title: _('Uplink', 'vantage'), value: _('%s Mbit/s').format(up.speed.mbps), reason: _('%s · slow link').format(up.dev),
 			detail: _('%s negotiated only %d Mbit/s; a cable pair or port may be faulty').format(up.dev, up.speed.mbps), page: PAGES.network });
 		else {
-			var rate = live.uplinkRate && finite(live.uplinkRate.rx) && finite(live.uplinkRate.tx) ? live.uplinkRate : null;
+			var bad = (!live.byChip && up.unreliable) || null, badRx = bad && bad.rx, badTx = bad && bad.tx;
+			var ur = live.uplinkRate || null;
+			var hasRx = !badRx && !!(ur && finite(ur.rx)), hasTx = !badTx && !!(ur && finite(ur.tx));
 			/* no-break spaces keep '↑ 2.9 Mbit/s' and '2.5 Gbit/s link' whole when the chip wraps */
 			var link = up.speed ? _('%s link').format(speedLong(up.speed.mbps)).replace(/ /g, '\u00a0') : null;
-			out.push({ id: 'uplink', level: 'ok', title: _('Uplink', 'vantage'), value: rate ? '↓ ' + fmt.bits(rate.rx) : _('Up', 'vantage'),
+			var val = hasRx && hasTx ? '↓ ' + fmt.bits(ur.rx)
+				: badRx && !badTx ? (hasTx ? '↑ ' + fmt.bits(ur.tx) : _('Up', 'vantage'))
+				: !badRx && badTx ? (hasRx ? '↓ ' + fmt.bits(ur.rx) : _('Up', 'vantage'))
+				: _('Up', 'vantage');
+			var rsn = hasRx && hasTx ? ('↑ ' + fmt.bits(ur.tx)).replace(/ /g, '\u00a0')
+				: badRx && !badTx ? ('↓ ' + _('Unavailable')).replace(/ /g, '\u00a0')
+				: !badRx && badTx ? ('↑ ' + _('Unavailable')).replace(/ /g, '\u00a0')
+				: badRx && badTx ? _('Unavailable') : up.dev;
+			var det = (up.speed ? _('%s up at %s').format(up.dev, speedLong(up.speed.mbps)) : _('%s up').format(up.dev)) +
+				(up.gateway ? ', ' + _('gateway %s').format(up.gateway) : '');
+			if (hasRx && hasTx) det += '; ' + _('now %s down, %s up').format(fmt.bits(ur.rx), fmt.bits(ur.tx));
+			else if (badRx && !badTx) det += (hasTx ? '; ' + _('now %s up').format(fmt.bits(ur.tx)) : '') + '; ' + _('download unavailable') + ' (' + explainBad(badRx) + ')';
+			else if (!badRx && badTx) det += (hasRx ? '; ' + _('now %s down').format(fmt.bits(ur.rx)) : '') + '; ' + _('upload unavailable') + ' (' + explainBad(badTx) + ')';
+			else if (badRx && badTx) det += '; ' + _('rates unavailable') + ' (' + explainBad(badRx) + ')';
+			out.push({ id: 'uplink', level: 'ok', title: _('Uplink', 'vantage'), value: val,
 				/* the device name only until there is a rate (the path names it) */
-				reason: [ rate ? ('↑ ' + fmt.bits(rate.tx)).replace(/ /g, '\u00a0') : up.dev, link ].filter(Boolean).join(' · '),
-				detail: (up.speed ? _('%s up at %s').format(up.dev, speedLong(up.speed.mbps)) : _('%s up').format(up.dev)) +
-					(up.gateway ? ', ' + _('gateway %s').format(up.gateway) : '') +
-					(rate ? '; ' + _('now %s down, %s up').format(fmt.bits(rate.rx), fmt.bits(rate.tx)) : ''),
+				reason: [ rsn, link ].filter(Boolean).join(' · '),
+				detail: det,
 				page: PAGES.network, sensTip: !!up.gateway });
 		}
 

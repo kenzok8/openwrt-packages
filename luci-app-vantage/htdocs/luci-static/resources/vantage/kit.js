@@ -5,6 +5,7 @@
 'require vantage.series as series';
 'require vantage.layout as layout';
 'require vantage.backdrop as backdrop';
+'require vantage.insight as insight';
 
 /* Shared UI primitives, SVG kit, DOM helpers and browser preference storage
    for the Vantage dashboard view and its feature modules. */
@@ -211,7 +212,11 @@ function sparkline(data, cols, vmax, cls, opts) {
 		s.appendChild(svgPath('M0 0H' + W, 'vt-spark-grid'));
 		s.appendChild(svgPath('M0 ' + H + 'H' + W, 'vt-spark-base'));
 	}
-	if (!data || data.length < 2) {
+	var validN = 0;
+	if (data) data.forEach(function(p) {
+		if (Array.isArray(p) && cols.some(function(ci) { return typeof p[ci] === 'number' && isFinite(p[ci]); })) validN++;
+	});
+	if (!data || validN < 2) {
 		wrap.classList.add('vt-sk-empty');
 		if (!opts.quiet) wrap.appendChild(E('span', { 'class': 'vt-sk-note' }, [ _('collecting…') ]));
 		return wrap;
@@ -226,6 +231,8 @@ function sparkline(data, cols, vmax, cls, opts) {
 		s.appendChild(svgPath('M0 ' + ty.toFixed(1) + 'H' + W, 'vt-spark-thresh'));
 		if (opts.threshLabel) wrap.appendChild(pos(E('span', { 'class': 'vt-sk-thresh' }, [ opts.threshLabel ]), 100, ty / H * 100));
 	}
+	var dotted = false, newest = data[data.length - 1];
+	cols.forEach(function(ci) { if (dotted === false && typeof newest[ci] === 'number' && isFinite(newest[ci])) dotted = ci; });
 	cols.slice().reverse().forEach(function(ci) {
 		var k = cols.indexOf(ci);
 		var segs = series.segments(data, ci, t0, t1, max, W, H, gapMs());
@@ -238,7 +245,7 @@ function sparkline(data, cols, vmax, cls, opts) {
 		}
 		g.appendChild(svgPath(series.linePath(segs), 'vt-spark-line'));
 		s.appendChild(g);
-		if (k === 0) {
+		if (ci === dotted) {
 			var last = segs.length ? segs[segs.length - 1] : null, pt = last && last[last.length - 1];
 			if (pt && !opts.bare) wrap.appendChild(pos(E('span', { 'class': 'vt-sk-dot' }), pt[0] / W * 100, pt[1] / H * 100));
 		}
@@ -455,6 +462,25 @@ function spanShort(ms) {
 	return s >= 60 ? _('%d min', 'vantage').format(Math.floor(s / 60)) : _('%d s', 'vantage').format(s);
 }
 
+function rateFinite(v) { return typeof v === 'number' && isFinite(v); }
+function rateSum(r) { return (r && rateFinite(r.rx) ? r.rx : 0) + (r && rateFinite(r.tx) ? r.tx : 0); }
+
+/* A line's per-direction unreliability when no dedicated switch port
+   counter is active for it (#166) */
+function lineBad(line, st, main) {
+	if (!line) return null;
+	var byChip = !!(st && (main ? st.chip : st.extraChips && st.extraChips[lineKey(line)]));
+	return (!byChip && line.unreliable) || null;
+}
+
+var explainUnreliable = insight.explainUnreliable;
+
+function shortUnreliable(reason) {
+	return reason === 'sw' || reason === 'hw'
+		? _('shared port · flow offload')
+		: _('shared port · offload unknown');
+}
+
 /* Sections that fold on narrow screens; the choice is remembered per
    browser. The radios start condensed; the network path starts open
    (since 1.0.15: v1 kept it folded, so its other
@@ -593,7 +619,7 @@ var UNSAVED_KEY = 'vantage.view.unsaved';
 function readUnsaved() {
 	var v = null;
 	try { v = JSON.parse(window.localStorage.getItem(UNSAVED_KEY) || 'null'); } catch (e) { v = null; }
-	return Array.isArray(v) ? v.filter(function(k) { return /^(chart|path|providers|layout_(wide|mid|narrow)(_wired)?)$/.test(k); }) : [];
+	return Array.isArray(v) ? v.filter(function(k) { return /^(chart|path|providers|uplink|layout_(wide|mid|narrow)(_wired)?)$/.test(k); }) : [];
 }
 
 function writeUnsaved(list) {
@@ -707,6 +733,27 @@ function encodeProviders(list) { return list.length ? list.join(' ') : '-'; }
 
 function writeProviders(list) {
 	try { window.localStorage.setItem(PROVIDERS_KEY, encodeProviders(list)); } catch (e) {}
+}
+
+/* Which uplink load-balancer provider annotates the WAN lines (#312):
+   one id ('linkpool'), '-' for None, or null when nothing is saved (the
+   first permitted provider by id). */
+var UPLINK_KEY = 'vantage.uplink_provider.v1';
+var UPLINK_FORM = /^(-|[a-z]{1,7})$/;
+
+function readUplinkProvider() {
+	var saved = lookAttr('data-vt-look-uplink'), v = null;
+	try { v = window.localStorage.getItem(UPLINK_KEY); } catch (e) { v = null; }
+	if (typeof v !== 'string' || !UPLINK_FORM.test(v)) v = null;
+	if (UPLINK_FORM.test(saved) && (v == null || (lookSaves() && readUnsaved().indexOf('uplink') < 0))) v = saved;
+	return v;
+}
+
+function writeUplinkProvider(v) {
+	try {
+		if (v == null) window.localStorage.removeItem(UPLINK_KEY);
+		else if (UPLINK_FORM.test(v)) window.localStorage.setItem(UPLINK_KEY, v);
+	} catch (e) {}
 }
 
 /* The network path's backdrop the viewer picked (backdrop.STYLES). Under
@@ -830,6 +877,11 @@ return baseclass.extend({
 	bitsLabel: bitsLabel,
 	spanAgo: spanAgo,
 	spanShort: spanShort,
+	rateFinite: rateFinite,
+	rateSum: rateSum,
+	lineBad: lineBad,
+	explainUnreliable: explainUnreliable,
+	shortUnreliable: shortUnreliable,
 	readFolds: readFolds,
 	writeFolds: writeFolds,
 	readSorts: readSorts,
@@ -855,6 +907,8 @@ return baseclass.extend({
 	readProviders: readProviders,
 	encodeProviders: encodeProviders,
 	writeProviders: writeProviders,
+	readUplinkProvider: readUplinkProvider,
+	writeUplinkProvider: writeUplinkProvider,
 	BACKDROP_KEY: BACKDROP_KEY,
 	readBackdrop: readBackdrop,
 	writeBackdrop: writeBackdrop,

@@ -26,6 +26,7 @@ var writeChartStyle = kit.writeChartStyle;
 var writePathForm = kit.writePathForm;
 var encodeProviders = kit.encodeProviders;
 var writeProviders = kit.writeProviders;
+var writeUplinkProvider = kit.writeUplinkProvider;
 var writeBackdrop = kit.writeBackdrop;
 
 var METHODS = {
@@ -306,8 +307,10 @@ var METHODS = {
 	viewValues: function(stored) {
 		var layouts = stored ? kit.readLayouts() : this.layouts;
 		var pick = stored ? kit.readProviders() : this.tilePick;
+		var upPick = stored ? kit.readUplinkProvider() : this.uplinkPick;
 		var out = { chart: stored ? kit.readChartStyle() : this.chartStyle, path: stored ? kit.readPathForm() : this.pathForm };
 		if (pick) out.providers = encodeProviders(pick);
+		if (upPick) out.uplink = upPick;
 		[ 'wide', 'mid', 'narrow' ].forEach(function(tier) {
 			[ false, true ].forEach(function(wired) {
 				var k = layout.key(tier, wired);
@@ -380,6 +383,65 @@ var METHODS = {
 			PATH_FORMS.map(function(k) { return E('option', { 'value': k }, [ names[k] ]); }));
 		pick.value = this.pathForm;
 		return E('div', { 'class': 'vt-edit-field' }, [ E('label', { 'for': 'vt-path-form' }, [ _('Network path') ]), pick ]);
+	},
+
+	/* Uplink load-balancer provider (#312), picked beside Network path */
+	buildUplinkPick: function() {
+		var self = this;
+		this.el.uplinkPick = E('select', { 'class': 'vt-select', 'id': 'vt-uplink-provider', 'change': function(ev) { self.setUplinkProvider(ev.target.value); } });
+		this.el.uplinkField = E('div', { 'class': 'vt-edit-field', 'hidden': 'hidden' }, [
+			E('label', { 'for': 'vt-uplink-provider' }, [ _('Load balancer') ]),
+			this.el.uplinkPick
+		]);
+		return this.el.uplinkField;
+	},
+
+	uplinkRows: function() {
+		var self = this, all = this.uplinkAll, pick = this.uplinkPick;
+		if (!all) return [];
+		var ids = all.slice();
+		if (pick && pick !== '-' && ids.indexOf(pick) < 0) ids.push(pick);
+		ids.sort();
+		if (!ids.length) return [];
+		return ids.map(function(id) {
+			var state = self.uplinkState && self.uplinkState[id];
+			var there = all.indexOf(id) >= 0 && !(state && state.off);
+			return { id: id, text: there ? self.uplinkProviderName(id) : _('%s (not available)').format(id) };
+		});
+	},
+
+	paintUplinkPick: function() {
+		var field = this.el && this.el.uplinkField, sel = this.el && this.el.uplinkPick;
+		if (!field || !sel) return;
+		var rows = this.uplinkRows();
+		field.hidden = !rows.length;
+		if (!rows.length) return;
+		var active = this.uplinkPick ? this.uplinkPick : rows[0].id;
+		var key = JSON.stringify(rows);
+		if (sel.vtKey !== key) {
+			dom.content(sel, rows.map(function(r) { return E('option', { 'value': r.id }, [ r.text ]); })
+				.concat([ E('option', { 'value': '-' }, [ _('None') ]) ]));
+			sel.vtKey = key;
+		}
+		if (sel.value !== active) sel.value = active;
+	},
+
+	setUplinkProvider: function(v) {
+		var self = this, all = this.uplinkAll || [];
+		if (v !== '-' && all.indexOf(v) < 0 && v !== this.uplinkPick) return;
+		var cur = this.uplinkPick ? this.uplinkPick : (all[0] || '-');
+		if (v === cur && this.uplinkPick != null) return;
+		this.uplinkPick = v;
+		writeUplinkProvider(v);
+		this.viewChanged('uplink');
+		this.uplinkId = v === '-' ? null : (all.indexOf(v) >= 0 ? v : null);
+		this.paintUplinkPick();
+		this.rerender();
+		if (!this.uplinkId) return;
+		this.askTiles().then(function() {
+			self.paintUplinkPick();
+			self.rerender();
+		});
 	},
 
 	/* The providers' rows under Customize (#308): every one this login may
@@ -516,7 +578,7 @@ var METHODS = {
 			E('div', { 'class': 'vt-editbar-text' }, [ E('strong', {}, [ _('Customize the dashboard') ]), el.editHint, el.editNote ]),
 			el.editHidden,
 			el.editProviders = E('fieldset', { 'class': 'vt-edit-providers', 'hidden': 'hidden' }),
-			E('div', { 'class': 'vt-edit-picks' }, [ this.buildChartPick(), this.buildPathPick(), this.buildBackdropPick() ]),
+			E('div', { 'class': 'vt-edit-picks' }, [ this.buildChartPick(), this.buildPathPick(), this.buildUplinkPick(), this.buildBackdropPick() ]),
 			E('div', { 'class': 'vt-editbar-actions' }, [
 				E('button', { 'type': 'button', 'class': 'vt-btn', 'click': function() {
 					var l = self.lay;
@@ -594,6 +656,7 @@ var METHODS = {
 			: every ? _('Drag a tile by its handle or use its buttons. Done saves it for narrow screens in every browser.') : _('Drag a tile by its handle or use its buttons. Saved in this browser for narrow screens.'));
 		this.el.root.classList.toggle('vt-edit-1col', l.cols === 1);
 		this.paintProviders();
+		this.paintUplinkPick();
 		shown.forEach(function(e, i) {
 			var o = self.ov[e.id];
 			o.up.disabled = i === 0;

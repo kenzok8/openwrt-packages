@@ -35,6 +35,7 @@ var MAX_LINES = 4;
 /* the paired access points (vantage.collector report), cut to the
    collector's own caps: the page never trusts a reply to be smaller */
 var MAX_APS = 16, MAX_AP_SSIDS = 16, MAX_AP_STATIONS = 256, MAX_REMOTE_STATIONS = 1024, MAX_AP_WIRED = 128, MAX_AP_OWN = 64;
+var MAX_AP_MOVES = 64, AP_MOVE_WINDOW_S = 1800, AP_BOUNCE_WINDOW_S = 300, AP_BOUNCE_MIN = 3;
 var AP_ID = /^[0-9a-f]{16}$/;
 /* luci.vantage.pair's rule for the name given at pairing */
 var AP_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
@@ -68,9 +69,10 @@ var PROXY_SUITES = {
 	mihomo: { name: 'Mihomo', page: [ 'admin', 'services', 'mihomo' ] },
 	nikki: { name: 'Nikki', page: [ 'admin', 'services', 'nikki' ] },
 	homeproxy: { name: 'HomeProxy', page: [ 'admin', 'services', 'homeproxy' ] },
-	'sing-box': { name: 'sing-box', page: null }
+	shellcrash: { name: 'ShellCrash', page: null },
+	'sing-box': { name: 'sing-box', page: null, core: true }
 };
-var PROXY_ORDER = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'sing-box' ];
+var PROXY_ORDER = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'shellcrash', 'sing-box' ];
 /* a public key: 32 bytes in base64 */
 var WG_KEY = /^[A-Za-z0-9+/]{43}=$/;
 /* a peer's endpoint as wg prints it, 192.0.2.1:51820 or [2001:db8::1]:51820 */
@@ -102,6 +104,10 @@ var TILE_ICONS = [ 'pulse', 'globe', 'signal', 'port', 'lock', 'cpu', 'memory', 
 /* a LuCI page as its menu path: admin and one to four more steps */
 var TILE_PAGE = /^admin(\/[A-Za-z0-9_-]{1,32}){1,4}$/;
 var TILE_EVERY_MIN = 5, TILE_EVERY_MAX = 300;
+var MAX_UPLINK_ANNOTATIONS = 16;
+var UPLINK_EVERY_MIN = 5, UPLINK_EVERY_MAX = 60, UPLINK_EVERY_DEF = 10;
+var UPLINK_ROLES = [ 'primary', 'overflow', 'standby' ];
+var UPLINK_HEALTH = [ 'ok', 'warn', 'err' ];
 /* |value| below this: a counter of bytes or events, never a float's noise */
 var TILE_NUM_MAX = 1e15;
 /* a text with something to see, after fmt.safeText (whose U+FFFD
@@ -124,8 +130,8 @@ function under(n) { for (var m = VLAN_DEV.exec(n); m; m = VLAN_DEV.exec(n)) n = 
 /* netifd protocols, and kernel device types, of tunnels that ride over
    another line: a full-tunnel VPN is not a second way out. PPTP and L2TP
    are left out: some ISPs give their access through them. */
-var TUNNEL = /^(wireguard|openvpn|openconnect|openfortivpn|vpnc|sstp|gre|gretap|grev6|grev6tap|vti|vtiv6|xfrm|ipip|6in4|6to4|6rd|vxlan|vxlan6)$/;
-var TUNNEL_DEV = /^(wireguard|tun|tap|ipip|ip6tnl|sit|gre|gretap|ip6gre|ip6gretap|vti|vti6|xfrm|vxlan)$/;
+var TUNNEL = /^(wireguard|amneziawg|openvpn|openconnect|openfortivpn|vpnc|sstp|gre|gretap|grev6|grev6tap|vti|vtiv6|xfrm|ipip|6in4|6to4|6rd|vxlan|vxlan6)$/;
+var TUNNEL_DEV = /^(wireguard|amneziawg|tun|tap|ipip|ip6tnl|sit|gre|gretap|ip6gre|ip6gretap|vti|vti6|xfrm|vxlan)$/;
 /* IPv6 carried over the IPv4 line: part of that line, not a way out or a VPN */
 var IPV6_OVER = /^(6in4|6rd|6to4)$/;
 
@@ -928,14 +934,35 @@ return baseclass.extend({
 		return p && p.alone ? { sw: sw.name, num: p.num, key: sw.name + ':' + p.num } : null;
 	},
 
+	/* Per-direction unreliability of a shared WAN + LAN VLAN port (where
+	   minus is non-empty and no dedicated WAN counter is active, #166):
+	   'sw' (software flow offloading leaves offloaded LAN uploads out of
+	   the VLAN's receive counter, so download includes upload while upload
+	   remains reliable), 'hw' (hardware flow offloading bypasses VLAN
+	   counters in both directions), 'unknown' (offload status could not be
+	   checked), or null when reliable. undefined preserves direct unit
+	   fixtures that omit offload. */
+	lineUnreliable: function(offload) {
+		if (offload === undefined || offload === 'none') return null;
+		if (offload === 'sw') return { rx: 'sw', tx: null };
+		if (offload === 'hw') return { rx: 'hw', tx: 'hw' };
+		return { rx: 'unknown', tx: 'unknown' };
+	},
+
 	/* a line's rate from the devices' (rates): its device's, less the
-	   VLANs lineVlans found on it; none while one of them has none */
+	   VLANs lineVlans found on it, checking each direction separately;
+	   null for an unreliable direction, none while a subtracted VLAN has
+	   no rate */
 	lineRate: function(line, rates) {
 		var r = line && rates ? rates[line.statsDev] : null, minus = line ? arr(line.minus) : [];
-		if (!r || !minus.length) return r || null;
+		var bad = line && line.unreliable;
+		if (!r || (!minus.length && !bad)) return r || null;
 		var rx = r.rx, tx = r.tx;
-		if (minus.some(function(n) { var v = rates[n]; if (!v) return true; rx -= v.rx; tx -= v.tx; return false; })) return null;
-		return { rx: Math.max(0, rx), tx: Math.max(0, tx) };
+		if (minus.length && minus.some(function(n) { var v = rates[n]; if (!v) return true; rx -= v.rx; tx -= v.tx; return false; })) return null;
+		return {
+			rx: bad && bad.rx ? null : minus.length ? Math.max(0, rx) : rx,
+			tx: bad && bad.tx ? null : minus.length ? Math.max(0, tx) : tx
+		};
 	},
 
 	/* A router's line to the internet whose address is not its own on
@@ -1276,6 +1303,51 @@ return baseclass.extend({
 		return out;
 	},
 
+	/* Inferred paired-AP association moves from vantage.collector report
+	   (#310). Returns null when the collector does not report a moves array
+	   (older collector or no reply), so the dashboard hides Recent moves. */
+	AP_BOUNCE_MIN: AP_BOUNCE_MIN,
+	collectorMoves: function(reply, aps) {
+		var r = obj(reply);
+		if (!Array.isArray(r.moves)) return null;
+		function unicast(v) {
+			var m = names.normMac(v);
+			return m && !names.isMulticastMac(m) && m !== '00:00:00:00:00:00' ? m : null;
+		}
+		var apById = Object.create(null);
+		arr(aps).forEach(function(a) { if (a && typeof a.id === 'string') apById[a.id] = a; });
+		var list = [], byMac = Object.create(null), recent5m = Object.create(null), gaps = [];
+		r.moves.slice(0, MAX_AP_MOVES).forEach(function(x) {
+			x = obj(x);
+			var mac = unicast(x.mac);
+			var from = typeof x.from === 'string' && own(apById, x.from) ? apById[x.from] : null;
+			var to = typeof x.to === 'string' && own(apById, x.to) && x.to !== x.from ? apById[x.to] : null;
+			var age = finite(x.age) && x.age >= 0 && x.age <= AP_MOVE_WINDOW_S ? Math.round(x.age) : null;
+			if (!mac || !from || !to || age == null) return;
+			list.push({
+				mac: mac,
+				from: from.id, fromName: from.name,
+				to: to.id, toName: to.name,
+				band: AP_BANDS.indexOf(x.band) >= 0 ? x.band : null,
+				age: age
+			});
+		});
+		list.sort(function(a, b) { return a.age - b.age; });
+		list.forEach(function(m) {
+			(byMac[m.mac] || (byMac[m.mac] = [])).push(m);
+			if (m.age <= AP_BOUNCE_WINDOW_S) recent5m[m.mac] = (recent5m[m.mac] || 0) + 1;
+		});
+		arr(r.moveGaps).slice(0, MAX_AP_MOVES).forEach(function(g) {
+			g = obj(g);
+			var age = finite(g.age) && g.age >= 0 && g.age <= AP_MOVE_WINDOW_S ? Math.round(g.age) : null;
+			var dur = finite(g.duration) && g.duration >= 1 && g.duration <= 86400 ? Math.round(g.duration) : null;
+			if (age == null || dur == null) return;
+			gaps.push({ age: age, duration: dur });
+		});
+		gaps.sort(function(a, b) { return a.age - b.age; });
+		return { list: list, byMac: byMac, recent5m: recent5m, gaps: gaps };
+	},
+
 	/* -------------------------------------------------------- WireGuard */
 
 	/* luci.wireguard getWgInstances ({ wg0: { name, listen_port, peers:
@@ -1497,6 +1569,43 @@ return baseclass.extend({
 			title: title, icon: TILE_ICONS.indexOf(reply.icon) >= 0 ? reply.icon : TILE_ICONS[0], state: level(reply.state),
 			note: str(reply.note, 64), every: every, page: page, items: items
 		};
+	},
+
+	/* An uplink provider's answer (vantage.uplink.<id> status, #312) in the
+	   form of contract version 1, or null. Whole answer is rejected without
+	   v: 1, title or uplinks array, with > 16 entries, with any entry whose
+	   interface is not 1-15 netifd characters, or with duplicate interfaces. */
+	uplinkProvider: function(reply) {
+		function str(v, max) {
+			if (typeof v !== 'string') return null;
+			v = fmt.safeText(v.trim(), max);
+			return v && TILE_VISIBLE.test(v) ? v : null;
+		}
+		function share(v) { return finite(v) && v >= 0 && v <= 100 ? v : null; }
+		if (!reply || typeof reply !== 'object' || Array.isArray(reply) || reply.v !== TILE_V) return null;
+		var title = str(reply.title, 32);
+		if (!title || !Array.isArray(reply.uplinks) || reply.uplinks.length > MAX_UPLINK_ANNOTATIONS) return null;
+		var every = finite(reply.every) && reply.every % 1 === 0 && reply.every >= UPLINK_EVERY_MIN && reply.every <= UPLINK_EVERY_MAX
+			? reply.every : UPLINK_EVERY_DEF;
+		var seen = Object.create(null), byIface = Object.create(null), list = [];
+		for (var i = 0; i < reply.uplinks.length; i++) {
+			var u = reply.uplinks[i];
+			if (!u || typeof u !== 'object' || Array.isArray(u) || typeof u.interface !== 'string' ||
+			    !AP_IFNAME.test(u.interface) || seen[u.interface])
+				return null;
+			seen[u.interface] = true;
+			var entry = {
+				interface: u.interface,
+				role: UPLINK_ROLES.indexOf(u.role) >= 0 ? u.role : null,
+				share4: share(u.share4),
+				share6: share(u.share6),
+				health: UPLINK_HEALTH.indexOf(u.health) >= 0 ? u.health : null,
+				note: str(u.note, 64)
+			};
+			byIface[entry.interface] = entry;
+			list.push(entry);
+		}
+		return { title: title, every: every, uplinks: list, byIface: byIface };
 	},
 
 	/* ------------------------------------------------------------ ports */
@@ -1840,9 +1949,17 @@ return baseclass.extend({
 			var ipv4 = arr(i['ipv4-address']).map(function(a) { return a && a.address ? a.address + '/' + a.mask : null; }).filter(Boolean);
 			if (!lans[d] || (!lans[d].ipv4.length && ipv4.length))
 				lans[d] = { name: String(i.interface), ipv4: ipv4 };
+			var dv = obj(devs[d]);
+			if (typeof dv.parent === 'string' && finite(dv.vid) && dv.vid > 0 && dv.vid < 4095) {
+				var vk = dv.parent + '.' + dv.vid;
+				if (!lans[vk] || (!lans[vk].ipv4.length && ipv4.length)) lans[vk] = lans[d];
+			}
 		});
+		function fdbLan(entry) {
+			return entry && entry.bridge ? ((entry.vlan != null && lans[entry.bridge + '.' + entry.vlan]) || lans[entry.bridge] || null) : null;
+		}
 		function fdbInSubnet(entry, mac) {
-			var l = entry && entry.bridge ? ((entry.vlan != null && lans[entry.bridge + '.' + entry.vlan]) || lans[entry.bridge] || null) : null;
+			var l = fdbLan(entry);
 			if (!l || !l.ipv4.length) return false;
 			return arr(hintOf(mac).ipaddrs).some(function(ip) {
 				return typeof ip === 'string' && l.ipv4.some(function(s) {
@@ -1853,8 +1970,10 @@ return baseclass.extend({
 		}
 		/* wired hosts: what the bridges learned on ports that are not
 		   Wi-Fi, once per MAC (the entry heard last, a learned one before
-		   a static one, and on equal age the VLAN holding the host's IPv4
-		   address, #347), stations left out */
+		   a static one; across addressed VLANs of the same trunk port, or
+		   on equal age across ports, the VLAN holding the host's IPv4
+		   address wins over a stray PVID/multicast entry or offloaded FDB
+		   lag, #347), stations left out */
 		var staMacs = Object.create(null), fdb = Object.create(null), wiredMacs = [];
 		everyone.forEach(function(e) { staMacs[e.mac] = true; });
 		arr(raw.fdb).forEach(function(h) {
@@ -1864,8 +1983,17 @@ return baseclass.extend({
 			var cur = { port: h.port, bridge: typeof h.bridge === 'string' ? h.bridge : null, vlan: finite(h.vlan) ? h.vlan : null, seen: seen };
 			if (prev) {
 				if (seen == null && prev.seen != null) return;
-				if (prev.seen != null && prev.seen < seen) return;
-				if (prev.seen === seen && !(fdbInSubnet(cur, mac) && !fdbInSubnet(prev, mac))) return;
+				if (seen != null && prev.seen != null) {
+					var sameTrunk = !!(cur.bridge && cur.bridge === prev.bridge && cur.port === prev.port && cur.vlan !== prev.vlan);
+					var curNet = fdbLan(cur), prevNet = fdbLan(prev);
+					var curIn = fdbInSubnet(cur, mac), prevIn = fdbInSubnet(prev, mac);
+					if (sameTrunk && curNet && curNet.ipv4.length && prevNet && prevNet.ipv4.length && curIn !== prevIn) {
+						if (prevIn) return;
+					} else {
+						if (prev.seen < seen) return;
+						if (prev.seen === seen && !(curIn && !prevIn)) return;
+					}
+				} else if (seen == null && prev.seen == null && !(fdbInSubnet(cur, mac) && !fdbInSubnet(prev, mac))) return;
 			}
 			if (!prev) wiredMacs.push(mac);
 			fdb[mac] = cur;
@@ -2033,7 +2161,30 @@ return baseclass.extend({
 		routeWeights(uplinks, kernel);
 		uplinks.forEach(function(u) {
 			u.minus = self.lineVlans(u, devs, raw.ifaces);
-			u.chip = self.lineChip(u, raw.switches);
+			/* Prefer a counter that measures the WAN alone when the port or
+			   conduit also carries a LAN VLAN (#166). */
+			if (u.minus.length && u.underDev && u.statsDev === u.underDev && raw.offload === 'none' &&
+				bytePair(u.ownStats) && !uplinks.some(function(o) { return o !== u && o.statsDev === u.l3dev; })) {
+				u.statsDev = u.l3dev;
+				u.stats = u.ownStats;
+				u.minus = [];
+			}
+			else if (u.minus.length && !u.underDev && u.dev !== u.statsDev && devs[u.dev] && devs[u.dev].devtype === 'dsa') {
+				var dsaHw = raw.hw && raw.hw.counters && raw.hw.counters[u.dev];
+				if (dsaHw) {
+					u.statsDev = u.dev;
+					u.stats = u.ownStats;
+					u.minus = [];
+					u.chip = { dsa: u.dev, key: 'dsa:' + u.dev };
+				}
+				else if (raw.offload === 'none' && bytePair(u.ownStats) && !uplinks.some(function(o) { return o !== u && o.statsDev === u.dev; })) {
+					u.statsDev = u.dev;
+					u.stats = u.ownStats;
+					u.minus = [];
+				}
+			}
+			if (!u.chip) u.chip = self.lineChip(u, raw.switches);
+			u.unreliable = u.minus.length ? self.lineUnreliable(raw.offload) : null;
 			var sw = self.switchOf(raw.switches, raw.switchState, u.dev) ||
 				self.switchOf(raw.switches, raw.switchState, u.statsDev);
 			if (!sw) return;
@@ -2145,7 +2296,7 @@ return baseclass.extend({
 		   device does not list itself, with the addresses who() gives
 		   it. Left out, an address the hints give one of them and one
 		   entry here would name both. */
-		var aps = this.collectorAps(raw.collector), ownMacs = Object.create(null);
+		var aps = this.collectorAps(raw.collector), apMoves = this.collectorMoves(raw.collector, aps), ownMacs = Object.create(null);
 		Object.keys(devs).forEach(function(n) { var m = names.normMac(obj(devs[n]).macaddr); if (m) ownMacs[m] = true; });
 		ssids.forEach(function(s) { var m = names.normMac(s.bssid); if (m) ownMacs[m] = true; });
 		/* Their addresses are this device's host hints on its own networks:
@@ -2495,6 +2646,10 @@ return baseclass.extend({
 			if (c.legacyOnRadio) c.ap.radioGen = n.radioGen;
 			clients.push(c);
 		});
+		clients.forEach(function(c) {
+			c.apMoves = apMoves ? (apMoves.byMac[c.mac] || []) : [];
+			c.apMoveCount5m = apMoves ? (apMoves.recent5m[c.mac] || 0) : 0;
+		});
 		/* wired hosts: the first access point to list one has it; another
 		   that lists it, or lists a station as its wired host, stays named
 		   too, unless this device hears the MAC elsewhere */
@@ -2650,6 +2805,7 @@ return baseclass.extend({
 			/* the main line first, then up to MAX_LINES others to the
 			   internet; networks leaves out only these */
 			uplinks: uplinks,
+			offload: raw.offload === 'none' || raw.offload === 'sw' || raw.offload === 'hw' ? raw.offload : null,
 			networks: this.networks(raw.ifaces, uplinks),
 			/* every network with the device's addresses on it, the lines' too (#213) */
 			addrNets: this.addrNets(raw.ifaces),
@@ -2667,22 +2823,29 @@ return baseclass.extend({
 			ports: this.ports(devs, raw.switches, raw.switchState, wlNames, wired, uplinks),
 			/* the paired access points (collectorAps), [] without any */
 			accessPoints: aps,
+			apMoves: apMoves,
 			apHosts: apHosts,
 			/* known proxy suites from luci.vantage proxies (#7) */
 			proxies: this.proxies(raw.proxies)
 		};
 	},
 
-	/* known proxy suites from luci.vantage proxies (#7) */
+	/* known proxy suites from luci.vantage proxies (#7, #388): standalone
+	   core packages without a LuCI suite (sing-box, pulled in as a binary
+	   dependency by HomeProxy and PassWall) are listed only while their own
+	   procd service is running, and an idle mihomo service is omitted
+	   beside nikki */
 	proxies: function(reply) {
 		var list = reply && Array.isArray(reply.suites) ? reply.suites : [];
 		var byId = Object.create(null);
 		list.forEach(function(s) {
 			if (!s || typeof s !== 'object' || typeof s.id !== 'string') return;
 			if (!own(PROXY_SUITES, s.id) || byId[s.id]) return;
-			var meta = PROXY_SUITES[s.id];
-			byId[s.id] = { id: s.id, name: meta.name, running: s.running === true, page: meta.page };
+			var meta = PROXY_SUITES[s.id], running = s.running === true;
+			if (meta.core && !running) return;
+			byId[s.id] = { id: s.id, name: meta.name, running: running, page: meta.page };
 		});
+		if (byId.nikki && byId.mihomo && !byId.mihomo.running) delete byId.mihomo;
 		return PROXY_ORDER.filter(function(id) { return !!byId[id]; }).map(function(id) { return byId[id]; });
 	},
 

@@ -995,8 +995,14 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-link-up { font-size: var(--vt-fs-sm); }
 .vt-app .vt-link-up b { font-size: var(--vt-fs-base); font-weight: var(--vt-fw-semibold); color: var(--vt-text-2); }
 .vt-app .vt-link-up .vt-ico { color: var(--vt-text-3); }
+.vt-app .vt-link-rate.vt-link-na { max-width: 100%; min-width: 0; }
+.vt-app .vt-link-rate.vt-link-na b { font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-medium); color: var(--vt-text-3); overflow: hidden; text-overflow: ellipsis; }
+.vt-app .vt-link-rate.vt-link-na .vt-ico { color: var(--vt-text-3); }
 .vt-app .vt-link-meta { font-size: var(--vt-fs-micro); color: var(--vt-text-3); font-family: var(--vt-mono); white-space: nowrap; margin-top: .125rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 	padding: 0 .375rem; border-radius: .375rem; background: var(--vt-surface); }
+.vt-app .vt-link-note { font-size: var(--vt-fs-micro); color: var(--vt-text-3); white-space: nowrap; margin-top: 1px; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+	padding: 0 .375rem; border-radius: .375rem; background: var(--vt-surface); }
+.vt-app .vt-link-note[hidden] { display: none; }
 /* a full-tunnel VPN over the main line: its wire drawn as a pipe in its
    own colour around the traffic, the tunnel named under the line's rates */
 .vt-app .vt-wire-tunnel { stroke-width: 9; stroke-linecap: round; stroke: color-mix(in oklab, var(--vt-tunnel) 24%, transparent); }
@@ -1031,6 +1037,14 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-link-proxy-state { flex: none; color: var(--vt-text-3); }
 .vt-app .vt-dproxy { display: flex; flex-wrap: wrap; align-items: baseline; gap: .375rem; }
 .vt-app .vt-dproxy .vt-btn { height: auto; min-height: 0; padding: 0; border: 0; background: transparent; color: var(--vt-accent-text); font-weight: var(--vt-fw-semibold); }
+/* Uplink load-balancer provider line on WAN cards and in the uplink drawer (#312) */
+.vt-app .vt-up-prov, .vt-app .vt-up-prov-line { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; }
+.vt-app .vt-up-prov { margin-top: .125rem; color: var(--vt-text-2); font-weight: var(--vt-fw-medium); }
+.vt-app .vt-up-prov[hidden], .vt-app .vt-up-prov-dot[hidden] { display: none; }
+.vt-app .vt-up-prov-dot { flex: none; width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--vt-text-3); }
+.vt-app .vt-up-prov-ok { background: var(--vt-ok); }
+.vt-app .vt-up-prov-warn { background: var(--vt-warn); }
+.vt-app .vt-up-prov-err { background: var(--vt-err); }
 .vt-app .vt-dproxy .vt-btn:hover { text-decoration: underline; background: transparent; }
 
 /* more than one line to the internet (failover, mwan3): the main line,
@@ -1930,6 +1944,17 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-rename-slot:empty { display: none; }
 .vt-app .vt-banner { display: flex; align-items: center; gap: .5rem; padding: .5rem .625rem; border-radius: var(--vt-r-sm); font-size: var(--vt-fs-sm); }
 .vt-app .vt-banner-muted { background: var(--vt-surface-3); color: var(--vt-text-2); }
+.vt-app .vt-banner-warn { background: var(--vt-warn-soft); color: var(--vt-warn-text); border: 1px solid color-mix(in oklab, var(--vt-warn) 35%, transparent); }
+.vt-app .vt-dmoves { display: flex; flex-direction: column; gap: .375rem; }
+.vt-app .vt-dmoves .vt-dsec-title { margin: 0; }
+.vt-app .vt-dmove-note, .vt-app .vt-dmove-empty { margin: 0; font-size: var(--vt-fs-sm); line-height: 1.4; }
+.vt-app .vt-dmove-note { color: var(--vt-text-3); font-size: var(--vt-fs-micro); }
+.vt-app .vt-dmove-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.vt-app .vt-dmove-row { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; padding: .4375rem 0; border-bottom: 1px solid var(--vt-line); font-size: var(--vt-fs-base); }
+.vt-app .vt-dmove-row:last-child { border-bottom: 0; }
+.vt-app .vt-dmove-path { flex: 1 1 9rem; min-width: 0; font-weight: var(--vt-fw-medium); overflow-wrap: anywhere; }
+.vt-app .vt-dmove-gap .vt-dmove-path { font-weight: var(--vt-fw-regular); font-size: var(--vt-fs-sm); }
+.vt-app .vt-dmove-age { margin-left: auto; color: var(--vt-text-3); font-size: var(--vt-fs-micro); white-space: nowrap; }
 
 .vt-app .vt-expcard {
 	display: flex; gap: .875rem; align-items: center; padding: .875rem; border-radius: var(--vt-r);

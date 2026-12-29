@@ -65,17 +65,18 @@ var FLEX = { chart: true, radios: true };
 /* how far a column's last tile stretches to end level with the page */
 var SNAP = 48;
 
-/* [ id, column, width ]; the WireGuard tile last: under Clients on a
-   wide screen, beside the right-hand column; the UPnP tile under it,
-   as wide (beside it on a mid screen); then the Ports tile, as wide as
-   Clients there, the full width anywhere else: its cells wrap */
+/* [ id, column, width ]; the WireGuard tile under Clients on a wide
+   screen, as wide as Clients (three columns, beside the right-hand
+   column); the UPnP tile under it, as wide (beside it on a mid screen);
+   then the Ports tile, as wide as Clients there, the full width anywhere
+   else: its cells wrap */
 var DEFAULTS = {
-	wide: [ [ 'hero', 0, 4 ], [ 'chart', 0, 2 ], [ 'radios', 2, 2 ], [ 'clients', 0, 3 ], [ 'sys', 3, 1 ], [ 'talk', 3, 1 ], [ 'ssids', 3, 1 ], [ 'wg', 0, 2 ], [ 'upnp', 0, 2 ], [ 'ports', 0, 3 ] ],
+	wide: [ [ 'hero', 0, 4 ], [ 'chart', 0, 2 ], [ 'radios', 2, 2 ], [ 'clients', 0, 3 ], [ 'sys', 3, 1 ], [ 'talk', 3, 1 ], [ 'ssids', 3, 1 ], [ 'wg', 0, 3 ], [ 'upnp', 0, 3 ], [ 'ports', 0, 3 ] ],
 	mid: [ [ 'hero', 0, 2 ], [ 'radios', 0, 2 ], [ 'clients', 0, 2 ], [ 'chart', 0, 2 ], [ 'sys', 0, 1 ], [ 'talk', 1, 1 ], [ 'ssids', 1, 1 ], [ 'wg', 0, 1 ], [ 'upnp', 1, 1 ], [ 'ports', 0, 2 ] ],
 	narrow: [ [ 'clients', 0, 1 ], [ 'talk', 0, 1 ], [ 'radios', 0, 1 ], [ 'hero', 0, 1 ], [ 'ssids', 0, 1 ], [ 'chart', 0, 1 ], [ 'sys', 0, 1 ], [ 'wg', 0, 1 ], [ 'upnp', 0, 1 ], [ 'ports', 0, 1 ] ]
 };
 var DEFAULTS_WIRED = {
-	wide: [ [ 'hero', 0, 4 ], [ 'chart', 0, 3 ], [ 'sys', 3, 1 ], [ 'clients', 0, 3 ], [ 'talk', 3, 1 ], [ 'wg', 0, 2 ], [ 'upnp', 0, 2 ], [ 'ports', 0, 4 ] ],
+	wide: [ [ 'hero', 0, 4 ], [ 'chart', 0, 3 ], [ 'sys', 3, 1 ], [ 'clients', 0, 3 ], [ 'talk', 3, 1 ], [ 'wg', 0, 3 ], [ 'upnp', 0, 3 ], [ 'ports', 0, 4 ] ],
 	mid: [ [ 'hero', 0, 2 ], [ 'chart', 0, 2 ], [ 'clients', 0, 2 ], [ 'talk', 0, 1 ], [ 'sys', 1, 1 ], [ 'wg', 0, 2 ], [ 'upnp', 0, 2 ], [ 'ports', 0, 2 ] ],
 	narrow: [ [ 'hero', 0, 1 ], [ 'clients', 0, 1 ], [ 'talk', 0, 1 ], [ 'chart', 0, 1 ], [ 'sys', 0, 1 ], [ 'wg', 0, 1 ], [ 'upnp', 0, 1 ], [ 'ports', 0, 1 ] ]
 };

@@ -23,13 +23,15 @@ return baseclass.extend({
 	/* Stored series (sessionStorage) are untrusted: keep arrays of exactly
 	   `width` finite numbers with values >= 0 (except t), strictly
 	   increasing t, nothing after notAfter, at most maxLen (newest). */
-	/* maxValue (optional): larger values are dropped as well */
-	valid: function(arr, width, maxLen, notAfter, maxValue) {
+	/* maxValue (optional): larger values are dropped as well; allowNull:
+	   null value columns (unreliable direction or source-change break) */
+	valid: function(arr, width, maxLen, notAfter, maxValue, allowNull) {
 		if (!Array.isArray(arr)) return [];
 		var out = [], lastT = -Infinity;
 		for (var i = 0; i < arr.length; i++) {
 			var p = arr[i], ok = Array.isArray(p) && p.length === width;
-			for (var j = 0; ok && j < width; j++) ok = finite(p[j]) && (j === 0 || (p[j] >= 0 && !(maxValue != null && p[j] > maxValue)));
+			for (var j = 0; ok && j < width; j++)
+				ok = (j > 0 && allowNull === true && p[j] === null) || (finite(p[j]) && (j === 0 || (p[j] >= 0 && !(maxValue != null && p[j] > maxValue))));
 			if (!ok || p[0] <= lastT || (notAfter != null && p[0] > notAfter)) continue;
 			out.push(p.slice());
 			lastT = p[0];
@@ -193,11 +195,13 @@ return baseclass.extend({
 	},
 
 	/* Stretches of [t0, t1] without samples (the page was hidden, polls
-	   failed), as [ x0, x1 ] fractions of the width */
+	   failed, or every direction was unavailable), as [ x0, x1 ] fractions
+	   of the width. Break-only markers (all values non-finite) do not count
+	   as a sample. */
 	gaps: function(series, t0, t1, maxGap) {
 		var out = [], span = (t1 - t0) || 1, prev = null;
 		(series || []).forEach(function(p) {
-			if (!Array.isArray(p) || !finite(p[0])) return;
+			if (!Array.isArray(p) || !finite(p[0]) || (p.length > 1 && !p.slice(1).some(finite))) return;
 			if (prev != null && p[0] - prev > maxGap && p[0] > t0)
 				out.push([ Math.max(0, (prev - t0) / span), Math.min(1, (p[0] - t0) / span) ]);
 			prev = p[0];

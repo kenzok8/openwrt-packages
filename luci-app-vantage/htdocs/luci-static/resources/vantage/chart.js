@@ -24,6 +24,10 @@ var rateUnit = kit.rateUnit;
 var bitsLabel = kit.bitsLabel;
 var spanAgo = kit.spanAgo;
 var spanShort = kit.spanShort;
+var rateFinite = kit.rateFinite;
+var lineBad = kit.lineBad;
+var explainUnreliable = kit.explainUnreliable;
+var shortUnreliable = kit.shortUnreliable;
 
 var METHODS = {
 	/* ------------------------------------------------------------ chart */
@@ -70,14 +74,26 @@ var METHODS = {
 	   download, a radio sends it. */
 	chartSeries: function() {
 		var m = this.m, st = this.st || {};
-		var list = [ { key: m.uplink ? lineKey(m.uplink) : 'uplink', label: m.uplink ? _('Uplink %s').format(m.uplink.dev) : _('Uplink', 'vantage'),
-			dn: 1, up: 2, live: !!st.uplinkRate } ];
-		this.extraLines().forEach(function(x) {
-			var key = lineKey(x);
-			list.push({ key: key, label: _('Uplink %s').format(x.dev), dn: 1, up: 2, live: !!(st.extraRates && st.extraRates[key]) });
-		});
+		function upRow(line, main) {
+			var key = line ? lineKey(line) : 'uplink';
+			var r = line ? (main ? st.uplinkRate : st.extraRates && st.extraRates[key]) : null;
+			var bad = lineBad(line, st, main), badDn = (bad && bad.rx) || null, badUp = (bad && bad.tx) || null;
+			var liveDn = !badDn && !!(r && rateFinite(r.rx)), liveUp = !badUp && !!(r && rateFinite(r.tx));
+			return {
+				key: key,
+				label: line ? _('Uplink %s').format(line.dev) : _('Uplink', 'vantage'),
+				dn: 1, up: 2,
+				live: liveDn || liveUp,
+				liveDn: liveDn, liveUp: liveUp,
+				badDn: badDn, badUp: badUp
+			};
+		}
+		var list = [ upRow(m.uplink, true) ];
+		this.extraLines().forEach(function(x) { list.push(upRow(x, false)); });
 		m.radios.forEach(function(r) {
-			list.push({ key: r.id, label: _('%s radio').format(r.bandLabel), dn: 2, up: 1, live: !!(st.radioRates && st.radioRates[r.id]) });
+			var live = !!(st.radioRates && st.radioRates[r.id]);
+			list.push({ key: r.id, label: _('%s radio').format(r.bandLabel), dn: 2, up: 1,
+				live: live, liveDn: live, liveUp: live, badDn: null, badUp: null });
 		});
 		return list;
 	},
@@ -107,7 +123,7 @@ var METHODS = {
 		   until the plot itself is shown, keeping the data in history. */
 		if (this.chartFolded) {
 			this.chartDue = true;
-			subtitle(list.some(function(s) { return series.stats(net[s.key], s.dn, dm.t0).n >= 2; }) ? 2 : 0);
+			subtitle(list.some(function(s) { return Math.max(series.stats(net[s.key], s.dn, dm.t0).n, series.stats(net[s.key], s.up, dm.t0).n) >= 2; }) ? 2 : 0);
 			return;
 		}
 		this.chartDue = false;
@@ -118,12 +134,15 @@ var METHODS = {
 
 		dom.content(el.chartRows, list.map(function(s) {
 			var d = (net[s.key] || []).filter(function(p) { return p[0] >= dm.t0 - step; });
-			var sd = series.stats(d, s.dn, dm.t0), su = series.stats(d, s.up, dm.t0);
-			/* A recent point can predate a counter reset. Keep it on the
-			   curve and out of the live readout until a rate returns. */
-			var last = d.length ? d[d.length - 1] : null, fresh = !!(s.live && last && now - last[0] < 3 * step);
+			var sd = series.stats(d, s.dn, dm.t0), su = series.stats(d, s.up, dm.t0), sn = Math.max(sd.n, su.n);
+			/* A recent point can predate a counter reset or source change.
+			   Keep it on the curve and out of the live readout/markers. */
+			var last = d.length ? d[d.length - 1] : null, near = !!(last && now - last[0] < 3 * step);
+			var freshDn = !!(near && s.liveDn && rateFinite(last[s.dn]));
+			var freshUp = !!(near && s.liveUp && rateFinite(last[s.up]));
+			var bothBad = !!(s.badDn && s.badUp);
 			var g = series.chartGeom(style, sd.peak, su.peak, rateUnit()), pk = fmt.rateParts(sd.peak, su.peak);
-			samples = Math.max(samples, sd.n);
+			samples = Math.max(samples, sn);
 
 			var svg = svgRoot('vt-mult-svg', '0 0 ' + W + ' ' + H);
 			svg.setAttribute('preserveAspectRatio', 'none');
@@ -144,9 +163,9 @@ var METHODS = {
 			});
 			svg.appendChild(svgPath(g.axis.map(function(f) { return 'M0 ' + yAt(f) + 'H' + W; }).join(''), 'vt-chart-mid'));
 
-			function tailDot(segs, cls) {
+			function tailDot(segs, cls, on) {
 				var tail = segs.length ? segs[segs.length - 1] : null, pt = tail && tail[tail.length - 1];
-				return pt && fresh ? pos(E('span', { 'class': 'vt-sk-dot' + cls }), pt[0] / W * 100, pt[1] / H * 100) : '';
+				return pt && on ? pos(E('span', { 'class': 'vt-sk-dot' + cls }), pt[0] / W * 100, pt[1] / H * 100) : '';
 			}
 			function scaleLabel(l) {
 				var lab = E('span', { 'class': 'vt-mult-max vt-tn' + (l.below ? ' vt-mult-max-below' : '') },
@@ -166,23 +185,23 @@ var METHODS = {
 			return E('div', { 'class': 'vt-mult' }, [
 				E('div', { 'class': 'vt-mult-head' }, [
 					E('span', { 'class': 'vt-mult-name' }, [ s.label ]),
-					E('span', { 'class': 'vt-mult-now', 'title': _('Download', 'vantage') }, [ dirKey('dn'),
-						E('b', { 'class': 'vt-tn' }, [ dirArrow('dn'), ' ', fresh && sd.now != null ? fmt.bits(last[s.dn]) : fmt.DASH ]) ]),
-					E('span', { 'class': 'vt-mult-now vt-mult-now-up', 'title': _('Upload', 'vantage') }, [ dirKey('up'),
-						E('b', { 'class': 'vt-tn' }, [ dirArrow('up'), ' ', fresh && su.now != null ? fmt.bits(last[s.up]) : fmt.DASH ]) ]),
-					E('span', { 'class': 'vt-mult-stats vt-tn' }, sd.n > 1 ? [
+					E('span', { 'class': 'vt-mult-now', 'title': s.badDn ? _('Download', 'vantage') + ' · ' + explainUnreliable(s.badDn) : _('Download', 'vantage') }, [ dirKey('dn'),
+						E('b', { 'class': 'vt-tn' }, [ dirArrow('dn'), ' ', s.badDn ? _('Unavailable') : freshDn ? fmt.bits(last[s.dn]) : fmt.DASH ]) ]),
+					E('span', { 'class': 'vt-mult-now vt-mult-now-up', 'title': s.badUp ? _('Upload', 'vantage') + ' · ' + explainUnreliable(s.badUp) : _('Upload', 'vantage') }, [ dirKey('up'),
+						E('b', { 'class': 'vt-tn' }, [ dirArrow('up'), ' ', s.badUp ? _('Unavailable') : freshUp ? fmt.bits(last[s.up]) : fmt.DASH ]) ]),
+					E('span', { 'class': 'vt-mult-stats vt-tn' }, sn > 1 ? [
 						/* each direction its own item, so they wrap in the narrow readout column */
 						/* the shared unit on both, so a wrapped line keeps its own */
 						E('span', {}, [ _('peak', 'vantage'), ' ', E('b', {}, [ dirArrow('dn'), ' ' + pk.dn ]), pk.unit ? ' ' + pk.unit : '' ]),
 						E('span', {}, [ E('b', {}, [ dirArrow('up'), ' ' + pk.up ]), pk.unit ? ' ' + pk.unit : '' ])
-					] : [ E('span', {}, [ _('measuring…') ]) ])
+					] : [ E('span', { 'title': bothBad ? explainUnreliable(s.badDn) : null }, [ bothBad ? shortUnreliable(s.badDn) : _('measuring…') ]) ])
 				]),
 				E('div', { 'class': 'vt-mult-plot vt-chart-' + style }, [
 					svg
-				].concat(sd.n ? g.labels.map(scaleLabel) : [], series.gaps(d, dm.t0, dm.t1, gapMs()).map(gapBand), [
-					sd.n < 2 ? E('span', { 'class': 'vt-sk-note' }, [ _('collecting…') ]) : '',
-					tailDot(segD, ''),
-					tailDot(segU, ' vt-dir-up'),
+				].concat(sn ? g.labels.map(scaleLabel) : [], series.gaps(d, dm.t0, dm.t1, gapMs()).map(gapBand), [
+					sn < 2 ? E('span', { 'class': 'vt-sk-note' }, [ bothBad ? shortUnreliable(s.badDn) : _('collecting…') ]) : '',
+					tailDot(segD, '', freshDn),
+					tailDot(segU, ' vt-dir-up', freshUp),
 					dotD, dotU
 				]))
 			]);
@@ -249,7 +268,10 @@ var METHODS = {
 	/* the longest series gives the sample times the crosshair snaps to */
 	chartRef: function() {
 		var ref = [];
-		(this.chartMeta ? this.chartMeta.rows : []).forEach(function(r) { if (r.d.length > ref.length) ref = r.d; });
+		(this.chartMeta ? this.chartMeta.rows : []).forEach(function(r) {
+			var pts = r.d.filter(function(p) { return rateFinite(p[1]) || rateFinite(p[2]); });
+			if (pts.length > ref.length) ref = pts;
+		});
 		return ref;
 	},
 
@@ -297,12 +319,13 @@ var METHODS = {
 		var said = [];
 		meta.rows.forEach(function(r, k) {
 			var j = series.nearest(r.d, tp), p = (j >= 0 && Math.abs(r.d[j][0] - tp) < step) ? r.d[j] : null;
-			var vd = p ? p[r.s.dn] : null, vu = p ? p[r.s.up] : null;
+			var vd = p && rateFinite(p[r.s.dn]) ? p[r.s.dn] : null, vu = p && rateFinite(p[r.s.up]) ? p[r.s.up] : null;
 			r.dotD.hidden = vd == null;
 			r.dotU.hidden = vu == null;
 			if (vd != null) pos(r.dotD, x, r.g.dn.frac(vd) * 100);
 			if (vu != null) pos(r.dotU, x, r.g.up.frac(vu) * 100);
-			var bd = vd == null ? fmt.DASH : fmt.bits(vd), bu = vu == null ? fmt.DASH : fmt.bits(vu);
+			var bd = vd != null ? fmt.bits(vd) : r.s.badDn ? _('Unavailable') : fmt.DASH;
+			var bu = vu != null ? fmt.bits(vu) : r.s.badUp ? _('Unavailable') : fmt.DASH;
 			if (at.t != null) said.push(r.s.label + ': ↓ ' + bd + ' ↑ ' + bu);
 			txt(tip.rows[k].label, r.s.label);
 			txt(tip.rows[k].dn, bd);

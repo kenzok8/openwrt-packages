@@ -58,8 +58,14 @@ var tileHead = kit.tileHead;
 var lineAddr = kit.lineAddr;
 var lanAddr = kit.lanAddr;
 var otherAddrs = kit.otherAddrs;
+var lineKey = kit.lineKey;
 var shortBits = kit.shortBits;
 var sumRates = kit.sumRates;
+var rateFinite = kit.rateFinite;
+var rateSum = kit.rateSum;
+var lineBad = kit.lineBad;
+var explainUnreliable = kit.explainUnreliable;
+var shortUnreliable = kit.shortUnreliable;
 var switchNote = kit.switchNote;
 var unitPx = kit.unitPx;
 var reducedMotion = kit.reducedMotion;
@@ -76,22 +82,45 @@ function linkLabel(line, extra) {
 	line.dnVal = E('b'); line.dnUnit = E('small');
 	line.upVal = E('b'); line.upUnit = E('small');
 	line.linkMeta = E('span', { 'class': 'vt-link-meta' });
+	line.linkNote = E('span', { 'class': 'vt-link-note', 'hidden': '' });
+	line.dnEl = E('span', { 'class': 'vt-link-rate vt-link-down' }, [ icon('down'), line.dnVal, line.dnUnit ]);
+	line.upEl = E('span', { 'class': 'vt-link-rate vt-link-up' }, [ icon('up'), line.upVal, line.upUnit ]);
 	var below = [
-		E('span', { 'class': 'vt-link-rate vt-link-up' }, [ icon('up'), line.upVal, line.upUnit ]),
-		line.linkMeta
+		line.upEl,
+		line.linkMeta,
+		line.linkNote
 	].concat(extra || []);
 	return E('div', { 'class': 'vt-link-label' }, [
-		E('span', { 'class': 'vt-link-rate vt-link-down' }, [ icon('down'), line.dnVal, line.dnUnit ]),
+		line.dnEl,
 		E('span', { 'class': 'vt-link-below' }, below)
 	]);
 }
 
-function paintLinkLabel(label, line, rate) {
-	var down = rate ? fmt.bitsParts(rate.rx) : null, up = rate ? fmt.bitsParts(rate.tx) : null;
-	txt(label.dnVal, down ? down.v : fmt.DASH);
+function paintLinkLabel(label, line, rate, bad) {
+	var badRx = bad && bad.rx, badTx = bad && bad.tx;
+	var down = !badRx && rate && rateFinite(rate.rx) ? fmt.bitsParts(rate.rx) : null;
+	var up = !badTx && rate && rateFinite(rate.tx) ? fmt.bitsParts(rate.tx) : null;
+	txt(label.dnVal, badRx ? _('Unavailable') : down ? down.v : fmt.DASH);
 	txt(label.dnUnit, down ? down.u : '');
-	txt(label.upVal, up ? up.v : fmt.DASH);
+	if (label.dnEl) {
+		setClass(label.dnEl, 'vt-link-rate vt-link-down' + (badRx ? ' vt-link-na' : ''));
+		if (badRx) setTitle(label.dnEl, _('Download', 'vantage') + ' · ' + explainUnreliable(badRx));
+		else if (label.dnEl.getAttribute('title') != null) label.dnEl.removeAttribute('title');
+	}
+	txt(label.upVal, badTx ? _('Unavailable') : up ? up.v : fmt.DASH);
 	txt(label.upUnit, up ? up.u : '');
+	if (label.upEl) {
+		setClass(label.upEl, 'vt-link-rate vt-link-up' + (badTx ? ' vt-link-na' : ''));
+		if (badTx) setTitle(label.upEl, _('Upload', 'vantage') + ' · ' + explainUnreliable(badTx));
+		else if (label.upEl.getAttribute('title') != null) label.upEl.removeAttribute('title');
+	}
+	var reason = badRx || badTx || null;
+	if (label.linkNote) {
+		if (label.linkNote.hidden !== !reason) label.linkNote.hidden = !reason;
+		txt(label.linkNote, reason ? shortUnreliable(reason) : '');
+		if (reason) setTitle(label.linkNote, explainUnreliable(reason));
+		else if (label.linkNote.getAttribute('title') != null) label.linkNote.removeAttribute('title');
+	}
 	var link = line && (line.portLink || line), speed = link && link.speed, tag = '';
 	if (speed) {
 		tag = speed.mbps >= 1000 ? (speed.mbps / 1000) + 'G' : speed.mbps + 'M';
@@ -152,6 +181,44 @@ var METHODS = {
 	   address: what it reports never makes it the gateway) */
 	aps: function() {
 		return (this.m && this.m.accessPoints) || [];
+	},
+
+	/* Uplink load-balancer annotation line on a WAN card (#312): dot, role
+	   and share, while keeping the kernel's IPv4 weight tag intact. */
+	paintUplinkProv: function(slot, up, prov) {
+		if (!slot || !slot.el) return;
+		var ann = prov && up && prov.byIface ? prov.byIface[up.iface] : null;
+		function pct(v) { return fmt.pct(v, v % 1 ? 1 : 0); }
+		var role = !ann ? null : ann.role === 'primary' ? _('Primary', 'vantage')
+			: ann.role === 'overflow' ? _('Overflow', 'vantage')
+			: ann.role === 'standby' ? _('Standby', 'vantage') : null;
+		var share = !ann ? null
+			: ann.share4 != null && ann.share6 != null
+				? (ann.share4 === ann.share6 ? pct(ann.share4) : _('%s IPv4').format(pct(ann.share4)))
+			: ann.share4 != null ? pct(ann.share4)
+			: ann.share6 != null ? _('%s IPv6').format(pct(ann.share6)) : null;
+		var line = [ role, share ].filter(Boolean).join(' · ');
+		if (ann && !line && ann.health) {
+			line = ann.health === 'ok' ? _('Healthy', 'vantage')
+				: ann.health === 'warn' ? _('Degraded', 'vantage') : _('Failed', 'vantage');
+		}
+		if (!line) {
+			if (!slot.el.hidden) slot.el.hidden = true;
+			txt(slot.text, '');
+			if (slot.el.getAttribute && slot.el.getAttribute('title') != null) slot.el.removeAttribute('title');
+			return;
+		}
+		if (slot.el.hidden) slot.el.hidden = false;
+		if (slot.dot.hidden !== !ann.health) slot.dot.hidden = !ann.health;
+		setClass(slot.dot, 'vt-up-prov-dot' + (ann.health ? ' vt-up-prov-' + ann.health : ''));
+		txt(slot.text, line);
+		var source = _('%s (%s)').format(_(prov.title), prov.id);
+		var full = ann.share4 != null && ann.share6 != null
+			? (ann.share4 === ann.share6 ? _('%s of new connections').format(pct(ann.share4))
+				: _('%s of new IPv4 connections · %s of new IPv6 connections').format(pct(ann.share4), pct(ann.share6)))
+			: ann.share4 != null ? _('%s of new connections').format(pct(ann.share4))
+			: ann.share6 != null ? _('%s of new IPv6 connections').format(pct(ann.share6)) : null;
+		setTitle(slot.el, full ? _('%s, reported by %s').format(full, source) : _('Reported by %s').format(source));
 	},
 
 	/* an access point's stations and wired hosts, in a few words */
@@ -339,22 +406,27 @@ var METHODS = {
 		/* more than one line to the internet: each by its interface, the
 		   main one (the default route the kernel takes) marked */
 		var extra = this.extraLines();
+		function provSlot() {
+			var dot = span('vt-up-prov-dot'), text = E('span');
+			return { dot: dot, text: text, el: E('span', { 'class': 'vt-node-sub vt-up-prov', 'hidden': '' }, [ dot, text ]) };
+		}
 		h.gwKicker = span(extra.length ? 'vt-node-name' : 'vt-node-kicker'); h.gwTitle = span('vt-node-title vt-sens'); h.gwSub = span('vt-node-sub');
+		h.gwProv = provSlot();
 		h.gwTag = extra.length ? E('span', { 'class': 'vt-node-tag' }, [ _('default route') ]) : null;
 		/* data-vt-tip: its tooltip names the gateway (kit.applyPrivate) */
 		h.gw = E('button', { 'type': 'button', 'class': 'vt-node vt-node-gw', 'data-vt-tip': 'sens', 'click': function() { self.openDrawer('uplink', ''); } }, [
 			E('span', { 'class': 'vt-node-ico' }, [ icon('globe') ]),
 			E('span', { 'class': 'vt-node-body' }, [
 				h.gwTag ? E('span', { 'class': 'vt-node-kicker vt-node-kicker-tag' }, [ h.gwKicker, h.gwTag ]) : h.gwKicker,
-				h.gwTitle, h.gwSub
+				h.gwTitle, h.gwSub, h.gwProv.el
 			])
 		]);
 		h.lines = extra.map(function(x) {
-			var ln = { id: x.iface, kicker: span('vt-node-name'), title: span('vt-node-title vt-sens') };
+			var ln = { id: x.iface, kicker: span('vt-node-name'), title: span('vt-node-title vt-sens'), prov: provSlot() };
 			ln.weight = E('span', { 'class': 'vt-node-tag', 'hidden': '' });
 			ln.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-gw vt-node-line', 'data-vt-tip': 'sens', 'click': function() { self.openDrawer('uplink', ln.id); } }, [
 				E('span', { 'class': 'vt-node-ico' }, [ icon('globe') ]),
-				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-kicker vt-node-kicker-tag' }, [ ln.kicker, ln.weight ]), ln.title ])
+				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-kicker vt-node-kicker-tag' }, [ ln.kicker, ln.weight ]), ln.title, ln.prov.el ])
 			]);
 			ln.link = linkLabel(ln);
 			return ln;
@@ -577,7 +649,7 @@ var METHODS = {
 		if (own && up.gateway) setTitle(h.gw, _('Gateway %s').format(up.gateway));
 		else if (h.gw.getAttribute('title') != null) h.gw.removeAttribute('title');
 
-		paintLinkLabel(h, up, upR);
+		paintLinkLabel(h, up, upR, lineBad(up, st, true));
 		var tun = up && up.tunnel, tunR = tun ? st.devRates[tun.dev] : null;
 		if (h.tunnel.hidden !== !tun) h.tunnel.hidden = !tun;
 		txt(h.tunName, tun ? tun.iface : '');
@@ -586,6 +658,7 @@ var METHODS = {
 			(tunR ? ' · ↓ ' + fmt.bits(tunR.rx) + ' · ↑ ' + fmt.bits(tunR.tx) : '') : '');
 		if (h.gwTag) txt(h.gwTag, tun ? _('default route via %s').format(tun.iface) :
 			up && up.routeWeight ? _('IPv4 weight %d').format(up.routeWeight) : _('default route'));
+		this.paintUplinkProv(h.gwProv, up, m.uplinkProvider);
 		this.paintProxies(h, m.proxies || []);
 
 		txt(h.apKicker, m.wired ? _('This device') : _('This access point'));
@@ -596,14 +669,16 @@ var METHODS = {
 		txt(h.apAddr, here || fmt.DASH);
 		this.paintOwnAddrs(h, otherAddrs(m.addrNets, [ here, own ].concat(this.extraLines().map(lineAddr))));
 		txt(h.apUp, d.uptime != null ? _('up %s').format(fmt.duration(d.uptime)) : '');
-		h.upActive = !!(upR && upR.rx + upR.tx > 50e3);
-		h.upRate = upR ? upR.rx + upR.tx : 0;
-		if (this.backdrop) { this.backdrop.update({ down: upR ? upR.rx : null, up: upR ? upR.tx : null, origin: h.ap }); this.kickMotion(); }
+		var upTotal = rateSum(upR);
+		h.upActive = upTotal > 50e3;
+		h.upRate = upTotal;
+		if (this.backdrop) { this.backdrop.update({ down: upR && rateFinite(upR.rx) ? upR.rx : null, up: upR && rateFinite(upR.tx) ? upR.tx : null, origin: h.ap }); this.kickMotion(); }
 
 		var lines = Object.create(null);
 		this.extraLines().forEach(function(x) { lines[x.iface] = x; });
 		h.lines.forEach(function(ln) {
-			var x = lines[ln.id], r = x ? model.lineRate(x, st.devRates) : null;
+			var x = lines[ln.id], key = x ? lineKey(x) : null;
+			var r = x ? (st.extraChips && st.extraChips[key] ? st.extraChips[key].rate : model.lineRate(x, st.devRates)) : null;
 			if (!x) return;
 			var addr = lineAddr(x), link = x.portLink || x;
 			setTitle(ln.el, [ x.iface, link.dev, link.speed ? model.speedLabel(link.speed) : null, addr && x.gateway ? _('Gateway %s').format(x.gateway) : null ].filter(Boolean).join(' · '));
@@ -612,9 +687,11 @@ var METHODS = {
 			if (ln.weight.hidden !== !x.routeWeight) ln.weight.hidden = !x.routeWeight;
 			txt(ln.weight, x.routeWeight ? _('IPv4 weight %d').format(x.routeWeight) : '');
 			txt(ln.title, addr || x.gateway || x.l3dev);
-			paintLinkLabel(ln, x, r);
-			ln.active = !!(r && r.rx + r.tx > 50e3);
-			ln.rate = r ? r.rx + r.tx : 0;
+			self.paintUplinkProv(ln.prov, x, m.uplinkProvider);
+			paintLinkLabel(ln, x, r, lineBad(x, st, false));
+			var lnTotal = rateSum(r);
+			ln.active = lnTotal > 50e3;
+			ln.rate = lnTotal;
 		});
 
 		if (m.wired) {

@@ -67,7 +67,12 @@
 //              netifd lists the routes it asked for; of two with the same
 //              metric the kernel keeps the one added last. routes is null
 //              when a lookup could not be sent. One lookup a family, so
-//              the work does not grow with the routing table. Read group
+//              the work does not grow with the routing table. Also
+//              offload ('none', 'sw', 'hw' or null): whether software or
+//              hardware flow offloading is active, from the kernel
+//              module's live reference count and the firewall defaults'
+//              two offloading booleans, without exposing the firewall
+//              configuration to the login (#166). Read group
 //              luci-app-vantage.
 //   proxies    the running state of known proxy suites in PROXY_SERVICES,
 //              from procd's `service list`: only { id, running } for
@@ -175,6 +180,8 @@ const FDB_DUMP_S = 30;            // the netlink dump at least this often (VLANs
 const FDB_PARSE = 512;            // brforward records read one by one, all bridges; above: a dump each FDB_DUMP_S
 const NEIGH_FRESH_S = 300;        // a neighbour confirmed longer ago is not listed (a bridge forgets a host after as long)
 const NETWORK = 'network';        // read only, by switches(): switch_vlan sections
+const FIREWALL = 'firewall';      // read only, by offload(): defaults sections
+const OFFLOAD_REFCNT = '/sys/module/nft_flow_offload/refcnt';
 const BOARD = '/etc/board.json';
 const BOARD_MAX = 65536;          // bytes read of it
 const MAX_SWITCH_VLANS = 64;
@@ -185,7 +192,7 @@ const IFTYPE_AP_VLAN = 4;
 const MAX_VLAN_IFS = 32;         // VLAN interfaces named in a wireless reply
 const MAX_STATIONS = 128;        // stations asked for in one stations call
 const MAX_COUNTER = 9007199254740991; // 2^53 - 1: the most a browser holds exactly
-const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'sing-box' ];
+const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'shellcrash', 'sing-box' ];
 
 // Patterns, compiled once: ucode compiles a regular expression literal each
 // time the code reaches it, and a counted repeat ({1,64}) costs musl
@@ -221,6 +228,7 @@ const RE_ROLE = /^[a-z0-9]{1,16}$/;
 const RE_VID = /^[0-9]{1,4}$/;
 const RE_VLAN_BASE = /^(.+)\.[0-9]{1,4}$/;
 const RE_VLAN_DEV = /^[A-Za-z0-9_-]{1,10}\.([0-9]{1,4})$/;  // 'eth1.1'
+const RE_REFCNT = /^[0-9]{1,6}$/;
 const RE_NOT_ALNUM = /[^A-Za-z0-9]/g;
 
 /* ------------------------------------------------------------ helpers */
@@ -370,6 +378,13 @@ function short_string(v, max) {
 // (config_get_bool; netifd takes '1' and 'true')
 function uci_true(v) {
 	return v in [ '1', 'on', 'true', 'yes', 'enabled' ];
+}
+
+function uci_bool(v) {
+	if (v == null)
+		return false;
+
+	return uci_true(v) ? true : (v in [ '0', 'off', 'false', 'no', 'disabled' ]) ? false : null;
 }
 
 /* ----------------------------------------------------------- wireless */
@@ -1256,6 +1271,47 @@ function routes() {
 	return out;
 }
 
+// Read-only flow offloading state ('none', 'sw', 'hw' or null when it
+// cannot be determined), for shared WAN and LAN VLAN ports (#166): only
+// the two offloading booleans of the firewall defaults sections, checked
+// against the kernel module's live reference count where present.
+function offload() {
+	let ref = trim(readfile(OFFLOAD_REFCNT, 16) ?? '');
+	let k = match(ref, RE_REFCNT) ? int(ref) : null;
+
+	if (k === 0)
+		return 'none';
+
+	let fw = cursor();
+	let sw = null, hw = false;
+
+	if (fw.load(FIREWALL)) {
+		sw = false;
+		fw.foreach(FIREWALL, 'defaults', (s) => {
+			if (sw == null)
+				return;
+
+			let f = uci_bool(s.flow_offloading), h = uci_bool(s.flow_offloading_hw);
+
+			if (f == null || (f && h == null)) {
+				sw = null;
+				return;
+			}
+
+			if (f) {
+				sw = true;
+				if (h)
+					hw = true;
+			}
+		});
+	}
+
+	if (sw == null)
+		return null;
+
+	return (k != null || sw) ? (hw ? 'hw' : 'sw') : 'none';
+}
+
 /* ------------------------------------------------------------- survey */
 
 // whether dev names an interface cfg80211 drives (its phy80211 link): any
@@ -1588,7 +1644,7 @@ const methods = {
 
 	routes: {
 		call: function() {
-			return { routes: routes() };
+			return { routes: routes(), offload: offload() };
 		}
 	},
 
