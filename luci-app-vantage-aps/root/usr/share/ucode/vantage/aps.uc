@@ -920,4 +920,224 @@ function view(r, prev, dt) {
 	};
 }
 
-export { MAX_APS, MAX_ROUTERS, MAX_CODE, COMMENT, key, name, name_of, id, addr, mac, net, port, router_code, ap_code, parse_router, parse_ap, auth_line, parse_auth_line, forced_listener, aps, network_of, net_of, network_named, find_addrs, next_addr, own_file, fetch_error, state, moved, band, parseable, radio_mode, frame_counts, normalize, view };
+/* ----------------------------------------------------- recent moves */
+
+const MAX_MOVES = 64;
+const MOVE_WINDOW_S = 1800;       // 30 minutes
+const MAX_TRACKED = 1024;         // stations kept across all paired APs
+const MOVE_TOL_S = 3;             // seconds of tolerance between two APs' connected timers
+
+function move_state() {
+	return { since: null, idle_at: null, paused: {}, places: {}, gaps: [], ring: [] };
+}
+
+function move_prune(trk, at) {
+	if (type(trk) != 'object' || type(at) != 'int')
+		return;
+
+	trk.ring = filter(trk.ring, (m) => at - m.at <= MOVE_WINDOW_S);
+	trk.gaps = filter(trk.gaps, (g) => at - g.end <= MOVE_WINDOW_S);
+}
+
+// Keep only paired AP ids present in keep ({ <ap_id>: ... }); unpairing
+// drops that AP's station baselines and any recorded moves involving it (#310).
+function move_keep(trk, keep) {
+	if (type(trk) != 'object' || type(keep) != 'object')
+		return;
+
+	for (let k in keys(trk.paused))
+		if (!keep[k])
+			delete trk.paused[k];
+
+	for (let m in keys(trk.places))
+		if (!keep[trk.places[m].ap])
+			delete trk.places[m];
+
+	trk.ring = filter(trk.ring, (x) => !!(keep[x.from] && keep[x.to]));
+}
+
+function move_idle(trk, at) {
+	if (type(trk) == 'object' && type(at) == 'int' && trk.since != null && trk.idle_at == null)
+		trk.idle_at = at;
+}
+
+function move_resume(trk, keep, at) {
+	if (type(trk) != 'object' || type(at) != 'int')
+		return;
+
+	if (trk.since == null) {
+		trk.since = at;
+		return;
+	}
+
+	let begin = trk.idle_at ?? trk.since;
+
+	trk.idle_at = null;
+	trk.since = at;
+
+	for (let k in keys(type(keep) == 'object' ? keep : {}))
+		trk.paused[k] = true;
+
+	for (let m, p in trk.places)
+		p.paused = true;
+
+	move_prune(trk, at);
+
+	if (at > begin) {
+		if (length(trk.gaps) >= MAX_MOVES)
+			shift(trk.gaps);
+
+		push(trk.gaps, { begin, end: at });
+	}
+}
+
+function move_put(trk, m, entry) {
+	if (!exists(trk.places, m) && length(keys(trk.places)) >= MAX_TRACKED) {
+		let victim = null, victim_absent = false, oldest = null;
+
+		for (let k, p in trk.places) {
+			let abs = (p.absent === true);
+
+			if (victim == null || (abs && !victim_absent) || (abs == victim_absent && p.seen < oldest)) {
+				victim = k;
+				victim_absent = abs;
+				oldest = p.seen;
+			}
+		}
+
+		if (victim != null)
+			delete trk.places[victim];
+	}
+
+	trk.places[m] = entry;
+}
+
+function move_push(trk, entry) {
+	if (length(trk.ring) >= MAX_MOVES)
+		shift(trk.ring);
+
+	push(trk.ring, entry);
+}
+
+// Compare an AP's normalized report r (received at time at) against tracked
+// station associations across paired APs (#310).
+function move_report(trk, ap_id, r, prev, at) {
+	if (type(trk) != 'object' || !id(ap_id) || type(r) != 'object' || type(at) != 'int')
+		return;
+
+	if (trk.since == null)
+		trk.since = at;
+
+	move_prune(trk, at);
+
+	let rebooted = prev != null && ((r.uptime != null && prev.uptime != null && r.uptime < prev.uptime) ||
+		(r.mac && prev.mac && r.mac != prev.mac));
+	let was_paused = (trk.paused[ap_id] === true);
+	let baseline_only = rebooted || was_paused;
+
+	delete trk.paused[ap_id];
+
+	let band_of = {}, present = {};
+
+	for (let s in (r.ssids ?? []))
+		band_of[s.ifname] = band(primary_freq(s));
+
+	for (let s in (r.stations ?? [])) {
+		let m = s.mac, began = (s.connected != null) ? (at - s.connected) : null;
+		let p = trk.places[m];
+
+		present[m] = true;
+
+		if (!p) {
+			move_put(trk, m, { ap: ap_id, seen: at, began, absent: false, paused: false, ambig: null });
+			continue;
+		}
+
+		if (p.ap == ap_id) {
+			p.seen = at;
+			p.began = began;
+			p.absent = false;
+			p.paused = false;
+			p.ambig = null;
+			continue;
+		}
+
+		if (p.began != null && began != null) {
+			let diff = began - p.began;
+
+			// Older stale association still lingering in hostapd after the client moved on.
+			if (diff < -MOVE_TOL_S)
+				continue;
+
+			// Ambiguous overlap within tolerance: record no move.
+			if (diff <= MOVE_TOL_S) {
+				if (!p.absent) {
+					p.ambig = ap_id;
+					continue;
+				}
+
+				if (p.ambig == ap_id || baseline_only || p.paused || began < trk.since) {
+					move_put(trk, m, { ap: ap_id, seen: at, began, absent: false, paused: false, ambig: null });
+					continue;
+				}
+			}
+			else if (baseline_only || p.paused || began < trk.since) {
+				move_put(trk, m, { ap: ap_id, seen: at, began, absent: false, paused: false, ambig: null });
+				continue;
+			}
+
+			let when = (began > at) ? at : ((began < trk.since) ? trk.since : began);
+
+			move_push(trk, { mac: m, from: p.ap, to: ap_id, band: band_of[s.ifname], at: when });
+			move_put(trk, m, { ap: ap_id, seen: at, began, absent: false, paused: false, ambig: null });
+			continue;
+		}
+
+		// Without connected times on both sides, only a complete report from the
+		// previous AP without the station proves it left.
+		if (!p.absent) {
+			p.ambig = ap_id;
+			continue;
+		}
+
+		if (!baseline_only && !p.paused && p.ambig != ap_id)
+			move_push(trk, { mac: m, from: p.ap, to: ap_id, band: band_of[s.ifname], at });
+
+		move_put(trk, m, { ap: ap_id, seen: at, began, absent: false, paused: false, ambig: null });
+	}
+
+	for (let m in keys(trk.places)) {
+		let p = trk.places[m];
+
+		if (p.ap != ap_id || present[m])
+			continue;
+
+		if (rebooted)
+			delete trk.places[m];
+		else if (r.incomplete !== true)
+			p.absent = true;
+	}
+}
+
+function move_reply(trk, at) {
+	if (type(trk) != 'object' || type(at) != 'int')
+		return { moves: [] };
+
+	move_prune(trk, at);
+
+	let moves = map(trk.ring, (m) => ({
+		mac: m.mac, from: m.from, to: m.to, band: m.band,
+		age: (at > m.at) ? (at - m.at) : 0
+	}));
+	let gaps = map(trk.gaps, (g) => ({
+		age: (at > g.end) ? (at - g.end) : 0,
+		duration: g.end - g.begin
+	}));
+
+	sort(moves, (a, b) => a.age - b.age);
+	sort(gaps, (a, b) => a.age - b.age);
+
+	return length(gaps) ? { moves, moveGaps: gaps } : { moves };
+}
+
+export { MAX_APS, MAX_ROUTERS, MAX_CODE, COMMENT, key, name, name_of, id, addr, mac, net, port, router_code, ap_code, parse_router, parse_ap, auth_line, parse_auth_line, forced_listener, aps, network_of, net_of, network_named, find_addrs, next_addr, own_file, fetch_error, state, moved, band, parseable, radio_mode, frame_counts, normalize, view, move_state, move_keep, move_idle, move_resume, move_report, move_reply };

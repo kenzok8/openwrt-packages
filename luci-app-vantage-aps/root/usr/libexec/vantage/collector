@@ -83,7 +83,7 @@ const MAX_ALL_STATIONS = 1024;    // in one reply, all access points
 const RUN_SH = 'ulimit -c 0; ulimit -f 544; exec "$@" >"$VT_OUT" 2>"$VT_ERR" </dev/null';
 
 let aps = [], aps_text = null, st = {}, viewed = null, ticker = null, ubus = null;
-let cursor = 0;
+let cursor = 0, moves = vaps.move_state();
 
 function now() {
 	return clock(true)?.[0] ?? 0;
@@ -135,6 +135,8 @@ function load() {
 
 			delete st[i];
 		}
+
+	vaps.move_keep(moves, keep);
 }
 
 // dnsmasq's leases, only as a plain file of root's or of this daemon's
@@ -149,6 +151,7 @@ function leases() {
 function took(a, s, r, at) {
 	let dt = (s.prev && s.at != null) ? at - s.at : 0;
 
+	vaps.move_report(moves, a.id, r, s.prev, at);
 	s.report = vaps.view(r, s.prev, (dt > 0 && dt <= 120) ? dt : 0);
 	// the MAC it was paired with: the dashboard places its hosts by it,
 	// so not the one it reports
@@ -324,6 +327,7 @@ function tick() {
 	load();
 
 	if (viewed == null || t - viewed > VIEW_S) {
+		vaps.move_idle(moves, t);
 		ticker.cancel();
 		ticker = null;
 		return;
@@ -395,6 +399,8 @@ if (!ubus || !ubus.publish('vantage.collector', {
 			// One whose fetch before the pause had failed is neither fine
 			// nor known to be failing still: it waits for that fetch
 			if (!ticker) {
+				vaps.move_resume(moves, st, viewed);
+
 				for (let i, s in st) {
 					s.tried = {};
 					s.hold = !!s.report && !s.error;
@@ -405,7 +411,7 @@ if (!ubus || !ubus.publish('vantage.collector', {
 				tick();
 			}
 
-			return { aps: snapshot() };
+			return { aps: snapshot(), ...vaps.move_reply(moves, viewed) };
 		},
 		// A browser's request comes through rpcd, which adds the session
 		// it came with, and ucode turns away a request that carries
