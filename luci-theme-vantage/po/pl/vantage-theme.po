@@ -720,6 +720,11 @@ msgctxt "vantage-theme"
 msgid "Motion when unfocused"
 msgstr "Animacja w tle"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Move %s"
+msgstr "Przenieś %s"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "NAT"
 msgstr "NAT"

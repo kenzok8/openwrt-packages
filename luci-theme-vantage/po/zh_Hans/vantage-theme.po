@@ -714,6 +714,11 @@ msgctxt "vantage-theme"
 msgid "Motion when unfocused"
 msgstr "窗口失焦时播放动画"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Move %s"
+msgstr "移动 %s"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "NAT"
 msgstr "NAT"

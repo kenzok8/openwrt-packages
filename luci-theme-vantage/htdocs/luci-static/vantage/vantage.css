@@ -1099,10 +1099,16 @@ html[data-vt-power="low"] .vt-nav-loading::before { animation: none; }
 .vt-quick { padding: .375rem .5rem .75rem; margin-bottom: .375rem; border-bottom: 1px solid var(--line); }
 .vt-quick-heading { display: block; color: var(--text-3); font-weight: 500; font-size: var(--fs-sm); margin: 0 .75rem .4rem; }
 .vt-quick .vt-nav-row a { padding-inline: .75rem; gap: .875rem; }
+.vt-quick .vt-pin-move { cursor: grab; touch-action: none; }
+.vt-quick .vt-nav-row.is-dragging { background: var(--s3); box-shadow: inset 0 0 0 1px var(--accent-line); z-index: 1; }
+.vt-quick .vt-nav-row.is-dragging > a { color: var(--text); }
+.vt-quick.is-reordering, .vt-quick.is-reordering .vt-pin-move { cursor: grabbing; user-select: none; }
 @media (hover: hover) and (pointer: fine) {
-	.vt-quick .vt-unpin { opacity: 0; }
-	.vt-quick .vt-nav-row:is(:hover, :has(:focus-visible)) .vt-unpin { opacity: 1; }
+	.vt-quick .vt-pin-move, .vt-quick .vt-unpin { opacity: 0; }
+	.vt-quick .vt-nav-row:is(:hover, :has(:focus-visible), .is-dragging) .vt-pin-move,
+	.vt-quick .vt-nav-row:is(:hover, :has(:focus-visible), .is-dragging) .vt-unpin { opacity: 1; }
 }
+.vt-quick .vt-pin-move:is(:hover,:focus-visible) { color: var(--text); }
 .vt-quick .vt-unpin:is(:hover,:focus-visible) { color: var(--err-text); }
 @media (width > 720px) {
 	.vt-flyout:not(.is-switch) { top: var(--vt-menu-y,.5rem); bottom: auto; max-height: calc(100dvh - var(--vt-menu-y,.5rem) - .5rem); width: 16rem; border: 1px solid var(--line-2); border-radius: var(--r-lg); overflow: hidden; }
@@ -4448,6 +4454,181 @@ body[data-page="admin-system-filemanager"] #file-table tr:hover { background: no
 body[data-page="admin-system-filemanager"] .line-numbers { background: var(--s3); border-right-color: var(--line); }
 body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--line-2); }
 
+/* Proton2025 Temperature (luci-theme-proton2025): registers Status ->
+   Realtime Graphs -> Temperature globally, while linking its page CSS only
+   from Proton2025's own header (#387). Without it, the SVG's unattributed
+   background and hover <rect> layers default to opaque black over the plot,
+   grid/threshold <line>s have no stroke, and controls/cards run unstyled. */
+body[data-page="admin-status-realtime-temperature"] { --proton-muted: var(--text-3); }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-head {
+	display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+	gap: var(--sp-3); margin-bottom: var(--sp-3);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-title { margin: 0; }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-toolbar {
+	display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-toolbar-label {
+	color: var(--text-3); font-size: var(--fs-micro); font-weight: 600;
+	letter-spacing: .08em; text-transform: uppercase;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-window-selector {
+	display: inline-flex; flex-wrap: wrap; gap: .1875rem; padding: .1875rem;
+	background: var(--seg-bg); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-window-btn {
+	appearance: none; border: 0; border-radius: var(--r);
+	background: transparent; color: var(--text-2);
+	min-height: calc(var(--ctl-h) - .375rem); padding: .25rem .625rem;
+	font: 500 var(--fs-sm)/1.3 var(--font); white-space: nowrap; cursor: pointer;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-window-btn:hover { color: var(--text); }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-window-btn[data-active="true"] {
+	background: var(--seg-on); box-shadow: var(--seg-on-ring);
+	color: var(--text); font-weight: 600;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-selector {
+	display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-selector-chip {
+	--sensor-color: var(--text-3);
+	appearance: none; display: inline-flex; align-items: center; gap: .5rem;
+	min-height: var(--ctl-h); max-width: 100%; padding: .25rem .75rem;
+	border: 1px solid var(--line); border-radius: 999px;
+	background: var(--s1); color: var(--text-2);
+	font: 500 var(--fs-sm)/1.3 var(--font); cursor: pointer;
+}
+body[data-page="admin-status-realtime-temperature"] :is(.proton-temp-selector-chip, .proton-temp-sensor-chip)::before {
+	content: ""; flex: none; width: .5rem; height: .5rem;
+	border-radius: 50%; background: var(--sensor-color);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-selector-chip:hover {
+	border-color: var(--line-2); background: var(--s3); color: var(--text);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-selector-chip[data-active="true"] {
+	border-color: var(--sensor-color); background: var(--s3);
+	color: var(--text); font-weight: 600;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-selector-label { min-width: 0; overflow-wrap: anywhere; }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-selector-meta {
+	margin-left: auto; color: var(--text-2);
+	font: 600 var(--fs-micro)/1.2 var(--v-mono); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-summary {
+	display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+	gap: var(--sp-3); margin-bottom: var(--sp-3);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-summary-card {
+	display: flex; flex-direction: column; gap: .25rem;
+	padding: .625rem .75rem; border: 1px solid var(--line); border-radius: var(--r);
+	background: var(--s1);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-summary-label {
+	color: var(--text-3); font-size: var(--fs-micro); font-weight: 600;
+	letter-spacing: .06em; text-transform: uppercase;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-summary-value {
+	color: var(--text); font: 600 var(--fs-lg)/1.25 var(--v-mono); font-variant-numeric: tabular-nums;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-summary-card.is-status .proton-temp-summary-value {
+	font-family: var(--font); font-size: var(--fs-md);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-wrap {
+	position: relative; min-height: 21.25rem; overflow: hidden;
+	border: 1px solid var(--line); border-radius: var(--r); background: var(--s1);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-svg {
+	display: block; width: 100%; height: 21.25rem;
+}
+body[data-page="admin-status-realtime-temperature"] :is(.proton-temp-chart-bg, .proton-temp-hover-layer) { fill: transparent; }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-hover-layer { pointer-events: all; touch-action: none; }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-grid-line {
+	stroke: var(--v-chart-grid); stroke-width: 1px; stroke-dasharray: 4 6;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-average-line {
+	stroke: var(--line-2); stroke-width: 1.25px; stroke-dasharray: 6 6;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-threshold {
+	stroke-width: 1.25px; stroke-dasharray: 6 6;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-threshold-warm { stroke: var(--warn); }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-threshold-hot { stroke: color-mix(in srgb, var(--warn) 45%, var(--err)); }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-threshold-critical { stroke: var(--err); }
+body[data-page="admin-status-realtime-temperature"] :is(.proton-temp-axis-label, .proton-temp-average-label) {
+	fill: var(--v-chart-axis); font: 500 var(--fs-micro)/1 var(--v-mono); font-variant-numeric: tabular-nums;
+}
+body[data-page="admin-status-realtime-temperature"] :is(.proton-temp-threshold-label, .proton-temp-series-label) {
+	fill: var(--text-2); font: 600 var(--fs-micro)/1 var(--v-mono); font-variant-numeric: tabular-nums;
+	paint-order: stroke; stroke: var(--s1); stroke-width: 3px; stroke-linejoin: round;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-area { opacity: var(--v-chart-fill-opacity); }
+body[data-page="admin-status-realtime-temperature"] :is(.proton-temp-point, .proton-temp-hover-point) {
+	stroke: var(--s1); stroke-width: 1.5px;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-hover-guide {
+	stroke: var(--text-3); stroke-width: 1px; stroke-dasharray: 3 4;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-empty {
+	position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+	padding: var(--sp-3); color: var(--text-3); font-size: var(--fs-sm); text-align: center;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-tooltip {
+	position: absolute; z-index: 2;
+	min-width: 11rem; max-width: min(17.5rem, calc(100% - 1rem));
+	padding: .625rem .75rem; border: 1px solid var(--line-2); border-radius: var(--r);
+	background: var(--s2); color: var(--text); box-shadow: var(--shadow-pop);
+	pointer-events: none;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-chart-tooltip[data-placement="top"] { transform: translateY(-100%); }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-tooltip-head {
+	display: flex; align-items: baseline; justify-content: space-between;
+	gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-sm);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-tooltip-time {
+	color: var(--text-3); font: var(--fs-micro) var(--v-mono); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-tooltip-body { display: grid; gap: .25rem; font-size: var(--fs-sm); }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-tooltip-row {
+	display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-tooltip-key {
+	display: inline-flex; align-items: center; gap: .375rem; min-width: 0;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-tooltip-swatch {
+	flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: var(--sensor-color);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-tooltip-label {
+	color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-tooltip-value {
+	color: var(--text); font: 600 var(--fs-sm) var(--v-mono); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-realtime-status {
+	margin-top: var(--sp-3); padding: .5rem .75rem; border-radius: var(--r); font-size: var(--fs-sm);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-realtime-status[data-state="warning"] {
+	background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); color: var(--warn-text);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-sensor-chip {
+	--sensor-color: var(--text-3);
+	display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; color: var(--text);
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-sensor-path {
+	margin-top: .1875rem; color: var(--text-3); font: var(--fs-micro) var(--v-mono); overflow-wrap: anywhere;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-metric-value {
+	font-family: var(--v-mono); font-variant-numeric: tabular-nums;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-state-badge {
+	display: inline-flex; align-items: center; justify-content: center;
+	padding: .125rem .5625rem; border-radius: 999px;
+	background: var(--s3); color: var(--text-2);
+	font-size: var(--fs-micro); font-weight: 600;
+}
+body[data-page="admin-status-realtime-temperature"] .proton-temp-state-badge[data-level="normal"] { background: var(--ok-soft); color: var(--ok-text); }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-state-badge[data-level="warm"] { background: var(--warn-soft); color: var(--warn-text); }
+body[data-page="admin-status-realtime-temperature"] .proton-temp-state-badge:is([data-level="hot"], [data-level="critical"]) { background: var(--err-soft); color: var(--err-text); }
+
 /* ----------------------------------------------------- responsive */
 
 @media (max-width: 1100px) {
@@ -4742,6 +4923,15 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	}
 	.cbi-progressbar { max-width: none; }
 	.network-status-table > .ifacebox { max-width: none; }
+	body[data-page="admin-status-realtime-temperature"] :is(.proton-temp-chart-wrap, .proton-temp-chart-svg) { min-height: 16.25rem; height: 16.25rem; }
+	body[data-page="admin-status-realtime-temperature"] .proton-temp-series-label { display: none; }
+	body[data-page="admin-status-realtime-temperature"] .proton-temp-table .td[data-label] { flex-basis: 50%; }
+	body[data-page="admin-status-realtime-temperature"] .proton-temp-table .td[data-label]::before {
+		content: attr(data-label);
+		display: block; margin-bottom: .125rem;
+		font-family: var(--font); color: var(--text-3);
+		font-size: var(--fs-micro); font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+	}
 
 	#modal_overlay { --modal-top: var(--sp-3); padding: var(--modal-top) var(--sp-3) var(--sp-3); }
 	#modal_overlay > .modal { padding: var(--sp-4); }

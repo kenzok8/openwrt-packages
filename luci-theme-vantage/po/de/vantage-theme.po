@@ -717,6 +717,11 @@ msgctxt "vantage-theme"
 msgid "Motion when unfocused"
 msgstr "Animation bei inaktivem Fenster"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Move %s"
+msgstr "%s verschieben"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "NAT"
 msgstr "NAT"

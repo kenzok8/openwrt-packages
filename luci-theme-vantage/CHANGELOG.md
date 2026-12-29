@@ -7,6 +7,59 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## 1.5.2 - 2026-12-29
+
+- **Uplink load-balancer providers (experimental)** (#312, #393).
+  Packages can now publish a read-only `vantage.uplink.<id> status`
+  object behind their own `vantage-uplink-<id>` ACL group to annotate
+  existing WAN cards and the uplink drawer with role, IPv4/IPv6 share
+  of new connections, health dot and status notes without taking a
+  provider-tile slot. Pick the active provider (or None) under
+  **Customize**. Thanks to Vikk20.
+- **Recent moves across paired access points** (#310, #392).
+  `luci-app-vantage-aps` now infers recent client moves between paired
+  access points in RAM inside the collector (up to 64 moves over 30
+  minutes, no flash writes or ACL changes), marks clients with three
+  or more moves in five minutes with a **Roaming** badge, and lists
+  **Recent moves** (with pause gaps and **Hide details** coverage) in
+  the client drawer. Thanks to Vikk20.
+- **Shared WAN and LAN port rates under flow offloading** (#166, #394).
+  When an untagged WAN shares a port with a LAN VLAN without a
+  dedicated WAN counter, `luci.vantage routes` now reports read-only
+  offload state so download and upload are checked separately, showing
+  **Unavailable** with a chart gap and short explanation for any
+  unreliable direction while keeping measured zeroes and reliable
+  directions live.
+- **Reorder pinned pages in the sidebar** (#386, #391). When more than
+  one page is pinned, each row now shows a reorder grip supporting
+  pointer dragging (with Escape cancellation), keyboard movement
+  (Up/Down/Home/End) and cross-tab sync in `vantage.nav.pins`. Thanks
+  to bakaranadnan-a11y.
+- **Proxy suites on the network path** (#388, #396, #398, #399). Added
+  read-only **ShellCrash** (`/etc/init.d/shellcrash`) detection on
+  OpenWrt and ImmortalWrt, omitted stopped standalone `sing-box` core
+  dependencies (such as those pulled in by HomeProxy or PassWall) and
+  omitted idle `mihomo` beside `nikki`.
+- **Trunk-port VLAN stability** (#347, #395). When a host's MAC appears
+  across multiple addressed VLANs on the same bridge trunk port with
+  uneven bridge FDB ages, the dashboard now keeps the VLAN matching
+  the host's IPv4 subnet and resolves custom-named 802.1q VLAN devices
+  (such as `vlan200`). Thanks to steindevices.
+- **Wide dashboard defaults** (#388, #397). Default wide-screen
+  **WireGuard** and **UPnP** tiles now span three columns to align
+  flush with the **Clients** stack above them (existing saved layouts
+  are untouched and tiles remain resizable under **Customize**).
+- **AmneziaWG tunnel detection** (#346, #390). Full-tunnel `amneziawg`
+  interfaces now ride over the active WAN uplink on the network path
+  like WireGuard and never count as Ethernet ports. Documented the
+  same-process `rpcd` self-call deadlock in `docs/TILES.md`. Thanks to
+  wellbob.
+- **Proton2025 Temperature page** (#387, #389). Added page-scoped
+  compatibility styles for `luci-theme-proton2025`'s **Status →
+  Realtime Graphs → Temperature** page so its chart plot, grid, labels,
+  controls and cards render cleanly in dark and light modes under
+  Vantage. Thanks to tommiahonen.
+
 ## 1.5.1 - 2026-12-28
 
 - **Collapsed sidebar** (#345, #382). With **Hover to open sidebar**

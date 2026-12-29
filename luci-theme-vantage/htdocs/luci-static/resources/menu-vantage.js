@@ -72,7 +72,7 @@ const MOTION_EVENT = 'vantage:tick';
    key, also what the dashboard reads under another theme) counts until
    the router has one. */
 /* this package's version, as its Makefile has it (tests/version.test.js) */
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 /* Check for updates (Appearance): when asked, and never on its own unless
    the daily check below is on, the browser reads the project's 24.10
    package list on GitHub Pages (the same release as 25.12's), without
@@ -144,6 +144,7 @@ const VIEW_SAVE_EVENT = 'vantage:view-save';
 const VIEW_CHARTS = [ 'overlay', 'log', 'mirror', 'mirror-split', 'lanes' ];
 const VIEW_PATHS = [ 'full', 'compact' ];
 const VIEW_PROVIDERS = /^(-|[a-z]{1,7}( [a-z]{1,7}){0,2})$/;
+const VIEW_UPLINK = /^(-|[a-z]{1,7})$/;
 const VIEW_LAYOUT = /^(default|[a-z]{1,8}:[0-3]:[1-4](:h)?( [a-z]{1,8}:[0-3]:[1-4](:h)?){0,12})$/;
 /* The palette finds more than pages where someone answers PALETTE_EVENT:
    the dashboard, while its page is open, with its clients, radios, Wi-Fi
@@ -190,6 +191,11 @@ const ICONS = {
 	backup: [ [ 'path', { d: 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5' } ] ],
 	reboot: [ [ 'path', { d: 'M5 8a8.5 8.5 0 1 1-1 7M4 3v6h6' } ] ],
 
+	grip: [
+		[ 'circle', { cx: '9', cy: '6.5', r: '.75' } ], [ 'circle', { cx: '15', cy: '6.5', r: '.75' } ],
+		[ 'circle', { cx: '9', cy: '12', r: '.75' } ], [ 'circle', { cx: '15', cy: '12', r: '.75' } ],
+		[ 'circle', { cx: '9', cy: '17.5', r: '.75' } ], [ 'circle', { cx: '15', cy: '17.5', r: '.75' } ]
+	],
 	unpin: [ [ 'path', { d: 'M6 6l12 12M6 18 18 6' } ] ],
 	star: [ [ 'path', { d: 'm12 2.5 2.9 6.1 6.7.9-4.9 4.7 1.2 6.8-5.9-3.3L6.1 21l1.2-6.8-4.9-4.7 6.7-.9Z' } ] ],
 	wireless: [ [ 'path', { d: 'M2 8q10-9 20 0M5 11.6Q12 5 19 11.6M8.2 15q3.8-3.7 7.6 0M11.5 18.5h1' } ] ],
@@ -411,6 +417,7 @@ function viewValue(name, value) {
 	if (name === 'chart') return VIEW_CHARTS.indexOf(value) >= 0;
 	if (name === 'path') return VIEW_PATHS.indexOf(value) >= 0;
 	if (name === 'providers') return typeof value === 'string' && VIEW_PROVIDERS.test(value);
+	if (name === 'uplink') return typeof value === 'string' && VIEW_UPLINK.test(value);
 	return /^layout_(wide|mid|narrow)(_wired)?$/.test(name) && typeof value === 'string' && VIEW_LAYOUT.test(value);
 }
 
@@ -1798,29 +1805,173 @@ return baseclass.extend({
 		return b;
 	},
 
+	quickRows() {
+		return this.quick ? Array.from(this.quick.querySelectorAll('.vt-nav-row')) : [];
+	},
+
+	savePinOrder(keys) {
+		this.pins = new Set(keys.filter(key => this.granted.has(key)));
+		storageSet(PINS_KEY, JSON.stringify(Array.from(this.pins)));
+	},
+
+	readStoredPins() {
+		const read = storageGet(PINS_KEY);
+		let saved;
+		try { saved = JSON.parse(read || '[]'); } catch (e) {}
+		this.pins = new Set((Array.isArray(saved) ? saved : []).filter(key => this.granted.has(key)));
+	},
+
+	syncPins() {
+		if (this.pinDrag || !this.granted || !this.quick) return;
+		this.readStoredPins();
+		this.renderQuick();
+		document.querySelectorAll('.vt-nav-pin').forEach(el => el._syncPin && el._syncPin());
+	},
+
+	startPinDrag(ev, row, grip) {
+		if ((ev.button != null && ev.button !== 0) || this.pinDrag) return;
+		const slot = this.quick, startRows = this.quickRows();
+		if (!slot || startRows.length < 2) return;
+		ev.preventDefault();
+		grip.focus();
+		const pointerId = ev.pointerId;
+		if (grip.setPointerCapture && pointerId != null)
+			try { grip.setPointerCapture(pointerId); } catch (e) {}
+		const startOrder = startRows.map(r => r.getAttribute('data-pin-row'));
+		const byKey = new Map(startRows.map(r => [ r.getAttribute('data-pin-row'), r ]));
+		row.classList.add('is-dragging');
+		slot.classList.add('is-reordering');
+
+		const samePointer = e => pointerId == null || e.pointerId == null || e.pointerId === pointerId;
+		const move = e => {
+			if (!this.pinDrag || !samePointer(e)) return;
+			const y = e.clientY, list = slot.parentNode;
+			if (list && list.scrollHeight > list.clientHeight && list.getBoundingClientRect) {
+				const lr = list.getBoundingClientRect(), edge = 32;
+				if (y < lr.top + edge) list.scrollTop -= Math.ceil((lr.top + edge - y) / 4);
+				else if (y > lr.bottom - edge) list.scrollTop += Math.ceil((y - (lr.bottom - edge)) / 4);
+			}
+			const others = this.quickRows().filter(r => r !== row);
+			const found = others.findIndex(other => {
+				const b = other.getBoundingClientRect();
+				return y < b.top + b.height / 2;
+			});
+			const cur = this.quickRows(), at = cur.indexOf(row), next = cur[at + 1] || null, to = found < 0 ? others.length : found;
+			if (at < 0 || to === at) return;
+			/* Move the neighbours, never the dragged row: taking it out of the
+			   document would release its grip's pointer capture. */
+			if (to > at) others.slice(at, to).forEach(other => slot.insertBefore(other, row));
+			else others.slice(to, at).forEach(other => slot.insertBefore(other, next));
+		};
+
+		const finish = (cancel, keepFocus) => {
+			if (!this.pinDrag) return;
+			this.pinDrag = null;
+			if (grip.removeEventListener) {
+				grip.removeEventListener('pointermove', move);
+				grip.removeEventListener('pointerup', onUp);
+				grip.removeEventListener('pointercancel', onCancel);
+				grip.removeEventListener('lostpointercapture', onLostCapture);
+			}
+			if (window.removeEventListener) {
+				window.removeEventListener('keydown', onKey, true);
+				window.removeEventListener('blur', onBlur);
+			}
+			if (grip.releasePointerCapture && pointerId != null)
+				try { grip.releasePointerCapture(pointerId); } catch (e) {}
+			row.classList.remove('is-dragging');
+			slot.classList.remove('is-reordering');
+			if (cancel) {
+				for (const k of startOrder) {
+					const r = byKey.get(k);
+					if (r && r.parentNode === slot) slot.appendChild(r);
+				}
+				this.pins = new Set(startOrder.filter(k => this.granted.has(k)));
+			}
+			else {
+				const nextOrder = this.quickRows().map(r => r.getAttribute('data-pin-row'));
+				if (nextOrder.join('\n') !== startOrder.join('\n')) this.savePinOrder(nextOrder);
+			}
+			if (keepFocus && row.parentNode === slot) grip.focus();
+		};
+
+		const onUp = e => { if (samePointer(e)) finish(false, false); };
+		const onCancel = e => { if (samePointer(e)) finish(true, false); };
+		const onLostCapture = e => { if (samePointer(e)) finish(false, false); };
+		const onBlur = () => finish(true, false);
+		const onKey = e => {
+			if (e.key !== 'Escape') return;
+			e.preventDefault();
+			if (e.stopPropagation) e.stopPropagation();
+			finish(true, true);
+		};
+
+		this.pinDrag = { cancel: () => finish(true, false) };
+		grip.addEventListener('pointermove', move);
+		grip.addEventListener('pointerup', onUp);
+		grip.addEventListener('pointercancel', onCancel);
+		grip.addEventListener('lostpointercapture', onLostCapture);
+		window.addEventListener('keydown', onKey, true);
+		window.addEventListener('blur', onBlur);
+	},
+
 	renderQuick() {
+		if (this.pinDrag) this.pinDrag.cancel();
 		const slot = this.quick;
 		slot.textContent = '';
-		slot.hidden = !this.pins.size;
-		if (slot.hidden) return;
-		slot.appendChild(E('span', { 'class': 'vt-quick-heading' }, [ _('Pinned', 'vantage-theme') ]));
+		const items = [];
 		for (const key of this.pins) {
 			const entry = this.granted.get(key);
-			if (!entry) continue;
+			if (entry) items.push({ key, entry });
+		}
+		slot.hidden = !items.length;
+		if (slot.hidden) return;
+		const sortable = items.length > 1;
+		slot.appendChild(E('span', { 'class': 'vt-quick-heading' }, [ _('Pinned', 'vantage-theme') ]));
+		for (const { key, entry } of items) {
 			const icon = key === 'network/firewall/forwards' ? 'forwarding' : this.pageGlyph[entry.segs[1]] || 'page';
 			const link = E('a', { href: L.url('admin', ...entry.segs), 'aria-label': entry.label }, [ svg(icon, 16), E('span', {}, [ entry.title ]) ]);
-			const remove = E('button', { type: 'button', 'class': 'vt-unpin', 'aria-label': _('Unpin %s', 'vantage-theme').format(entry.title), title: _('Unpin %s', 'vantage-theme').format(entry.title) }, [ svg('unpin', 16) ]);
+			const unpinLabel = _('Unpin %s', 'vantage-theme').format(entry.title);
+			const remove = E('button', { type: 'button', 'class': 'vt-unpin', 'aria-label': unpinLabel, title: unpinLabel }, [ svg('unpin', 16) ]);
+			const kids = [ link ];
+			let row;
+			if (sortable) {
+				const moveLabel = _('Move %s', 'vantage-theme').format(entry.title);
+				const grip = E('button', { type: 'button', 'class': 'vt-pin-move', 'aria-label': moveLabel, title: moveLabel }, [ svg('grip', 16) ]);
+				grip.addEventListener('pointerdown', ev => this.startPinDrag(ev, row, grip));
+				grip.addEventListener('keydown', ev => {
+					if (this.pinDrag) return;
+					const rows = this.quickRows(), idx = rows.indexOf(row);
+					if (idx < 0 || rows.length < 2) return;
+					let to = -1;
+					if (ev.key === 'ArrowUp') to = idx - 1;
+					else if (ev.key === 'ArrowDown') to = idx + 1;
+					else if (ev.key === 'Home') to = 0;
+					else if (ev.key === 'End') to = rows.length - 1;
+					else return;
+					ev.preventDefault();
+					if (to < 0 || to >= rows.length || to === idx) return;
+					slot.insertBefore(row, to < idx ? rows[to] : (rows[to + 1] || null));
+					this.savePinOrder(this.quickRows().map(r => r.getAttribute('data-pin-row')));
+					grip.focus();
+				});
+				kids.push(grip);
+			}
+			kids.push(remove);
+			row = E('div', { 'class': 'vt-nav-row', 'data-pin-row': key }, kids);
 			remove.addEventListener('click', () => {
-				const next = remove.parentNode.nextElementSibling || remove.parentNode.previousElementSibling;
-				const focus = next && next.querySelector('a');
+				const rows = this.quickRows(), idx = rows.indexOf(row);
+				const neighbor = rows[idx + 1] || rows[idx - 1];
+				const nextKey = neighbor && neighbor.getAttribute('data-pin-row');
 				this.pins.delete(key);
 				storageSet(PINS_KEY, JSON.stringify(Array.from(this.pins)));
 				document.querySelectorAll('.vt-nav-pin').forEach(el => el._syncPin());
-				remove.parentNode.remove();
-				slot.hidden = !this.pins.size;
+				this.renderQuick();
+				const nextRow = nextKey && this.quickRows().find(r => r.getAttribute('data-pin-row') === nextKey);
+				const focus = nextRow && nextRow.querySelector('a');
 				(focus || document.querySelector('.vt-rail-link')).focus();
 			});
-			slot.appendChild(E('div', { 'class': 'vt-nav-row' }, [ link, remove ]));
+			slot.appendChild(row);
 		}
 	},
 
@@ -1876,12 +2027,13 @@ return baseclass.extend({
 			}
 		}
 		this.railArrival = this.railDestination(list);
-		const read = storageGet(PINS_KEY);
-		let saved;
-		try { saved = JSON.parse(read || '[]'); } catch (e) {}
-		this.pins = new Set((Array.isArray(saved) ? saved : []).filter(key => this.granted.has(key)));
+		this.readStoredPins();
 		this.quick = E('li', { 'class': 'vt-quick' });
 		this.renderQuick();
+		if (!this.pinsStorageBound) {
+			this.pinsStorageBound = true;
+			window.addEventListener('storage', ev => { if (ev.key === PINS_KEY) this.syncPins(); });
+		}
 
 		for (const cat of this.cats) {
 			const active = this.dp[1] === cat.name;

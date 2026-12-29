@@ -57,6 +57,11 @@
 		const v = authed ? uci.get('vantage_theme', 'appearance', 'providers') : null;
 		return (type(v) == 'string' && match(v, /^(-|[a-z]{1,7}( [a-z]{1,7}){0,2})$/)) ? v : '';
 	})();
+	/* one uplink provider id ('linkpool'), or '-' for none (#312) */
+	const look_uplink = (() => {
+		const v = authed ? uci.get('vantage_theme', 'appearance', 'uplink') : null;
+		return (type(v) == 'string' && match(v, /^(-|[a-z]{1,7})$/)) ? v : '';
+	})();
 	const look_layout = (() => {
 		/* compiled once a page, not once a layout: ucode compiles a
 		   literal each time it is reached, and these counted repeats
@@ -106,7 +111,7 @@
 	})();
 -%}
 <!DOCTYPE html>
-<html lang="{{ lang }}" data-darkmode="true" data-vt-look-theme="{{ look_theme }}" data-vt-look-login="{{ look_login }}" data-vt-look-backdrop="{{ look_backdrop }}" data-vt-look-power="{{ look_power }}" data-vt-look-unfocused="{{ look_unfocused }}" data-vt-look-units="{{ look_units }}" data-vt-look-rates="{{ look_rates }}" data-vt-look-text="{{ look_text }}" data-vt-look-palette="{{ look_palette }}" data-vt-look-colors="{{ look_colors }}" data-vt-look-brand="{{ look_brand }}" data-vt-look-chart="{{ look_chart }}" data-vt-look-path="{{ look_path }}" data-vt-look-providers="{{ look_providers }}" data-vt-look-layout="{{ look_layout }}" data-vt-look-save="{{ look_save }}">
+<html lang="{{ lang }}" data-darkmode="true" data-vt-look-theme="{{ look_theme }}" data-vt-look-login="{{ look_login }}" data-vt-look-backdrop="{{ look_backdrop }}" data-vt-look-power="{{ look_power }}" data-vt-look-unfocused="{{ look_unfocused }}" data-vt-look-units="{{ look_units }}" data-vt-look-rates="{{ look_rates }}" data-vt-look-text="{{ look_text }}" data-vt-look-palette="{{ look_palette }}" data-vt-look-colors="{{ look_colors }}" data-vt-look-brand="{{ look_brand }}" data-vt-look-chart="{{ look_chart }}" data-vt-look-path="{{ look_path }}" data-vt-look-providers="{{ look_providers }}" data-vt-look-uplink="{{ look_uplink }}" data-vt-look-layout="{{ look_layout }}" data-vt-look-save="{{ look_save }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
