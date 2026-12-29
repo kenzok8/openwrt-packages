@@ -117,6 +117,7 @@ html[data-darkmode="true"] .mf-dashboard {
 .mf-update-modal {
 	width: min(460px, 94vw);
 	max-height: calc(100vh - 32px);
+	max-height: calc(100dvh - 24px);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -131,6 +132,8 @@ html[data-darkmode="true"] .mf-dashboard {
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
 	padding: 16px 22px 18px;
 	display: flex;
 	flex-direction: column;
@@ -4402,7 +4405,8 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 /* ============================================================================
  * v1.1.0 Settings Modal & v1.2.0 Update Modal sizing
  * ============================================================================ */
-.mf-update-modal {
+.mf-modal.mf-update-modal {
+	max-height: min(88vh, 100dvh - 24px);
 	max-width: 520px;
 }
 
@@ -4475,6 +4479,84 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	margin: 0;
 	accent-color: var(--mf-accent);
 	cursor: pointer;
+}
+
+.mf-set-screen-box {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px 13px;
+	border-radius: 12px;
+	border: 1px solid var(--mf-line);
+	background: var(--mf-subtle);
+}
+
+.mf-set-screen-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.mf-set-screen-toggle {
+	gap: 8px;
+}
+
+.mf-set-screen-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.mf-set-screen-badge.is-on {
+	background: var(--mf-ok-bg);
+	color: var(--mf-ok-fg);
+}
+
+.mf-set-screen-badge.is-off {
+	background: var(--mf-line);
+	color: var(--mf-muted);
+}
+
+.mf-set-screen-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	transition: opacity 0.15s ease;
+}
+
+.mf-set-screen-grid.is-disabled {
+	opacity: 0.45;
+	pointer-events: none;
+}
+
+.mf-set-screen-item {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.mf-set-screen-lbl {
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--mf-muted);
+}
+
+.mf-set-screen-select {
+	height: 32px;
+	padding: 0 8px;
+	font-size: 12px;
+}
+
+@media (max-width: 460px) {
+	.mf-set-screen-grid {
+		grid-template-columns: 1fr;
+	}
 }
 
 .mf-set-msg {
@@ -5012,5 +5094,79 @@ html[data-darkmode="true"] .mf-sort-menu {
 	}
 	.mf-set-foot-actions {
 		justify-content: flex-end;
+	}
+	.mf-modal-backdrop {
+		padding: 12px;
+	}
+}
+
+/* #125 Lock background scroll when any MaoFan modal or drawer is open */
+html.mf-modal-open,
+html.mf-modal-open body {
+	overflow: hidden !important;
+	overscroll-behavior: none;
+}
+
+.mf-overlay-backdrop,
+.mf-upd-notes,
+.mf-cm-body,
+.mf-drawer-body {
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+}
+
+.mf-set-screen-install-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.mf-set-screen-install-btn {
+	height: 32px;
+	padding: 0 13px;
+	border-radius: 9px;
+	border: none;
+	background: var(--mf-accent);
+	color: #ffffff;
+	font-size: 12.5px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: opacity 0.15s ease;
+}
+
+.mf-set-screen-install-btn:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+/* Keep the clients table inside its card when the bottom row is two columns (PR #113) */
+@media (min-width: 521px) and (max-width: 1480px) {
+	.mf-table th,
+	.mf-table td {
+		padding-left: 8px;
+		padding-right: 8px;
+	}
+	.mf-dev-cell {
+		gap: 8px;
+	}
+	.mf-dev-name {
+		max-width: 145px;
+	}
+	.mf-spark {
+		width: 48px;
+	}
+	.mf-rate-cell {
+		gap: 5px;
+	}
+	.mf-rate-num {
+		min-width: 48px;
+	}
+}
+
+@media (min-width: 1181px) and (max-width: 1360px) {
+	.mf-row-bottom {
+		grid-template-columns: minmax(0, 1fr);
 	}
 }

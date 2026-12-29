@@ -42,7 +42,8 @@ var staticIpSave = rpc.declare({
 var settingsSave = rpc.declare({
 	object: 'maofan',
 	method: 'settings_save',
-	params: ['wan', 'nav_layout', 'temp_layout', 'brand_title', 'wallpaper_mode', 'update_check'],
+	params: ['wan', 'nav_layout', 'temp_layout', 'brand_title', 'wallpaper_mode', 'update_check',
+		'screen_enabled', 'screen_brightness', 'screen_sleep_sec', 'screen_default_page', 'screen_wifi_qr'],
 	expect: {}
 });
 
@@ -62,7 +63,7 @@ var configImport = rpc.declare({
 var upgradeStart = rpc.declare({
 	object: 'maofan',
 	method: 'upgrade_start',
-	params: ['use_mirror', 'target'],
+	params: ['use_mirror', 'target', 'screen_only'],
 	expect: {}
 });
 
@@ -157,14 +158,22 @@ return view.extend({
 			},
 			settingsSave: function(opts) {
 				opts = opts || {};
-				return settingsSave(
+				var args = [
 					opts.wan != null ? String(opts.wan) : 'auto',
 					opts.nav_layout === 'top' ? 'top' : 'side',
 					opts.temp_layout === 'stack' ? 'stack' : 'grid',
 					opts.brand_title != null ? String(opts.brand_title) : '',
 					opts.wallpaper_mode != null ? String(opts.wallpaper_mode) : 'bing',
 					opts.update_check !== false
-				);
+				];
+				if (opts.screen_enabled !== undefined) {
+					args.push(!!opts.screen_enabled);
+					args.push(opts.screen_brightness != null ? Number(opts.screen_brightness) : 120);
+					args.push(opts.screen_sleep_sec != null ? Number(opts.screen_sleep_sec) : 0);
+					args.push(opts.screen_default_page != null ? Number(opts.screen_default_page) : 0);
+					args.push(opts.screen_wifi_qr !== false);
+				}
+				return settingsSave.apply(null, args);
 			},
 			configExport: function() {
 				return configExport();
@@ -183,7 +192,11 @@ return view.extend({
 			},
 			upgradeStart: function(opts) {
 				opts = opts || {};
-				return upgradeStart(opts.use_mirror !== false, opts.target ? String(opts.target) : '');
+				return upgradeStart(
+					opts.use_mirror !== false,
+					opts.target ? String(opts.target) : '',
+					!!opts.screen_only
+				);
 			},
 			upgradeStatus: function() {
 				return upgradeStatus();

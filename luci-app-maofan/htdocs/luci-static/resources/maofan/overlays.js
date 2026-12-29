@@ -1935,6 +1935,7 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		devChipsWrap.scrollLeft = 0;
 		requestAnimationFrame(function() {
 			backdrop.classList.add('is-open');
+			document.documentElement.classList.add('mf-modal-open');
 		});
 		fetchData();
 	}
@@ -1951,6 +1952,8 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		clearTimeout(timer);
 		clearTimeout(searchTimer);
 		backdrop.classList.remove('is-open');
+		if (!document.querySelector('.mf-overlay-backdrop.is-open'))
+			document.documentElement.classList.remove('mf-modal-open');
 		setTimeout(function() {
 			if (!isOpen)
 				backdrop.style.display = 'none';
@@ -2859,6 +2862,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		backdrop.style.display = 'flex';
 		requestAnimationFrame(function() {
 			backdrop.classList.add('is-open');
+			document.documentElement.classList.add('mf-modal-open');
 		});
 		if (callbacks && callbacks.onChange)
 			callbacks.onChange(currentMac);
@@ -2881,6 +2885,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		toggleEdit(false);
 		toggleStaticPanel(false);
 		backdrop.classList.remove('is-open');
+		if (!document.querySelector('.mf-overlay-backdrop.is-open'))
+			document.documentElement.classList.remove('mf-modal-open');
 		setTimeout(function() {
 			if (!isOpen)
 				backdrop.style.display = 'none';
