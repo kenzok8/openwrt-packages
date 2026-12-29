@@ -90,11 +90,14 @@ if (action == 'start') {
 		reply({ ok: true, started: false, running: true, message: '升级任务正在进行中' });
 
 	let use_mirror = (req.use_mirror !== false);
+	let screen_only = (req.screen_only === true || req.screen_only === 1 || req.screen_only === '1');
 	let target = (type(req.target) == 'string') ? trim(replace(req.target, /^[vV]/, '')) : '';
 	if (length(target) && !match(target, /^[0-9]+\.[0-9]+\.[0-9]+$/))
 		reply({ ok: false, error: '目标版本号格式不正确' });
 
 	let args = use_mirror ? '--mirror' : '--direct';
+	if (screen_only)
+		args += ' --screen-only';
 	if (length(target))
 		args += " --target '" + target + "'";
 

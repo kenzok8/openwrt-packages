@@ -114,7 +114,7 @@ function parse_cli_assoclist(text) {
 	let cur = null;
 
 	function parse_rate_line(line) {
-		let m = match(line, /(RX|TX):\s+([0-9.]+)\s+Mbit\/s(.*)$/);
+		let m = match(line, /(RX|TX):\s+([0-9.]+)\s+M[bB]it\/s(.*)$/);
 		if (!m)
 			return null;
 		let rest = m[3] ?? '';
@@ -134,12 +134,12 @@ function parse_cli_assoclist(text) {
 	}
 
 	for (let line in split(text, '\n')) {
-		let mm = match(line, /^([0-9a-fA-F:]{17})\s+(-?\d+)\s+dBm\s*\/\s*(-?\d+)\s+dBm/);
+		let mm = match(line, /^([0-9a-fA-F:]{17})\s+(-?\d+)\s+dBm\s*\/\s*((-?\d+)\s+dBm|unknown)/);
 		if (mm) {
 			cur = {
 				mac: lc(mm[1]),
 				signal: +mm[2],
-				noise: +mm[3],
+				noise: mm[4] != null && length(mm[4]) ? +mm[4] : null,
 				connected_time: null,
 				rx: {},
 				tx: {}
@@ -149,11 +149,48 @@ function parse_cli_assoclist(text) {
 		}
 		if (!cur)
 			continue;
+		let mld = match(line, /mld\s+addr:\s*([0-9a-fA-F:]{17})/i);
+		if (mld) {
+			let mmac = lc(mld[1]);
+			if (mmac != '00:00:00:00:00:00' && mmac != cur.mac) {
+				cur.link_mac = cur.mac;
+				cur.mld_mac = mmac;
+				cur.mac = mmac;
+			}
+			continue;
+		}
 		let parsed = parse_rate_line(line);
 		if (parsed)
 			cur[parsed.dir] = parsed.entry;
 	}
 	return stations;
+}
+
+function enrich_mld_assoc(bin, dev, assoc) {
+	if (!bin || !length(assoc))
+		return assoc;
+	if (!match(dev, /^ra/) && !fs.access('/sys/module/mt_wifi') && !fs.access('/usr/sbin/mwctl'))
+		return assoc;
+	let cli_list = parse_cli_assoclist(run_cmd(bin + ' ' + dev + ' assoclist 2>/dev/null'));
+	let link_to_mld = {};
+	for (let cs in cli_list) {
+		if (cs.link_mac && cs.mld_mac)
+			link_to_mld[cs.link_mac] = cs.mld_mac;
+	}
+	if (!length(keys(link_to_mld)))
+		return assoc;
+	for (let st in assoc) {
+		if (!st?.mac)
+			continue;
+		let lm = lc(st.mac);
+		let mm = link_to_mld[lm];
+		if (mm) {
+			st.link_mac = lm;
+			st.mld_mac = mm;
+			st.mac = mm;
+		}
+	}
+	return assoc;
 }
 
 function parse_hex_flags(s) {
@@ -220,7 +257,7 @@ function query_wireless(call_fn, cfg_mode) {
 			assoc = parse_cli_assoclist(run_cmd(bin + ' ' + dev + ' assoclist 2>/dev/null'));
 		} else {
 			info = call_fn('iwinfo', 'info', { device: dev }) ?? {};
-			assoc = call_fn('iwinfo', 'assoclist', { device: dev })?.results ?? [];
+			assoc = enrich_mld_assoc(bin, dev, call_fn('iwinfo', 'assoclist', { device: dev })?.results ?? []);
 		}
 		push(out, { device: dev, info, assoc });
 	}

@@ -15,6 +15,7 @@ STATE_TMP="/tmp/maofan-upgrade.json.new"
 LOG_FILE="/tmp/maofan-upgrade.log"
 
 USE_MIRROR=1
+SCREEN_ONLY=0
 REQ_VER=""
 TMP_DIR=""
 TARGET_VER=""
@@ -27,6 +28,10 @@ while [ "$#" -gt 0 ]; do
 			;;
 		--direct)
 			USE_MIRROR=0
+			shift
+			;;
+		--screen-only)
+			SCREEN_ONLY=1
 			shift
 			;;
 		--target)
@@ -115,14 +120,18 @@ if [ -n "$tmp_kb" ] && [ "$tmp_kb" -lt 1024 ] 2>/dev/null; then
 	fail "/tmp 临时空间不足（当前 ${tmp_kb} KB，至少需要 1024 KB）"
 fi
 
-if command -v opkg >/dev/null 2>&1; then
+if command -v apk >/dev/null 2>&1 && [ -s /lib/apk/db/installed ]; then
+	PKG_MGR="apk"
+elif command -v opkg >/dev/null 2>&1 && [ -s /usr/lib/opkg/status ]; then
 	PKG_MGR="opkg"
 elif command -v apk >/dev/null 2>&1; then
 	PKG_MGR="apk"
+elif command -v opkg >/dev/null 2>&1; then
+	PKG_MGR="opkg"
 else
 	PKG_MGR="unpack"
 fi
-log_line "环境检查通过（包管理器：${PKG_MGR}，下载工具：${FETCH_TOOL}，加速镜像：${USE_MIRROR}）"
+log_line "环境检查通过（包管理器：${PKG_MGR}，下载工具：${FETCH_TOOL}，加速镜像：${USE_MIRROR}，仅副屏：${SCREEN_ONLY}）"
 
 fetch_to_file() {
 	url="$1"
@@ -190,9 +199,21 @@ TAG_VER="v${TARGET_VER}"
 PKG1="maofan-data_${PKG_VER}_all.ipk"
 PKG2="luci-app-maofan_${PKG_VER}_all.ipk"
 PKG3="luci-theme-maofan_${PKG_VER}_all.ipk"
+PKG_SCREEN="maofan-screen_${PKG_VER}_aarch64.ipk"
 BASE_URL="https://github.com/${REPO}/releases/download/${TAG_VER}"
 CDN_BASE="https://mao.fan/openwrt/theme/releases/${TAG_VER}"
 PREFERRED_CHANNEL=""
+
+detect_screen_support() {
+	case "$(uname -m 2>/dev/null || true)" in
+		aarch64|arm64) ;;
+		*) return 1 ;;
+	esac
+	[ -c /dev/fb0 ] || return 1
+	[ "$(cat /sys/class/graphics/fb0/virtual_size 2>/dev/null || true)" = "172,320" ] || return 1
+	[ "$(cat /sys/class/graphics/fb0/bits_per_pixel 2>/dev/null || true)" = "16" ] || return 1
+	return 0
+}
 
 log_line "目标版本：${TAG_VER}（${PKG_VER}）"
 write_state "running" 3 28 "正在下载校验清单 SHA256SUMS.txt…" "$TARGET_VER"
@@ -273,9 +294,110 @@ detect_stun_arch() {
 	esac
 }
 
-# Download SHA256SUMS.txt and the 3 ipk packages with per-file progress updates
+install_screen_unpack() {
+	log_line "以兼容解包模式安装副屏组件（${PKG_SCREEN}）…"
+	mkdir -p /etc/maofan "$TMP_DIR/unpack_screen"
+	had_sc_cfg=0
+	[ -f /etc/config/maofan_screen ] && had_sc_cfg=1
+	[ "$had_sc_cfg" -eq 1 ] && cp -p /etc/config/maofan_screen "$TMP_DIR/maofan_screen.cfg.bak"
+
+	if [ -x /etc/init.d/maofan-screen ]; then
+		MAOFAN_SCREEN_RESTARTING=1 /etc/init.d/maofan-screen stop >/dev/null 2>&1 || true
+	fi
+
+	tar -xzf "$TMP_DIR/$PKG_SCREEN" -C "$TMP_DIR/unpack_screen" || return 1
+	[ -f "$TMP_DIR/unpack_screen/data.tar.gz" ] || return 1
+	: > "$TMP_DIR/screen_manifest.raw"
+	tar -tzf "$TMP_DIR/unpack_screen/data.tar.gz" | sed -n 's:^\./:/:p' >> "$TMP_DIR/screen_manifest.raw" || true
+	tar -xzf "$TMP_DIR/unpack_screen/data.tar.gz" -C / || return 1
+
+	if [ "$had_sc_cfg" -eq 1 ]; then
+		mv -f "$TMP_DIR/maofan_screen.cfg.bak" /etc/config/maofan_screen
+	fi
+
+	if [ -f "$MANIFEST_FILE" ] && [ -s "$TMP_DIR/screen_manifest.raw" ]; then
+		: > "$TMP_DIR/screen_manifest.files"
+		while IFS= read -r fpath; do
+			[ -n "$fpath" ] || continue
+			if [ -f "$fpath" ] || [ -L "$fpath" ]; then
+				printf '%s\n' "$fpath" >> "$TMP_DIR/screen_manifest.files"
+			fi
+		done < "$TMP_DIR/screen_manifest.raw"
+		cat "$MANIFEST_FILE" "$TMP_DIR/screen_manifest.files" | sort -u > "$TMP_DIR/manifest.merged"
+		mv -f "$TMP_DIR/manifest.merged" "$MANIFEST_FILE"
+	fi
+	return 0
+}
+
+install_screen_pkg() {
+	if [ "$PKG_MGR" = "opkg" ]; then
+		if [ -x /etc/init.d/maofan-screen ]; then
+			MAOFAN_SCREEN_RESTARTING=1 /etc/init.d/maofan-screen stop >/dev/null 2>&1 || true
+		fi
+		if opkg install "$TMP_DIR/$PKG_SCREEN" >> "$LOG_FILE" 2>&1; then
+			log_line "opkg 副屏组件安装完成"
+			return 0
+		elif opkg install --nodeps "$TMP_DIR/$PKG_SCREEN" >> "$LOG_FILE" 2>&1; then
+			log_line "opkg --nodeps 副屏组件安装完成"
+			return 0
+		fi
+		log_line "opkg 安装副屏受限，切换兼容解包模式…"
+	fi
+	install_screen_unpack
+}
+
+# Download SHA256SUMS.txt first
 log_line "下载 SHA256SUMS.txt…"
 download_asset "SHA256SUMS.txt" || fail "下载 SHA256SUMS.txt 失败（${TAG_VER} 可能尚未完成发布产物构建）"
+
+if [ "$SCREEN_ONLY" -eq 1 ]; then
+	detect_screen_support || fail "当前设备未检测到兼容的 172x320 副屏硬件"
+	write_state "running" 3 45 "正在下载云帆 V7 副屏组件…" "$TARGET_VER"
+	log_line "下载 ${PKG_SCREEN}…"
+	download_asset "$PKG_SCREEN" || fail "下载 ${PKG_SCREEN} 失败，请检查网络连接"
+
+	write_state "running" 4 70 "正在校验副屏组件 SHA-256…" "$TARGET_VER"
+	if command -v sha256sum >/dev/null 2>&1; then
+		sline="$(grep "  ${PKG_SCREEN}\$" "$TMP_DIR/SHA256SUMS.txt" | head -n 1 || true)"
+		[ -n "$sline" ] || fail "SHA256SUMS.txt 中缺少 ${PKG_SCREEN} 校验记录"
+		printf '%s\n' "$sline" > "$TMP_DIR/verify_screen.sums"
+		(cd "$TMP_DIR" && sha256sum -c verify_screen.sums >> "$LOG_FILE" 2>&1) || fail "副屏组件 SHA-256 校验失败，已中止安装"
+		log_line "副屏组件 SHA-256 校验通过"
+	else
+		fail "缺少 sha256sum，无法校验副屏组件"
+	fi
+
+	write_state "running" 5 88 "正在安装并启动云帆 V7 副屏…" "$TARGET_VER"
+	install_screen_pkg || fail "副屏组件安装失败，请查看日志"
+	if command -v uci >/dev/null 2>&1; then
+		[ -f /etc/config/maofan_screen ] || printf "config main 'main'\n" > /etc/config/maofan_screen
+		uci -q set maofan_screen.main=main || true
+		uci -q set maofan_screen.main.enabled='1' || true
+		uci commit maofan_screen >/dev/null 2>&1 || true
+	fi
+	screen_started=0
+	if /etc/init.d/maofan-screen enable >> "$LOG_FILE" 2>&1 &&
+	   /etc/init.d/maofan-screen restart >> "$LOG_FILE" 2>&1; then
+		for attempt in 1 2 3 4; do
+			sleep 1
+			for proc in /proc/[0-9]*; do
+				if [ "$(readlink "$proc/exe" 2>/dev/null)" = /usr/libexec/maofan-screen ]; then
+					screen_started=1
+					break 2
+				fi
+			done
+		done
+	fi
+	if [ "$screen_started" != 1 ]; then
+		/etc/init.d/maofan-screen disable >> "$LOG_FILE" 2>&1 || true
+		/etc/init.d/maofan-screen stop >> "$LOG_FILE" 2>&1 || true
+		uci -q set maofan_screen.main.enabled=0 && uci commit maofan_screen || true
+		fail "副屏已安装但启动失败，已尝试恢复原厂屏，请检查日志后重新打开设置"
+	fi
+	log_line "云帆 V7 副屏组件安装并启动完成！"
+	write_state "done" 5 100 "云帆 V7 副屏已安装并启用" "$TARGET_VER"
+	exit 0
+fi
 
 write_state "running" 3 38 "正在下载核心数据组件 (1/4)…" "$TARGET_VER"
 log_line "下载 ${PKG1}…"
@@ -303,6 +425,17 @@ if [ -n "$STUN_ARCH" ]; then
 	fi
 fi
 
+SCREEN_DOWNLOADED=0
+if detect_screen_support; then
+	write_state "running" 3 72 "检测到云帆 V7，正在下载副屏组件…" "$TARGET_VER"
+	log_line "检测到 172x320 副屏硬件，下载 ${PKG_SCREEN}…"
+	if download_asset "$PKG_SCREEN"; then
+		SCREEN_DOWNLOADED=1
+	else
+		log_line "提示：${PKG_SCREEN} 下载失败，跳过副屏更新"
+	fi
+fi
+
 # Step 4: Mandatory SHA-256 & archive integrity verification
 write_state "running" 4 76 "正在校验安装包 SHA-256 完整性…" "$TARGET_VER"
 if command -v sha256sum >/dev/null 2>&1; then
@@ -322,6 +455,14 @@ if command -v sha256sum >/dev/null 2>&1; then
 			STUN_DOWNLOADED=0
 		fi
 	fi
+	if [ "$SCREEN_DOWNLOADED" -eq 1 ]; then
+		scline="$(grep "  ${PKG_SCREEN}\$" "$TMP_DIR/SHA256SUMS.txt" | head -n 1 || true)"
+		if [ -n "$scline" ]; then
+			printf '%s\n' "$scline" >> "$TMP_DIR/verify.sums"
+		else
+			SCREEN_DOWNLOADED=0
+		fi
+	fi
 	[ "$matched_pkgs" -eq 3 ] || fail "SHA256 校验清单不完整"
 	(cd "$TMP_DIR" && sha256sum -c verify.sums >> "$LOG_FILE" 2>&1) || fail "安装包 SHA-256 校验失败，已拒绝覆盖系统文件"
 	log_line "SHA-256 完整性校验通过"
@@ -329,6 +470,10 @@ else
 	for f in "$PKG1" "$PKG2" "$PKG3"; do
 		tar -tzf "$TMP_DIR/$f" 2>/dev/null | grep -q 'data.tar.gz' || fail "${f} 归档校验失败"
 	done
+	if [ "$SCREEN_DOWNLOADED" -eq 1 ]; then
+		log_line "缺少 sha256sum，已跳过副屏更新"
+		SCREEN_DOWNLOADED=0
+	fi
 	log_line "系统未内置 sha256sum，已通过 tar 归档完整性检查"
 fi
 
@@ -396,6 +541,15 @@ if [ "$STUN_DOWNLOADED" -eq 1 ]; then
 	fi
 fi
 
+# Install or upgrade maofan-screen companion on supported GL-VB7200BE hardware
+if [ "$SCREEN_DOWNLOADED" -eq 1 ]; then
+	if install_screen_pkg; then
+		log_line "已安装/更新云帆 V7 副屏组件"
+	else
+		log_line "提示：副屏组件更新失败（不影响主题升级）"
+	fi
+fi
+
 # Clear LuCI caches and refresh static asset bust timestamp
 rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache /tmp/maofan-nat.json
 [ -f /usr/lib/opkg/status ] && touch /usr/lib/opkg/status 2>/dev/null || true
@@ -409,6 +563,13 @@ write_state "done" 5 100 "已成功升级到 ${TAG_VER}，即将自动刷新页�
 	trap '' HUP
 	sleep 2
 	[ -x /etc/init.d/maofan-collector ] && /etc/init.d/maofan-collector restart >/dev/null 2>&1 || true
+	if [ -x /etc/init.d/maofan-screen ]; then
+		sc_en="$(uci -q get maofan_screen.main.enabled 2>/dev/null || echo 1)"
+		if [ "$sc_en" != "0" ]; then
+			/etc/init.d/maofan-screen enable >/dev/null 2>&1 || true
+			/etc/init.d/maofan-screen restart >/dev/null 2>&1 || true
+		fi
+	fi
 	[ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload >/dev/null 2>&1 || true
 ) </dev/null >/dev/null 2>&1 &
 

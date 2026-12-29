@@ -317,6 +317,8 @@ function is_hw_offload_configured() {
 	return false;
 }
 
+let hw_wifi_link_to_mld = {};
+
 // Read per-station Wi-Fi byte counters via `iw dev <iface> station dump`.
 // Under MTK HNAT+WED / NSS hardware offload, nf_conntrack misses offloaded Wi-Fi flows
 // while the wireless driver's 64-bit station byte counters remain accurate.
@@ -336,8 +338,16 @@ function read_wifi_station_counters(ifaces) {
 		let cur_mac = null, sta_rx = null, sta_tx = null;
 		let flush = () => {
 			if (cur_mac && sta_rx != null && sta_tx != null) {
+				// Map Wi-Fi 7 MLO link MAC to canonical MLD MAC so counters align with ARP/DHCP
+				let key = hw_wifi_link_to_mld[cur_mac] ?? cur_mac;
 				// AP tx bytes -> client download (rx); AP rx bytes <- client upload (tx)
-				out[cur_mac] = { dev: dev, rx: sta_tx, tx: sta_rx };
+				if (out[key]) {
+					out[key].dev = out[key].dev + '+' + dev;
+					out[key].rx += sta_tx;
+					out[key].tx += sta_rx;
+				} else {
+					out[key] = { dev: dev, rx: sta_tx, tx: sta_rx };
+				}
 			}
 		};
 		for (let line in split(raw, '\n')) {
@@ -640,6 +650,7 @@ function poll_known_clients(now_ts) {
 		names[lc(mac)] = v;
 
 	let wifi_band = {};
+	let next_link_to_mld = {};
 	let next_wifi_ifaces = [];
 	let seen_wifi_ifaces = {};
 	let wifi_res = query_wireless(ubus_call, wifi_query_mode);
@@ -661,9 +672,12 @@ function poll_known_clients(now_ts) {
 		for (let st in assoc) {
 			if (st.mac)
 				wifi_band[lc(st.mac)] = band;
+			if (st.link_mac && st.mac)
+				next_link_to_mld[lc(st.link_mac)] = lc(st.mac);
 		}
 	}
 	hw_wifi_sta_ifaces = next_wifi_ifaces;
+	hw_wifi_link_to_mld = next_link_to_mld;
 
 	let neigh_map = {};
 	for (let line in split(run_command('ip neigh show 2>/dev/null'), '\n')) {

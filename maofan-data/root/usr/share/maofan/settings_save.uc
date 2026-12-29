@@ -111,15 +111,86 @@ if (need_restart) {
 	system('/bin/sh -c \'(/etc/init.d/maofan-collector restart >/dev/null 2>&1) </dev/null >/dev/null 2>&1 &\'');
 }
 
+// Optional GL-VB7200BE screen settings (only touched when screen_enabled is provided and binary exists)
+let screen_reply = null;
+if (exists(req, 'screen_enabled') && req.screen_enabled != null && fs.access('/usr/libexec/maofan-screen', 'x')) {
+	let sc_en = (req.screen_enabled === false || req.screen_enabled === 0 || req.screen_enabled === '0') ? '0' : '1';
+	let sc_br = int(req.screen_brightness ?? 120);
+	if (sc_br == null || sc_br < 5) sc_br = 30;
+	if (sc_br > 120) sc_br = 120;
+	let sc_sl = int(req.screen_sleep_sec ?? 0);
+	if (sc_sl == null || sc_sl < 0) sc_sl = 0;
+	if (sc_sl > 86400) sc_sl = 86400;
+	let sc_pg = int(req.screen_default_page ?? 0);
+	if (sc_pg == null || sc_pg < 0 || sc_pg > 3) sc_pg = 0;
+
+	if (!fs.access('/etc/config/maofan_screen')) {
+		try { fs.writefile('/etc/config/maofan_screen', "config main 'main'\n"); } catch (e) {}
+	}
+	let prev_sc_en = trim('' + (cfg.get('maofan_screen', 'main', 'enabled') ?? ''));
+	let prev_sc_br = trim('' + (cfg.get('maofan_screen', 'main', 'brightness') ?? ''));
+	let prev_sc_sl = trim('' + (cfg.get('maofan_screen', 'main', 'sleep_sec') ?? ''));
+	let prev_sc_pg = trim('' + (cfg.get('maofan_screen', 'main', 'default_page') ?? ''));
+	let prev_sc_qr = trim('' + (cfg.get('maofan_screen', 'main', 'wifi_qr') ?? ''));
+	let sc_qr = (exists(req, 'screen_wifi_qr') && req.screen_wifi_qr != null)
+		? ((req.screen_wifi_qr === false || req.screen_wifi_qr === 0 || req.screen_wifi_qr === '0') ? '0' : '1')
+		: (prev_sc_qr == '0' ? '0' : '1');
+
+	if (!cfg.get('maofan_screen', 'main'))
+		cfg.set('maofan_screen', 'main', 'main');
+	cfg.set('maofan_screen', 'main', 'enabled', sc_en);
+	cfg.set('maofan_screen', 'main', 'brightness', '' + sc_br);
+	cfg.set('maofan_screen', 'main', 'sleep_sec', '' + sc_sl);
+	cfg.set('maofan_screen', 'main', 'default_page', '' + sc_pg);
+	cfg.set('maofan_screen', 'main', 'wifi_qr', sc_qr);
+
+	if (!cfg.commit('maofan_screen'))
+		reply({ ok: false, error: '保存副屏配置失败，请检查只读文件系统或权限' });
+
+	let sc_running = false;
+	for (let entry in fs.lsdir('/proc') ?? []) {
+		if (match(entry, /^[0-9]+$/) && fs.readlink('/proc/' + entry + '/exe') == '/usr/libexec/maofan-screen') {
+			sc_running = true;
+			break;
+		}
+	}
+
+	let sc_changed = (prev_sc_en != sc_en || prev_sc_br != ('' + sc_br) || prev_sc_sl != ('' + sc_sl) || prev_sc_pg != ('' + sc_pg) || (prev_sc_qr != '' ? prev_sc_qr : '1') != sc_qr);
+	if (sc_en == '1') {
+		if (sc_changed || !sc_running) {
+			system('/bin/sh -c \'(/etc/init.d/maofan-screen enable >/dev/null 2>&1; /etc/init.d/maofan-screen restart >/dev/null 2>&1) </dev/null >/dev/null 2>&1 &\'');
+		}
+	} else {
+		if (sc_changed || sc_running) {
+			system('/bin/sh -c \'(/etc/init.d/maofan-screen disable >/dev/null 2>&1; /etc/init.d/maofan-screen stop >/dev/null 2>&1) </dev/null >/dev/null 2>&1 &\'');
+		}
+	}
+
+	screen_reply = {
+		supported: true,
+		installed: true,
+		enabled: sc_en == '1',
+		running: sc_en == '1',
+		brightness: sc_br,
+		sleep_sec: sc_sl,
+		default_page: sc_pg,
+		wifi_qr: sc_qr == '1'
+	};
+}
+
+let out_settings = {
+	wan: wan_val,
+	nav_layout: nav_layout,
+	temp_layout: temp_layout,
+	brand_title: raw_brand,
+	wallpaper_mode: wp_mode,
+	update_check: upd_val == '1'
+};
+if (screen_reply)
+	out_settings.screen = screen_reply;
+
 reply({
 	ok: true,
 	restarted: need_restart,
-	settings: {
-		wan: wan_val,
-		nav_layout: nav_layout,
-		temp_layout: temp_layout,
-		brand_title: raw_brand,
-		wallpaper_mode: wp_mode,
-		update_check: upd_val == '1'
-	}
+	settings: out_settings
 });
