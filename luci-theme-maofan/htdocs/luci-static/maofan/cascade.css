@@ -1588,7 +1588,9 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 	margin-top: 8px;
 }
 
-.controls > * > label + div:not(.cbi-progressbar) {
+/* package-manager.js wraps its controls in span.control-group instead of div (#95, PR #116) */
+.controls > * > label + div:not(.cbi-progressbar),
+.controls > * > label + span:not(.cbi-progressbar) {
 	margin-top: 8px;
 }
 
