@@ -6,7 +6,8 @@
 			"file": {
 				"/var/log/autosign.log": [ "read" ],
 				"/tmp/log/autosign.log": [ "read" ],
-				"/tmp/autosign_status.txt": [ "read" ]
+				"/tmp/autosign_status.txt": [ "read" ],
+				"/tmp/autosign_running.pid": [ "read" ]
 			}
 		},
 		"write": {

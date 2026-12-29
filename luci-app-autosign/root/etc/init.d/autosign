@@ -6,81 +6,96 @@ USE_PROCD=1
 CRON_FILE="/etc/crontabs/root"
 AUTOSIGN_BIN="/usr/share/autosign/autosign.sh"
 
-strip_leading_zero() {
-	local v="$1"
-	while [ "${#v}" -gt 1 ] && [ "${v#0}" != "$v" ]; do
-		v="${v#0}"
+strip_zero_var() {
+	SZ_OUT="$1"
+	while [ "${#SZ_OUT}" -gt 1 ] && [ "${SZ_OUT#0}" != "$SZ_OUT" ]; do
+		SZ_OUT="${SZ_OUT#0}"
 	done
-	echo "${v:-0}"
+	[ -z "$SZ_OUT" ] && SZ_OUT="0"
 }
 
 is_valid_cron() {
-	local expr="$1"
+	local expr="$1" f nl='
+'
 	case "$expr" in
-		*[\;\|\&\`\$\>\<\"\'\\]*) return 1 ;;
+		""|*"$nl"*|*[\;\|\&\`\$\>\<\"\'\\]*) return 1 ;;
 	esac
-	printf '%s\n' "$expr" | awk '
-	NR > 1 { exit 1 }
-	{
-		if (NF != 5) exit 1
-		for (i = 1; i <= 5; i++) {
-			if ($i !~ /^[0-9*,\/-]+$/) exit 1
-		}
-	}
-	END { if (NR != 1) exit 1 }'
+	set -f
+	set -- $expr
+	set +f
+	[ "$#" -eq 5 ] || return 1
+	for f in "$@"; do
+		case "$f" in
+			""|*[!0-9*,/-]*) return 1 ;;
+		esac
+	done
+	return 0
 }
 
 add_task_cron() {
-	local section="$1"
-	local enabled name run_hour run_minute custom_cron
+	local section="$1" enabled name run_hour run_minute custom_cron
 	config_get_bool enabled "$section" enabled 0
 	[ "$enabled" -ne 1 ] && return 0
 
 	config_get name "$section" name "$section"
-	config_get run_hour "$section" run_hour "08"
-	config_get run_minute "$section" run_minute "30"
 	config_get custom_cron "$section" custom_cron ""
 
-	custom_cron=$(printf '%s' "$custom_cron" | tr '\r\n' '  ' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+	if [ -n "$custom_cron" ]; then
+		local cr
+		cr=$(printf '\r')
+		while :; do case "$custom_cron" in *"$cr"*) custom_cron="${custom_cron%%"$cr"*} ${custom_cron#*"$cr"}" ;; *) break ;; esac; done
+		while :; do case "$custom_cron" in ' '*|'	'*) custom_cron="${custom_cron#?}" ;; *) break ;; esac; done
+		while :; do case "$custom_cron" in *' '|*'	') custom_cron="${custom_cron%?}" ;; *) break ;; esac; done
+	fi
 
 	if [ -n "$custom_cron" ]; then
 		if is_valid_cron "$custom_cron"; then
-			echo "$custom_cron $AUTOSIGN_BIN run $section >/dev/null 2>&1" >> "$CRON_FILE"
+			printf '%s %s run %s >/dev/null 2>&1\n' "$custom_cron" "$AUTOSIGN_BIN" "$section" >> "$CRON_TMP"
 			logger -t autosign "已添加任务 [$name]，自定义计划: $custom_cron"
 		else
 			logger -t autosign "任务 [$name] 的自定义 Cron 表达式无效，已跳过: $custom_cron"
 			return 0
 		fi
 	else
-		local cron_min=$(strip_leading_zero "${run_minute:-30}")
-		local cron_hour=$(strip_leading_zero "${run_hour:-08}")
-		echo "$cron_min $cron_hour * * * $AUTOSIGN_BIN run $section >/dev/null 2>&1" >> "$CRON_FILE"
+		config_get run_hour "$section" run_hour "08"
+		config_get run_minute "$section" run_minute "30"
+		local cron_min cron_hour
+		strip_zero_var "${run_minute:-30}"; cron_min="$SZ_OUT"
+		strip_zero_var "${run_hour:-08}"; cron_hour="$SZ_OUT"
+		printf '%s %s * * * %s run %s >/dev/null 2>&1\n' "$cron_min" "$cron_hour" "$AUTOSIGN_BIN" "$section" >> "$CRON_TMP"
 		logger -t autosign "已添加任务 [$name]，每天 $cron_hour:$cron_min 执行"
 	fi
 	CRON_COUNT=$((CRON_COUNT + 1))
 }
 
 update_cron() {
-	local global_enabled daily_summary summary_hour summary_minute
+	local global_enabled daily_summary summary_hour summary_minute line
 	config_load autosign
 	config_get_bool global_enabled global enabled 0
 	config_get_bool daily_summary global daily_summary 0
 	config_get summary_hour global summary_hour "21"
 	config_get summary_minute global summary_minute "00"
 
-	mkdir -p /etc/crontabs
-	touch "$CRON_FILE"
+	[ -d /etc/crontabs ] || mkdir -p /etc/crontabs
+	[ -f "$CRON_FILE" ] || : > "$CRON_FILE"
 
-	sed -i '/autosign.sh/d' "$CRON_FILE" 2>/dev/null
+	CRON_TMP="/tmp/autosign_cron.$$"
+	{
+		while IFS= read -r line || [ -n "$line" ]; do
+			case "$line" in *autosign.sh*) continue ;; esac
+			printf '%s\n' "$line"
+		done < "$CRON_FILE"
+	} > "$CRON_TMP"
 
 	if [ "$global_enabled" = "1" ]; then
 		CRON_COUNT=0
 		config_foreach add_task_cron task
 
 		if [ "$daily_summary" = "1" ]; then
-			local s_min=$(strip_leading_zero "${summary_minute:-00}")
-			local s_hour=$(strip_leading_zero "${summary_hour:-21}")
-			echo "$s_min $s_hour * * * $AUTOSIGN_BIN summary >/dev/null 2>&1" >> "$CRON_FILE"
+			local s_min s_hour
+			strip_zero_var "${summary_minute:-00}"; s_min="$SZ_OUT"
+			strip_zero_var "${summary_hour:-21}"; s_hour="$SZ_OUT"
+			printf '%s %s * * * %s summary >/dev/null 2>&1\n' "$s_min" "$s_hour" "$AUTOSIGN_BIN" >> "$CRON_TMP"
 			logger -t autosign "已启用每日汇总推送: 每天 $s_hour:$s_min"
 		fi
 
@@ -93,8 +108,13 @@ update_cron() {
 		logger -t autosign "已停用"
 	fi
 
-	/etc/init.d/cron enable >/dev/null 2>&1
-	/etc/init.d/cron restart >/dev/null 2>&1
+	if ! cmp -s "$CRON_FILE" "$CRON_TMP" 2>/dev/null; then
+		mv "$CRON_TMP" "$CRON_FILE"
+		/etc/init.d/cron enable >/dev/null 2>&1
+		/etc/init.d/cron restart >/dev/null 2>&1
+	else
+		rm -f "$CRON_TMP"
+	fi
 }
 
 start_service() {
@@ -103,8 +123,19 @@ start_service() {
 
 stop_service() {
 	if [ -f "$CRON_FILE" ]; then
-		sed -i '/autosign.sh/d' "$CRON_FILE" 2>/dev/null
-		/etc/init.d/cron restart >/dev/null 2>&1
+		local tmp="/tmp/autosign_cron.$$" line
+		{
+			while IFS= read -r line || [ -n "$line" ]; do
+				case "$line" in *autosign.sh*) continue ;; esac
+				printf '%s\n' "$line"
+			done < "$CRON_FILE"
+		} > "$tmp"
+		if ! cmp -s "$CRON_FILE" "$tmp" 2>/dev/null; then
+			mv "$tmp" "$CRON_FILE"
+			/etc/init.d/cron restart >/dev/null 2>&1
+		else
+			rm -f "$tmp"
+		fi
 	fi
 	logger -t autosign "已停止"
 }

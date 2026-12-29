@@ -1,0 +1,154 @@
+[
+  {
+    "title": "通用 JSON API 签到（带动态时间戳）",
+    "desc": "常见 POST JSON 接口，支持 {{timestamp}} / {{date}} 动态变量与摘要提取。",
+    "cfg": {
+      "name": "通用 API 签到",
+      "run_hour": "08",
+      "run_minute": "30",
+      "type": "http",
+      "method": "POST",
+      "url": "https://example.com/api/checkin?t={{timestamp}}",
+      "proxy_mode": "global",
+      "headers": "User-Agent: Mozilla/5.0\nContent-Type: application/json",
+      "data": "{\"date\":\"{{date}}\",\"action\":\"checkin\"}",
+      "match_keyword": "success|已签到|\"code\":0",
+      "fail_keyword": "未登录|unauthorized|expired",
+      "result_regex": "\"msg\"[[:space:]]*:[[:space:]]*\"([^\"]+)\""
+    }
+  },
+  {
+    "title": "Discuz! 论坛两步签到（提取 formhash）",
+    "desc": "先 GET 提取 formhash 注入 {{token}}，自动透传 UA/Referer，再 POST 签到。",
+    "cfg": {
+      "name": "Discuz 论坛签到",
+      "run_hour": "08",
+      "run_minute": "15",
+      "type": "http",
+      "method": "POST",
+      "pre_url": "https://bbs.example.com/plugin.php?id=dsu_paulsign:sign",
+      "pre_method": "GET",
+      "pre_regex": "formhash=([a-zA-Z0-9]+)",
+      "url": "https://bbs.example.com/plugin.php?id=dsu_paulsign:sign&operation=qiandao&infloat=1&inajax=1",
+      "proxy_mode": "direct",
+      "headers": "User-Agent: Mozilla/5.0\nContent-Type: application/x-www-form-urlencoded",
+      "data": "formhash={{token}}&qdxq=kx",
+      "match_keyword": "签到成功|已经签到",
+      "fail_keyword": "请先登录|未登录"
+    }
+  },
+  {
+    "title": "恩山无线论坛每日访问保活",
+    "desc": "模拟浏览器访问恩山个人页并续期 Cookie，填入 Cookie 即可。",
+    "cfg": {
+      "name": "恩山论坛签到",
+      "run_hour": "08",
+      "run_minute": "20",
+      "type": "http",
+      "method": "GET",
+      "url": "https://www.right.com.cn/forum/home.php?mod=spacecp&ac=credit&showcredit=1",
+      "proxy_mode": "direct",
+      "auto_update_cookie": "1",
+      "headers": "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36\nReferer: https://www.right.com.cn/forum/",
+      "match_keyword": "积分|恩山币",
+      "fail_keyword": "登录|您需要先登录"
+    }
+  },
+  {
+    "title": "GLaDOS 自动签到",
+    "desc": "POST JSON 签到并自动提取推送消息，默认走全局代理。",
+    "cfg": {
+      "name": "GLaDOS 签到",
+      "run_hour": "09",
+      "run_minute": "00",
+      "type": "http",
+      "method": "POST",
+      "url": "https://glados.rocks/api/user/checkin",
+      "proxy_mode": "global",
+      "headers": "User-Agent: Mozilla/5.0\nContent-Type: application/json;charset=UTF-8\nOrigin: https://glados.rocks",
+      "data": "{\"token\":\"glados.one\"}",
+      "match_keyword": "Checkin!|Checkin Repeats",
+      "fail_keyword": "Please Login|expired",
+      "result_regex": "\"message\"[[:space:]]*:[[:space:]]*\"([^\"]+)\""
+    }
+  },
+  {
+    "title": "V2EX 每日登录奖励（提取 once）",
+    "desc": "先访问任务页提取 once 注入 {{token}}，再 GET 领铜币。",
+    "cfg": {
+      "name": "V2EX 签到",
+      "run_hour": "08",
+      "run_minute": "45",
+      "type": "http",
+      "method": "GET",
+      "pre_url": "https://www.v2ex.com/mission/daily",
+      "pre_method": "GET",
+      "pre_regex": "once=([0-9]+)",
+      "url": "https://www.v2ex.com/mission/daily/redeem?once={{token}}",
+      "proxy_mode": "global",
+      "headers": "User-Agent: Mozilla/5.0\nReferer: https://www.v2ex.com/mission/daily",
+      "match_keyword": "已成功领取|每日登录奖励已领取",
+      "fail_keyword": "需要先登录|signin"
+    }
+  },
+  {
+    "title": "百度贴吧全关注批量签到（在线脚本）",
+    "desc": "自动拉取全部关注贴吧并逐个签到，填入 BDUSS 即可运行。",
+    "cfg": {
+      "name": "百度贴吧签到",
+      "run_hour": "08",
+      "run_minute": "05",
+      "type": "inline",
+      "script_content": "#!/bin/sh\nBDUSS=\"在这里填入你的BDUSS\"\ntbs_json=$(curl -sSkL -m 15 -H \"Cookie: BDUSS=$BDUSS\" \"https://tieba.baidu.com/dc/common/tbs\")\nprintf '%s' \"$tbs_json\" | grep -q '\"is_login\":1' || { echo \"BDUSS无效或已过期\"; exit 1; }\ntbs=$(printf '%s' \"$tbs_json\" | jsonfilter -e '@.tbs' 2>/dev/null)\nlike_json=$(curl -sSkL -m 20 -H \"Cookie: BDUSS=$BDUSS\" \"https://tieba.baidu.com/mo/q/newmoindex\")\nforums=$(printf '%s' \"$like_json\" | jsonfilter -e '@.data.like_forum[*].forum_name' 2>/dev/null | awk '!seen[$0]++')\n[ -z \"$forums\" ] && { echo \"未获取到关注贴吧\"; exit 0; }\ntotal=0; ok=0; skip=0; fail=0; OLD_IFS=\"$IFS\"; IFS='\n'\nfor kw in $forums; do\n  [ -z \"$kw\" ] && continue; total=$((total+1))\n  sign=$(printf 'kw=%stbs=%stiebaclient!!!' \"$kw\" \"$tbs\" | md5sum | awk '{print $1}')\n  res=$(curl -sSk -m 15 -H \"Cookie: BDUSS=$BDUSS\" --data-urlencode \"kw=$kw\" --data-urlencode \"tbs=$tbs\" --data-urlencode \"sign=$sign\" \"https://c.tieba.baidu.com/c/c/forum/sign\")\n  if printf '%s' \"$res\" | grep -q '\"error_code\":\"0\"'; then ok=$((ok+1))\n  elif printf '%s' \"$res\" | grep -q '\"error_code\":\"160002\"'; then skip=$((skip+1))\n  else fail=$((fail+1)); fi\ndone\nIFS=\"$OLD_IFS\"\necho \"贴吧完成: 共${total}个, 新签${ok}, 已签${skip}, 失败${fail}\"\n[ \"$ok\" -eq 0 ] && [ \"$skip\" -eq 0 ] && [ \"$fail\" -gt 0 ] && exit 1\nexit 0"
+    }
+  },
+  {
+    "title": "米游社原神每日签到（在线脚本）",
+    "desc": "自动识别原神 UID 并计算动态 DS 签名，填入 user.mihoyo.com Cookie 即可。",
+    "cfg": {
+      "name": "米游社原神签到",
+      "run_hour": "08",
+      "run_minute": "15",
+      "type": "inline",
+      "script_content": "#!/bin/sh\nCOOKIE='在这里填入米哈游Cookie'\nACT_ID=\"e202311201442471\"; APP_VER=\"2.71.1\"; SALT=\"t0qEgfub6cvueAPgR5m9aQWWVciEer7v\"\nUA=\"Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 miHoYoBBS/2.71.1\"\nroles=$(curl -sSk -m 15 -A \"$UA\" -H \"Cookie: $COOKIE\" \"https://api-takumi.mihoyo.com/binding/api/getUserGameRolesByCookie?game_biz=hk4e_cn\")\n[ \"$(printf '%s' \"$roles\" | jsonfilter -e '@.retcode' 2>/dev/null)\" = \"0\" ] || { echo \"获取角色失败(Cookie可能已失效)\"; exit 1; }\nuid=$(printf '%s' \"$roles\" | jsonfilter -e '@.data.list[0].game_uid' 2>/dev/null)\nregion=$(printf '%s' \"$roles\" | jsonfilter -e '@.data.list[0].region' 2>/dev/null)\nnick=$(printf '%s' \"$roles\" | jsonfilter -e '@.data.list[0].nickname' 2>/dev/null)\nt=$(date +%s)\nr=$(awk -v s=\"$((t+$$))\" 'BEGIN{srand(s);c=\"abcdefghijklmnopqrstuvwxyz0123456789\";for(i=1;i<=6;i++)o=o substr(c,int(rand()*36)+1,1);print o}')\nc=$(printf 'salt=%s&t=%s&r=%s' \"$SALT\" \"$t\" \"$r\" | md5sum | awk '{print $1}')\nres=$(curl -sSk -m 15 -X POST -A \"$UA\" -H \"Cookie: $COOKIE\" -H \"DS: ${t},${r},${c}\" -H \"x-rpc-app_version: $APP_VER\" -H \"x-rpc-client_type: 5\" -H \"x-rpc-signgame: hk4e\" -H \"Origin: https://act.mihoyo.com\" -H \"Referer: https://act.mihoyo.com/\" -H \"Content-Type: application/json\" -d \"{\\\"act_id\\\":\\\"$ACT_ID\\\",\\\"region\\\":\\\"$region\\\",\\\"uid\\\":\\\"$uid\\\",\\\"lang\\\":\\\"zh-cn\\\"}\" \"https://api-takumi.mihoyo.com/event/luna/sign\")\ncode=$(printf '%s' \"$res\" | jsonfilter -e '@.retcode' 2>/dev/null)\nif [ \"$code\" = \"0\" ] || [ \"$code\" = \"-5003\" ]; then echo \"原神[$nick/$uid] 签到成功/已签\"; exit 0; fi\necho \"原神[$nick/$uid] 失败(retcode=$code)\"; exit 1"
+    }
+  },
+  {
+    "title": "哔哩哔哩每日登录保活（在线脚本）",
+    "desc": "检查登录态并领取每日登录经验，填入完整 B 站 Cookie 即可。",
+    "cfg": {
+      "name": "哔哩哔哩签到",
+      "run_hour": "08",
+      "run_minute": "10",
+      "type": "inline",
+      "script_content": "#!/bin/sh\nCOOKIE='在这里填入B站Cookie'\nres=$(curl -sSk -m 15 -A \"Mozilla/5.0\" -H \"Cookie: $COOKIE\" \"https://api.bilibili.com/x/web-interface/nav\")\nis_login=$(printf '%s' \"$res\" | jsonfilter -e '@.data.isLogin' 2>/dev/null)\n[ \"$is_login\" = \"true\" ] || { echo \"B站Cookie已失效\"; exit 1; }\nuname=$(printf '%s' \"$res\" | jsonfilter -e '@.data.uname' 2>/dev/null)\nlv=$(printf '%s' \"$res\" | jsonfilter -e '@.data.level_info.current_level' 2>/dev/null)\ncoin=$(printf '%s' \"$res\" | jsonfilter -e '@.data.money' 2>/dev/null)\necho \"B站[$uname] Lv${lv} 硬币:${coin} 登录保活成功\"\nexit 0"
+    }
+  },
+  {
+    "title": "网站保活 / 定时 Webhook 触发",
+    "desc": "适合定时唤醒服务或保活面板，默认开启静默模式仅失败时告警。",
+    "cfg": {
+      "name": "服务保活任务",
+      "run_hour": "06",
+      "run_minute": "00",
+      "custom_cron": "0 */6 * * *",
+      "type": "http",
+      "method": "GET",
+      "url": "https://example.com/health?t={{timestamp}}",
+      "proxy_mode": "direct",
+      "notify_mute": "1",
+      "headers": "User-Agent: Mozilla/5.0"
+    }
+  },
+  {
+    "title": "在线 Shell 脚本示例",
+    "desc": "直接在网页编写自定义 Shell，退出码 0 视为成功。",
+    "cfg": {
+      "name": "自定义在线脚本",
+      "run_hour": "07",
+      "run_minute": "30",
+      "type": "inline",
+      "script_content": "#!/bin/sh\nresp=$(curl -s -m 15 https://httpbin.org/get)\necho \"$resp\" | grep -q \"url\" && echo \"脚本签到成功\" && exit 0\necho \"脚本签到失败\"\nexit 1"
+    }
+  }
+]

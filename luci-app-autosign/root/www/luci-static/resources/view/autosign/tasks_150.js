@@ -9,52 +9,41 @@ var TASK_FIELDS = [
 	'enabled', 'name', 'run_hour', 'run_minute', 'custom_cron', 'type', 'method', 'url',
 	'proxy_mode', 'proxy_url', 'pre_url', 'pre_method', 'pre_data', 'pre_regex',
 	'auto_update_cookie', 'headers', 'cookie', 'data', 'match_keyword', 'fail_keyword',
-	'match_regex', 'script_cmd', 'script_content'
+	'match_regex', 'result_regex', 'notify_mute', 'script_cmd', 'script_content'
 ];
 var ALL_NOTIFY = ['pushplus', 'serverchan', 'telegram', 'bark', 'wecom', 'dingtalk', 'feishu', 'gotify', 'ntfy', 'webhook'];
 var IGNORED_HDR = { 'content-length': 1, host: 1, authority: 1, 'accept-encoding': 1, connection: 1, priority: 1, dnt: 1, 'upgrade-insecure-requests': 1 };
+var IS_EN = (typeof L !== 'undefined' && L.env && L.env.lang && !/^zh/i.test(L.env.lang));
+var EN_MAP = {
+	'定时签到': 'Auto Sign', '基本设置': 'General Settings', '任务列表': 'Tasks', '消息推送': 'Notifications', '运行日志': 'Logs',
+	'启用': 'Enable', '随机延迟 (秒)': 'Random Delay (s)', '失败重试次数': 'Retry Count', '重试间隔 (秒)': 'Retry Interval (s)',
+	'并发任务数': 'Concurrency', '连续失败自动暂停': 'Auto-Disable After Failures', '全局代理': 'Global Proxy',
+	'任务名称': 'Name', '执行计划': 'Schedule', '类型': 'Type', '上次运行': 'Last Run', '操作': 'Actions',
+	'测试': 'Test', '换 Cookie': 'Cookie', '复制': 'Clone', '取消': 'Cancel', '关闭': 'Close', '保存': 'Save',
+	'从 cURL / 报文导入': 'Import cURL / HTTP', '预设模板': 'Templates', '导入 JSON': 'Import JSON', '导出 JSON': 'Export JSON',
+	'立即测试全部': 'Run All Now', '刷新日志': 'Refresh', '下载日志': 'Download Log', '清空日志': 'Clear Log',
+	'全部任务': 'All Tasks', '搜索日志关键词...': 'Filter logs...', '仅看异常': 'Errors Only',
+	'成功': 'OK', '失败': 'Failed', 'Cookie 失效': 'Expired', '执行中...': 'Running...',
+	'静默模式': 'Mute Notify', '结果摘要提取正则': 'Result Extract Regex', '推送渠道': 'Channel',
+	'仅失败时推送': 'Notify on Failure Only', '附带响应摘要': 'Include Response Snippet', '每日汇总推送 (日报)': 'Daily Summary'
+};
+function T(s) { return _(IS_EN && EN_MAP[s] ? EN_MAP[s] : s); }
 
-var PRESET_TEMPLATES = [
-	{
-		title: '通用 JSON API 签到（带动态时间戳）',
-		desc: '常见 POST JSON 接口，支持 {{timestamp}} / {{date}} 动态变量。',
-		cfg: { name: '通用 API 签到', run_hour: '08', run_minute: '30', type: 'http', method: 'POST', url: 'https://example.com/api/checkin?t={{timestamp}}', proxy_mode: 'global', headers: 'User-Agent: Mozilla/5.0\nContent-Type: application/json', data: '{"date":"{{date}}","action":"checkin"}', match_keyword: 'success|已签到|"code":0', fail_keyword: '未登录|unauthorized|expired' }
-	},
-	{
-		title: 'Discuz! 论坛两步签到（提取 formhash）',
-		desc: '先 GET 提取 formhash 注入 {{token}}，再 POST 签到。',
-		cfg: { name: 'Discuz 论坛签到', run_hour: '08', run_minute: '15', type: 'http', method: 'POST', pre_url: 'https://bbs.example.com/plugin.php?id=dsu_paulsign:sign', pre_method: 'GET', pre_regex: 'formhash=([a-zA-Z0-9]+)', url: 'https://bbs.example.com/plugin.php?id=dsu_paulsign:sign&operation=qiandao&infloat=1&inajax=1', proxy_mode: 'direct', headers: 'User-Agent: Mozilla/5.0\nContent-Type: application/x-www-form-urlencoded', data: 'formhash={{token}}&qdxq=kx', match_keyword: '签到成功|已经签到', fail_keyword: '请先登录|未登录' }
-	},
-	{
-		title: 'GLaDOS 自动签到',
-		desc: 'POST JSON 签到，默认走全局代理，填入 Cookie 即可。',
-		cfg: { name: 'GLaDOS 签到', run_hour: '09', run_minute: '00', type: 'http', method: 'POST', url: 'https://glados.rocks/api/user/checkin', proxy_mode: 'global', headers: 'User-Agent: Mozilla/5.0\nContent-Type: application/json;charset=UTF-8\nOrigin: https://glados.rocks', data: '{"token":"glados.one"}', match_keyword: 'Checkin!|Checkin Repeats', fail_keyword: 'Please Login|expired' }
-	},
-	{
-		title: 'V2EX 每日登录奖励（提取 once）',
-		desc: '先访问任务页提取 once 注入 {{token}}，再 GET 领铜币。',
-		cfg: { name: 'V2EX 签到', run_hour: '08', run_minute: '45', type: 'http', method: 'GET', pre_url: 'https://www.v2ex.com/mission/daily', pre_method: 'GET', pre_regex: 'once=([0-9]+)', url: 'https://www.v2ex.com/mission/daily/redeem?once={{token}}', proxy_mode: 'global', headers: 'User-Agent: Mozilla/5.0\nReferer: https://www.v2ex.com/mission/daily', match_keyword: '已成功领取|每日登录奖励已领取', fail_keyword: '需要先登录|signin' }
-	},
-	{
-		title: '百度贴吧全关注批量签到（在线脚本）',
-		desc: '自动拉取全部关注贴吧并逐个签到，填入 BDUSS 即可运行。',
-		cfg: { name: '百度贴吧签到', run_hour: '08', run_minute: '05', type: 'inline', script_content: '#!/bin/sh\nBDUSS="在这里填入你的BDUSS"\ntbs_json=$(curl -sSkL -m 15 -H "Cookie: BDUSS=$BDUSS" "https://tieba.baidu.com/dc/common/tbs")\nprintf \'%s\' "$tbs_json" | grep -q \'"is_login":1\' || { echo "BDUSS无效或已过期"; exit 1; }\ntbs=$(printf \'%s\' "$tbs_json" | jsonfilter -e \'@.tbs\' 2>/dev/null)\nlike_json=$(curl -sSkL -m 20 -H "Cookie: BDUSS=$BDUSS" "https://tieba.baidu.com/mo/q/newmoindex")\nforums=$(printf \'%s\' "$like_json" | jsonfilter -e \'@.data.like_forum[*].forum_name\' 2>/dev/null | awk \'!seen[$0]++\')\n[ -z "$forums" ] && { echo "未获取到关注贴吧"; exit 0; }\ntotal=0; ok=0; skip=0; fail=0; OLD_IFS="$IFS"; IFS=\'\n\'\nfor kw in $forums; do\n  [ -z "$kw" ] && continue; total=$((total+1))\n  sign=$(printf \'kw=%stbs=%stiebaclient!!!\' "$kw" "$tbs" | md5sum | awk \'{print $1}\')\n  res=$(curl -sSk -m 15 -H "Cookie: BDUSS=$BDUSS" --data-urlencode "kw=$kw" --data-urlencode "tbs=$tbs" --data-urlencode "sign=$sign" "https://c.tieba.baidu.com/c/c/forum/sign")\n  if printf \'%s\' "$res" | grep -q \'"error_code":"0"\'; then ok=$((ok+1))\n  elif printf \'%s\' "$res" | grep -q \'"error_code":"160002"\'; then skip=$((skip+1))\n  else fail=$((fail+1)); fi\ndone\nIFS="$OLD_IFS"\necho "贴吧完成: 共${total}个, 新签${ok}, 已签${skip}, 失败${fail}"\n[ "$ok" -eq 0 ] && [ "$skip" -eq 0 ] && [ "$fail" -gt 0 ] && exit 1\nexit 0' }
-	},
-	{
-		title: '米游社原神每日签到（在线脚本）',
-		desc: '自动识别原神 UID 并计算动态 DS 签名，填入 user.mihoyo.com Cookie 即可。',
-		cfg: { name: '米游社原神签到', run_hour: '08', run_minute: '15', type: 'inline', script_content: '#!/bin/sh\nCOOKIE=\'在这里填入米哈游Cookie\'\nACT_ID="e202311201442471"; APP_VER="2.71.1"; SALT="t0qEgfub6cvueAPgR5m9aQWWVciEer7v"\nUA="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 miHoYoBBS/2.71.1"\nroles=$(curl -sSk -m 15 -A "$UA" -H "Cookie: $COOKIE" "https://api-takumi.mihoyo.com/binding/api/getUserGameRolesByCookie?game_biz=hk4e_cn")\n[ "$(printf \'%s\' "$roles" | jsonfilter -e \'@.retcode\' 2>/dev/null)" = "0" ] || { echo "获取角色失败(Cookie可能已失效)"; exit 1; }\nuid=$(printf \'%s\' "$roles" | jsonfilter -e \'@.data.list[0].game_uid\' 2>/dev/null)\nregion=$(printf \'%s\' "$roles" | jsonfilter -e \'@.data.list[0].region\' 2>/dev/null)\nnick=$(printf \'%s\' "$roles" | jsonfilter -e \'@.data.list[0].nickname\' 2>/dev/null)\nt=$(date +%s)\nr=$(awk -v s="$((t+$$))" \'BEGIN{srand(s);c="abcdefghijklmnopqrstuvwxyz0123456789";for(i=1;i<=6;i++)o=o substr(c,int(rand()*36)+1,1);print o}\')\nc=$(printf \'salt=%s&t=%s&r=%s\' "$SALT" "$t" "$r" | md5sum | awk \'{print $1}\')\nres=$(curl -sSk -m 15 -X POST -A "$UA" -H "Cookie: $COOKIE" -H "DS: ${t},${r},${c}" -H "x-rpc-app_version: $APP_VER" -H "x-rpc-client_type: 5" -H "x-rpc-signgame: hk4e" -H "Origin: https://act.mihoyo.com" -H "Referer: https://act.mihoyo.com/" -H "Content-Type: application/json" -d "{\\"act_id\\":\\"$ACT_ID\\",\\"region\\":\\"$region\\",\\"uid\\":\\"$uid\\",\\"lang\\":\\"zh-cn\\"}" "https://api-takumi.mihoyo.com/event/luna/sign")\ncode=$(printf \'%s\' "$res" | jsonfilter -e \'@.retcode\' 2>/dev/null)\nif [ "$code" = "0" ] || [ "$code" = "-5003" ]; then echo "原神[$nick/$uid] 签到成功/已签"; exit 0; fi\necho "原神[$nick/$uid] 失败(retcode=$code)"; exit 1' }
-	},
-	{
-		title: '在线 Shell 脚本示例',
-		desc: '直接在网页编写自定义 Shell，退出码 0 视为成功。',
-		cfg: { name: '自定义在线脚本', run_hour: '07', run_minute: '30', type: 'inline', script_content: '#!/bin/sh\nresp=$(curl -s -m 15 https://httpbin.org/get)\necho "$resp" | grep -q "url" && echo "脚本签到成功" && exit 0\necho "脚本签到失败"\nexit 1' }
-	}
-];
+var CSS_RULES =
+	'.as-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 10px}' +
+	'.as-pill{padding:3px 10px;border-radius:12px;font-size:12px;font-weight:500}' +
+	'.as-log{background:#1e1e1e;color:#d4d4d4;padding:12px;border-radius:4px;font-family:monospace;font-size:12px;line-height:1.5;max-height:420px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}' +
+	'.as-l-ok{color:#4ade80}.as-l-err{color:#f87171}.as-l-warn{color:#fbbf24}' +
+	'.as-ta{width:100%;min-height:140px;font-family:monospace;font-size:12px;line-height:1.4;padding:8px;box-sizing:border-box;resize:vertical}' +
+	'.as-card{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin-bottom:8px;border:1px solid rgba(125,125,125,.25);border-radius:4px}' +
+	'.as-prev{margin-top:12px;padding:10px 12px;background:rgba(125,125,125,.08);border:1px solid rgba(125,125,125,.25);border-radius:4px;font-size:13px;line-height:1.6}' +
+	'.as-foot{text-align:right;margin-top:14px}.as-nw{white-space:nowrap}.as-muted{font-size:12px;color:#888}';
+
+var _tplCache = null;
 
 function isIgnoredHeader(name) {
 	var l = name.toLowerCase();
-	return l.startsWith(':') || l.startsWith('sec-ch-ua') || l.startsWith('sec-fetch-') || !!IGNORED_HDR[l];
+	return l.charAt(0) === ':' || l.indexOf('sec-ch-ua') === 0 || l.indexOf('sec-fetch-') === 0 || !!IGNORED_HDR[l];
 }
 
 function validateCronExpr(expr) {
@@ -68,14 +57,80 @@ function validateCronExpr(expr) {
 	return true;
 }
 
+function parseCronField(field, min, max, isDow) {
+	var set = {};
+	field.split(',').forEach(function(part) {
+		var sp = part.split('/'), step = sp[1] ? parseInt(sp[1], 10) : 1;
+		if (!step || step < 1) return;
+		var rng = sp[0], lo = min, hi = max;
+		if (rng !== '*') {
+			var ab = rng.split('-');
+			lo = parseInt(ab[0], 10);
+			hi = ab.length > 1 ? parseInt(ab[1], 10) : (sp[1] ? max : lo);
+		}
+		if (isNaN(lo) || isNaN(hi)) return;
+		for (var v = lo; v <= hi; v += step) {
+			var vv = (isDow && v === 7) ? 0 : v;
+			if (vv >= min && vv <= max) set[vv] = 1;
+		}
+	});
+	return set;
+}
+
+function getNextCronRun(expr, fromDate) {
+	if (validateCronExpr(expr) !== true) return null;
+	var s = String(expr || '').trim();
+	if (!s) return null;
+	var p = s.split(/\s+/);
+	var mins = parseCronField(p[0], 0, 59, false), hrs = parseCronField(p[1], 0, 23, false);
+	var doms = parseCronField(p[2], 1, 31, false), mons = parseCronField(p[3], 1, 12, false);
+	var dows = parseCronField(p[4], 0, 6, true);
+	var anyDom = p[2] === '*', anyDow = p[4] === '*';
+	var d = new Date((fromDate ? fromDate.getTime() : Date.now()) + 60000);
+	d.setSeconds(0, 0);
+	for (var i = 0; i < 525960; i++) {
+		if (!mons[d.getMonth() + 1]) { d.setMonth(d.getMonth() + 1, 1); d.setHours(0, 0, 0, 0); continue; }
+		var domOk = !!doms[d.getDate()], dowOk = !!dows[d.getDay()];
+		var dayOk = (anyDom && anyDow) ? true : (anyDom ? dowOk : (anyDow ? domOk : (domOk || dowOk)));
+		if (!dayOk) { d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); continue; }
+		if (!hrs[d.getHours()]) { d.setHours(d.getHours() + 1, 0, 0, 0); continue; }
+		if (!mins[d.getMinutes()]) { d.setMinutes(d.getMinutes() + 1, 0, 0); continue; }
+		return d;
+	}
+	return null;
+}
+
+function fmtNextCron(expr) {
+	var d = getNextCronRun(expr);
+	if (!d) return '';
+	var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+	var wk = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+	return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' (周' + wk + ')';
+}
+
 function tokenizeArgs(cmdStr) {
-	var tokens = [], cur = '', inS = false, inD = false, esc = false;
+	var tokens = [], cur = '', inS = false, inD = false, inA = false, esc = false;
 	var cleaned = cmdStr.replace(/[\\\^`][\r\n]+/g, ' ');
 	if (/\^["&%|<>^]/.test(cleaned)) cleaned = cleaned.replace(/\^([&%|<>^"])/g, '$1');
 	for (var i = 0; i < cleaned.length; i++) {
 		var ch = cleaned[i];
+		if (inA) {
+			if (ch === '\\' && i + 1 < cleaned.length) {
+				var nx = cleaned[++i];
+				if (nx === 'n') cur += '\n';
+				else if (nx === 'r') cur += '\r';
+				else if (nx === 't') cur += '\t';
+				else if (nx === 'x' && /^[0-9a-fA-F]{2}/.test(cleaned.slice(i + 1, i + 3))) { cur += String.fromCharCode(parseInt(cleaned.slice(i + 1, i + 3), 16)); i += 2; }
+				else if (nx === 'u' && /^[0-9a-fA-F]{4}/.test(cleaned.slice(i + 1, i + 5))) { cur += String.fromCharCode(parseInt(cleaned.slice(i + 1, i + 5), 16)); i += 4; }
+				else cur += nx;
+				continue;
+			}
+			if (ch === "'") { inA = false; continue; }
+			cur += ch; continue;
+		}
 		if (esc) { cur += ch; esc = false; continue; }
 		if (ch === '\\' && !inS) { esc = true; continue; }
+		if (ch === '$' && !inS && !inD && cleaned[i + 1] === "'") { inA = true; i++; continue; }
 		if (ch === "'" && !inD) { inS = !inS; continue; }
 		if (ch === '"' && !inS) { inD = !inD; continue; }
 		if (/\s/.test(ch) && !inS && !inD) { if (cur) { tokens.push(cur); cur = ''; } continue; }
@@ -107,7 +162,7 @@ function parseRawHttp(rawText) {
 function parseCurl(rawText) {
 	var raw = rawText.trim(), httpRes = parseRawHttp(raw);
 	if (httpRes) return httpRes;
-	var ci = raw.indexOf('curl');
+	var ci = raw.search(/\bcurl(\.exe)?\b/i);
 	if (ci !== -1) raw = raw.substring(ci);
 	var tokens = tokenizeArgs(raw), method = '', forceGet = false, url = '', headers = [], cookie = '', data = '', hasCT = false;
 	function addHdr(s) {
@@ -119,14 +174,14 @@ function parseCurl(rawText) {
 	}
 	for (var i = 0; i < tokens.length; i++) {
 		var tk = tokens[i];
-		if (tk === 'curl' || tk === 'curl.exe') continue;
+		if (tk.toLowerCase() === 'curl' || tk.toLowerCase() === 'curl.exe') continue;
 		if (tk === '-G' || tk === '--get') { forceGet = true; continue; }
 		if (tk === '-X' || tk === '--request') { if (i + 1 < tokens.length) method = tokens[++i].toUpperCase(); continue; }
-		if (tk.startsWith('-X') && tk.length > 2) { method = tk.substring(2).toUpperCase(); continue; }
+		if (tk.indexOf('-X') === 0 && tk.length > 2) { method = tk.substring(2).toUpperCase(); continue; }
 		if (tk === '-H' || tk === '--header') { if (i + 1 < tokens.length) addHdr(tokens[++i]); continue; }
-		if (tk.startsWith('-H') && tk.length > 2) { addHdr(tk.substring(2)); continue; }
+		if (tk.indexOf('-H') === 0 && tk.length > 2) { addHdr(tk.substring(2)); continue; }
 		if (tk === '-b' || tk === '--cookie') { if (i + 1 < tokens.length) cookie = tokens[++i]; continue; }
-		if (tk.startsWith('-b') && tk.length > 2) { cookie = tk.substring(2); continue; }
+		if (tk.indexOf('-b') === 0 && tk.length > 2) { cookie = tk.substring(2); continue; }
 		if (tk === '--json' && i + 1 < tokens.length) {
 			data += tokens[++i];
 			if (!hasCT) { headers.push('Content-Type: application/json'); hasCT = true; }
@@ -136,13 +191,24 @@ function parseCurl(rawText) {
 		if (/^(--data(-(raw|binary|ascii|urlencode))?|-d)$/.test(tk) && i + 1 < tokens.length) {
 			var d = tokens[++i]; data = data ? (data + '&' + d) : d; continue;
 		}
-		if (tk.startsWith('-d') && tk.length > 2) { var d2 = tk.substring(2); data = data ? (data + '&' + d2) : d2; continue; }
+		if (tk.indexOf('-d') === 0 && tk.length > 2) { var d2 = tk.substring(2); data = data ? (data + '&' + d2) : d2; continue; }
 		if (tk === '--url' && i + 1 < tokens.length) { url = tokens[++i]; continue; }
-		if (!tk.startsWith('-') && !url && (/^https?:\/\//i.test(tk) || tk.indexOf('.') !== -1)) url = tk;
+		if (tk.charAt(0) !== '-' && !url && (/^https?:\/\//i.test(tk) || tk.indexOf('.') !== -1)) url = tk;
 	}
 	method = forceGet ? 'GET' : (method || (data ? 'POST' : 'GET'));
 	if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
 	return { method: method, url: url, headers: headers, cookie: cookie, data: data };
+}
+
+function extractCookieInput(raw) {
+	var t = (raw || '').trim();
+	if (!t) return '';
+	if (/^cookie\s*:/i.test(t)) return t.replace(/^cookie\s*:/i, '').trim();
+	if (/\bcurl(\.exe)?\b/i.test(t) || /^(GET|POST|PUT|DELETE|PATCH)\s+/i.test(t)) {
+		var p = parseCurl(t);
+		if (p && p.cookie) return p.cookie;
+	}
+	return t;
 }
 
 function suggestTaskName(urlStr) {
@@ -160,23 +226,40 @@ function parseStatusText(raw) {
 	var map = {};
 	(raw || '').split(/\r?\n/).forEach(function(line) {
 		var p = line.trim().split('|');
-		if (p.length >= 3) map[p[0]] = { status: p[1], time: p[2], streak: p.length >= 4 ? (parseInt(p[3], 10) || 0) : 0 };
+		if (p.length >= 3) {
+			map[p[0]] = {
+				status: p[1],
+				time: p[2],
+				streak: p.length >= 4 ? (parseInt(p[3], 10) || 0) : 0,
+				dur: p.length >= 5 ? (parseInt(p[4], 10) || 0) : 0,
+				snip: p.length >= 6 ? p.slice(5).join('|') : ''
+			};
+		}
 	});
 	return map;
 }
 
 function formatStatusEl(e) {
 	if (!e) return E('span', { style: 'color:#888;' }, ['-']);
-	var st = { ok: [_('成功'), '#15803d'], expired: [_('Cookie 失效'), '#b45309'], fail: [_('失败'), '#b91c1c'] }[e.status] || [e.status, '#666'];
-	var ex = (e.status !== 'ok' && e.streak > 1) ? (' · 连续' + e.streak + '次') : '';
-	return E('span', { style: 'color:' + st[1] + ';white-space:nowrap;' }, [st[0] + ' (' + e.time + ex + ')']);
+	var st = { ok: [T('成功'), '#15803d'], expired: [T('Cookie 失效'), '#b45309'], fail: [T('失败'), '#b91c1c'] }[e.status] || [e.status, '#666'];
+	var ex = (e.dur > 0 ? (' · ' + e.dur + 's') : '') + (e.status !== 'ok' && e.streak > 1 ? (' · 连续' + e.streak + '次') : '');
+	var attrs = { class: 'as-nw', style: 'color:' + st[1] + (e.snip ? ';cursor:help;text-decoration:underline dotted' : '') };
+	if (e.snip) attrs.title = e.snip;
+	return E('span', attrs, [st[0] + ' (' + e.time + ex + ')']);
 }
 
 function readLog() {
-	var fallback = function() {
+	return fs.read('/var/log/autosign.log').then(function(c) {
+		return c || '';
+	}).catch(function(err) {
+		var msg = String((err && err.message) || err || '');
+		if (/NotFound|ENOENT|No such file/i.test(msg)) return '';
 		return fs.exec('/usr/share/autosign/autosign.sh', ['readlog']).then(function(r) { return (r && r.stdout) || ''; }).catch(function() { return ''; });
-	};
-	return fs.read('/var/log/autosign.log').then(function(c) { return (c && c.trim()) ? c : fallback(); }).catch(fallback);
+	});
+}
+
+function isRunningNow() {
+	return fs.read('/tmp/autosign_running.pid').then(function(c) { return !!(c && c.trim()); }).catch(function() { return false; });
 }
 
 function fmtErr(res) {
@@ -200,16 +283,38 @@ function depNotify(opt) {
 	return opt;
 }
 
+function loadTemplates() {
+	if (_tplCache) return Promise.resolve(_tplCache);
+	var url = (typeof L !== 'undefined' && L.resource) ? L.resource('view/autosign/templates_150.json') : '/luci-static/resources/view/autosign/templates_150.json';
+	return fetch(url).then(function(r) {
+		if (!r.ok) throw new Error('HTTP ' + r.status);
+		return r.json();
+	}).then(function(arr) { _tplCache = arr; return arr; });
+}
+
 return view.extend({
 	load: function() {
-		return Promise.all([uci.load('autosign'), readLog(), fs.read('/tmp/autosign_status.txt').catch(function() { return ''; })]);
+		return Promise.all([uci.load('autosign'), readLog(), fs.read('/tmp/autosign_status.txt').catch(function() { return ''; }), isRunningNow()]);
 	},
 
 	render: function(data) {
-		var rawLogText = data[1] || '', statusMap = parseStatusText(data[2]), statusCells = {};
-		var m = new form.Map('autosign', _('定时签到'), _('轻量级 OpenWrt 自动签到插件，支持两步签到、自动续期 Cookie、动态变量、代理与多渠道日报。'));
+		if (!document.getElementById('as_css')) {
+			var st = document.createElement('style');
+			st.id = 'as_css'; st.textContent = CSS_RULES;
+			document.head.appendChild(st);
+		}
+		var rawLogText = data[1] || '', logLines = [], logLinesLow = [], statusMap = parseStatusText(data[2]), statusCells = {};
+		var indexLog = function(txt) {
+			rawLogText = txt || '';
+			logLines = rawLogText ? rawLogText.split(/\r?\n/).filter(Boolean) : [];
+			logLinesLow = logLines.map(function(l) { return l.toLowerCase(); });
+		};
+		indexLog(rawLogText);
 
-		var healthBar = E('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px;font-size:12px;' });
+		var m = new form.Map('autosign', T('定时签到'), _('轻量级 OpenWrt 自动签到插件，支持并发异步执行、快捷换 Cookie、两步签到、结果提取、代理与多渠道日报。'));
+
+		var healthBar = E('div', { class: 'as-bar' });
+		var runBadge = E('span', { class: 'as-pill', style: 'background:rgba(37,99,235,.15);color:#2563eb;display:none;' }, [T('执行中...')]);
 		var renderHealth = function() {
 			var secs = uci.sections('autosign', 'task'), en = 0, ok = 0, bad = 0;
 			secs.forEach(function(s) {
@@ -217,46 +322,56 @@ return view.extend({
 				var st = statusMap[s['.name']];
 				if (st) { if (st.status === 'ok') ok++; else bad++; }
 			});
-			var pill = function(t, bg, fg) { return E('span', { style: 'padding:3px 10px;border-radius:12px;background:' + bg + ';color:' + fg + ';font-weight:500;' }, [t]); };
+			var pill = function(t, bg, fg) { return E('span', { class: 'as-pill', style: 'background:' + bg + ';color:' + fg }, [t]); };
 			healthBar.innerHTML = '';
 			healthBar.appendChild(pill(_('总任务: %d').format(secs.length), 'rgba(125,125,125,.12)', 'inherit'));
 			healthBar.appendChild(pill(_('已启用: %d').format(en), 'rgba(37,99,235,.12)', '#2563eb'));
 			healthBar.appendChild(pill(_('最近成功: %d').format(ok), 'rgba(21,128,61,.12)', '#15803d'));
 			healthBar.appendChild(pill(_('最近异常: %d').format(bad), bad ? 'rgba(185,28,28,.15)' : 'rgba(125,125,125,.12)', bad ? '#b91c1c' : '#888'));
+			healthBar.appendChild(runBadge);
 		};
 		renderHealth();
 
 		var logTaskSel = E('select', { class: 'cbi-input-select', style: 'width:auto;min-width:130px;margin-right:8px;' });
-		var logKwIn = E('input', { type: 'text', class: 'cbi-input-text', style: 'width:180px;margin-right:8px;', placeholder: _('搜索日志关键词...') });
+		var logKwIn = E('input', { type: 'text', class: 'cbi-input-text', style: 'width:180px;margin-right:8px;', placeholder: T('搜索日志关键词...') });
 		var logErrChk = E('input', { type: 'checkbox', style: 'margin-right:4px;' });
-		logTaskSel.appendChild(E('option', { value: '' }, [_('全部任务')]));
+		logTaskSel.appendChild(E('option', { value: '' }, [T('全部任务')]));
 		uci.sections('autosign', 'task').forEach(function(s) {
 			var nm = s.name || s['.name'];
 			logTaskSel.appendChild(E('option', { value: nm }, [nm]));
 		});
 
-		var logBox = E('pre', { id: 'autosign_log_view', style: 'background:#1e1e1e;color:#d4d4d4;padding:12px;border-radius:4px;font-family:monospace;font-size:12px;line-height:1.5;max-height:420px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;' });
+		var logBox = E('pre', { id: 'autosign_log_view', class: 'as-log' });
 		var renderLog = function() {
-			if (!rawLogText.trim()) { logBox.textContent = '暂无日志。'; return; }
-			var ts = logTaskSel.value, kw = logKwIn.value.trim().toLowerCase(), oe = logErrChk.checked;
-			var out = rawLogText.split(/\r?\n/).filter(function(l) {
-				if (!l) return false;
-				if (ts && l.indexOf('[' + ts + ']') === -1) return false;
-				if (kw && l.toLowerCase().indexOf(kw) === -1) return false;
-				if (oe && !/(失败|失效|异常|错误|未通过|跳过|警告|熔断)/.test(l)) return false;
-				return true;
-			});
-			logBox.textContent = out.length ? out.join('\n') : '（无匹配日志）';
+			logBox.innerHTML = '';
+			if (!logLines.length) { logBox.textContent = '暂无日志。'; return; }
+			var ts = logTaskSel.value, kw = logKwIn.value.trim().toLowerCase(), oe = logErrChk.checked, tag = ts ? ('[' + ts + ']') : '';
+			var frag = document.createDocumentFragment(), cnt = 0;
+			for (var i = 0; i < logLines.length; i++) {
+				var l = logLines[i];
+				if (tag && l.indexOf(tag) === -1) continue;
+				if (kw && logLinesLow[i].indexOf(kw) === -1) continue;
+				var isErr = /(失败|失效|异常|错误|未通过|熔断)/.test(l);
+				var isWarn = /(警告|跳过|重试)/.test(l);
+				if (oe && !isErr && !isWarn) continue;
+				var cls = isErr ? 'as-l-err' : (isWarn ? 'as-l-warn' : (/(成功|完成)/.test(l) ? 'as-l-ok' : ''));
+				if (cls) frag.appendChild(E('span', { class: cls }, [l + '\n']));
+				else frag.appendChild(document.createTextNode(l + '\n'));
+				cnt++;
+			}
+			if (!cnt) logBox.textContent = '（无匹配日志）';
+			else logBox.appendChild(frag);
 			logBox.scrollTop = logBox.scrollHeight;
 		};
 		renderLog();
+		var kwTimer = null;
 		logTaskSel.addEventListener('change', renderLog);
-		logKwIn.addEventListener('input', renderLog);
+		logKwIn.addEventListener('input', function() { clearTimeout(kwTimer); kwTimer = setTimeout(renderLog, 120); });
 		logErrChk.addEventListener('change', renderLog);
 
 		var refreshAll = function() {
 			return Promise.all([readLog(), fs.read('/tmp/autosign_status.txt').catch(function() { return ''; })]).then(function(r) {
-				rawLogText = r[0] || ''; renderLog();
+				indexLog(r[0]); renderLog();
 				statusMap = parseStatusText(r[1]); renderHealth();
 				Object.keys(statusCells).forEach(function(sid) {
 					var c = statusCells[sid];
@@ -265,23 +380,91 @@ return view.extend({
 			});
 		};
 
+		var pollTimer = null, pollTicks = 0;
+		var startPolling = function(doneMsg) {
+			runBadge.style.display = 'inline-block';
+			if (pollTimer) clearInterval(pollTimer);
+			pollTicks = 0;
+			pollTimer = setInterval(function() {
+				pollTicks++;
+				Promise.all([isRunningNow(), refreshAll()]).then(function(r) {
+					if (!r[0] || pollTicks >= 150) {
+						clearInterval(pollTimer); pollTimer = null;
+						runBadge.style.display = 'none';
+						if (doneMsg) ui.addNotification(null, E('p', doneMsg), 'info');
+					}
+				});
+			}, 800);
+		};
+		if (data[3]) startPolling(null);
+
+		var runBgTask = function(args, label) {
+			return fs.exec('/usr/share/autosign/autosign.sh', args).then(function(r) {
+				var out = (r && r.stdout) || '';
+				if (r && r.code !== 0) {
+					ui.addNotification(null, E('p', _('启动失败') + fmtErr(r)), 'warning');
+					return;
+				}
+				if (out.indexOf('ALREADY_RUNNING') !== -1) {
+					ui.addNotification(null, E('p', _('已有任务正在后台执行，正在实时刷新日志...')), 'info');
+				} else {
+					ui.addNotification(null, E('p', _('已启动后台执行「%s」，日志与状态将实时刷新。').format(label)), 'info');
+				}
+				startPolling(_('「%s」执行完成，请查看下方日志与状态。').format(label));
+			}).catch(function(e) { ui.addNotification(null, E('p', _('执行失败: ') + (e.message || e)), 'error'); });
+		};
+
 		var saveFormFirst = function() { return m.save ? Promise.resolve(m.save()).catch(function() { return true; }) : Promise.resolve(); };
-		var cancelBtn = function(label) { return E('button', { class: 'cbi-button cbi-button-neutral', click: function(ev) { ev.preventDefault(); ui.hideModal(); } }, [label || _('取消')]); };
+		var cancelBtn = function(label) { return E('button', { class: 'cbi-button cbi-button-neutral', click: function(ev) { ev.preventDefault(); ui.hideModal(); } }, [label || T('取消')]); };
 
 		// 基本设置
-		var s_gen = m.section(form.NamedSection, 'global', 'autosign', _('基本设置'));
+		var s_gen = m.section(form.NamedSection, 'global', 'autosign', T('基本设置'));
 		s_gen.anonymous = true; s_gen.addremove = false;
 		var o;
-		o = s_gen.option(form.Flag, 'enabled', _('启用'), _('开启后将已启用的任务写入 cron 定时执行。')); o.rmempty = false;
-		o = s_gen.option(form.Value, 'random_delay', _('随机延迟 (秒)'), _('到点后随机等待 0 ~ N 秒再执行，填 0 不延迟。')); o.datatype = 'range(0, 3600)'; o.placeholder = o.default = '0';
-		o = s_gen.option(form.Value, 'retry_count', _('失败重试次数'), _('HTTP 请求失败时的最大尝试次数（手动测试固定 1 次防超时）。')); o.datatype = 'range(1, 10)'; o.placeholder = o.default = '3';
-		o = s_gen.option(form.Value, 'retry_interval', _('重试间隔 (秒)'), _('两次重试之间的等待时间。')); o.datatype = 'range(1, 600)'; o.placeholder = o.default = '60';
-		o = s_gen.option(form.Value, 'max_fail_disable', _('连续失败自动暂停'), _('定时任务连续失败 N 次后自动停用并告警；填 0 不启用。')); o.datatype = 'range(0, 30)'; o.placeholder = o.default = '0';
-		o = s_gen.option(form.Value, 'global_proxy', _('全局代理'), _('应用于「跟随全局代理」的 HTTP 任务及未配反代的 Telegram，如 <code>http://127.0.0.1:7890</code> 或 <code>socks5h://127.0.0.1:1080</code>。')); o.placeholder = '留空表示直连';
+		o = s_gen.option(form.Flag, 'enabled', T('启用'), _('开启后将已启用的任务写入 cron 定时执行。')); o.rmempty = false;
+		o = s_gen.option(form.Value, 'random_delay', T('随机延迟 (秒)'), _('到点后随机等待 0 ~ N 秒再执行，填 0 不延迟。')); o.datatype = 'range(0, 3600)'; o.placeholder = o.default = '0';
+		o = s_gen.option(form.Value, 'retry_count', T('失败重试次数'), _('HTTP 请求失败时的最大尝试次数（手动测试固定 1 次）。')); o.datatype = 'range(1, 10)'; o.placeholder = o.default = '3';
+		o = s_gen.option(form.Value, 'retry_interval', T('重试间隔 (秒)'), _('两次重试之间的等待时间。')); o.datatype = 'range(1, 600)'; o.placeholder = o.default = '60';
+		o = s_gen.option(form.Value, 'max_jobs', T('并发任务数'), _('执行全部任务时的最大并发数（1 ~ 8，低内存路由器建议 2 ~ 4）。')); o.datatype = 'range(1, 8)'; o.placeholder = o.default = '4';
+		o = s_gen.option(form.Value, 'max_fail_disable', T('连续失败自动暂停'), _('定时任务连续失败 N 次后自动停用并告警；填 0 不启用。')); o.datatype = 'range(0, 30)'; o.placeholder = o.default = '0';
+		o = s_gen.option(form.Value, 'global_proxy', T('全局代理'), _('应用于「跟随全局代理」的 HTTP 任务及未配反代的 Telegram，如 <code>http://127.0.0.1:7890</code> 或 <code>socks5h://127.0.0.1:1080</code>。')); o.placeholder = '留空表示直连';
 
 		// 任务列表
-		var s_tasks = m.section(form.GridSection, 'task', _('任务列表'), _('支持每天定时或自定义 Cron，点击编辑可配置两步签到、自动续期 Cookie、动态变量与脚本。'));
+		var s_tasks = m.section(form.GridSection, 'task', T('任务列表'), _('支持每天定时或自定义 Cron，悬停状态可看上次摘要，支持快捷换 Cookie 与并发异步测试。'));
 		s_tasks.addremove = s_tasks.anonymous = s_tasks.sortable = true;
+
+		var showCookieModal = function(sid) {
+			var nm = uci.get('autosign', sid, 'name') || sid;
+			var curCk = uci.get('autosign', sid, 'cookie') || '';
+			var ta = E('textarea', { class: 'cbi-input-textarea as-ta', spellcheck: 'false', placeholder: _('粘贴新的 Cookie 字符串，或直接粘贴浏览器复制的 cURL / HTTP 报文（自动提取 Cookie）...') }, [curCk]);
+			var tip = E('div', { class: 'as-muted', style: 'margin-top:6px;' }, [curCk ? _('当前 Cookie 长度: %d 字符').format(curCk.length) : _('当前未配置 Cookie')]);
+			var chkTest = E('input', { type: 'checkbox', checked: true, style: 'margin-right:6px;' });
+			ta.addEventListener('input', function() {
+				var ex = extractCookieInput(ta.value);
+				tip.textContent = ex ? _('识别到 Cookie（%d 字符）').format(ex.length) : _('Cookie 将被清空');
+			});
+			ui.showModal(_('快捷更新 Cookie — %s').format(nm), [E('div', { style: 'font-size:13px;' }, [
+				ta, tip,
+				E('label', { style: 'display:flex;align-items:center;cursor:pointer;margin-top:10px;' }, [chkTest, _('保存应用后立即测试该任务')]),
+				E('div', { class: 'as-foot' }, [
+					cancelBtn(),
+					E('button', {
+						class: 'cbi-button cbi-button-action', style: 'margin-left:8px;',
+						click: function(ev) {
+							ev.preventDefault();
+							var newCk = extractCookieInput(ta.value);
+							ui.showModal(_('正在保存'), [E('p', { class: 'spinning' }, _('正在更新 Cookie 并应用配置...'))]);
+							uci.set('autosign', sid, 'cookie', newCk);
+							uci.save().then(function() { return uci.apply ? uci.apply(5) : Promise.resolve(); }).then(function() {
+								ui.hideModal();
+								ui.addNotification(null, E('p', _('任务「%s」Cookie 已更新。').format(nm)), 'info');
+								if (chkTest.checked) runBgTask(['runbg', sid, 'force'], nm);
+							}).catch(function(e) { ui.hideModal(); ui.addNotification(null, E('p', _('保存失败: ') + (e.message || e)), 'error'); });
+						}
+					}, [T('保存')])
+				])
+			])]);
+		};
 
 		var cloneTask = function(sid) {
 			var nm = (uci.get('autosign', sid, 'name') || sid) + ' (副本)';
@@ -297,27 +480,30 @@ return view.extend({
 		};
 
 		var showTemplateModal = function() {
-			var cards = PRESET_TEMPLATES.map(function(tpl) {
-				return E('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin-bottom:8px;border:1px solid rgba(125,125,125,.25);border-radius:4px;' }, [
-					E('div', {}, [E('div', { style: 'font-weight:bold;margin-bottom:2px;' }, [tpl.title]), E('div', { style: 'font-size:12px;color:#888;' }, [tpl.desc])]),
-					E('button', {
-						class: 'cbi-button cbi-button-action', style: 'flex-shrink:0;',
-						click: function(ev) {
-							ev.preventDefault();
-							saveFormFirst().then(function() {
-								var sid = uci.add('autosign', 'task'); uci.set('autosign', sid, 'enabled', '1');
-								Object.keys(tpl.cfg).forEach(function(k) { uci.set('autosign', sid, k, tpl.cfg[k]); });
-								return uci.save();
-							}).then(function() {
-								ui.hideModal();
-								ui.addNotification(null, E('p', _('已套用模板「%s」，请编辑填入 Cookie 后保存并应用。').format(tpl.cfg.name)), 'info');
-								window.location.reload();
-							}).catch(function(e) { ui.addNotification(null, E('p', _('添加失败: ') + (e.message || e)), 'error'); });
-						}
-					}, [_('套用')])
-				]);
-			});
-			ui.showModal(_('选择预设模板'), [E('div', { style: 'font-size:13px;' }, cards.concat([E('div', { style: 'text-align:right;margin-top:10px;' }, [cancelBtn(_('关闭'))])]))]);
+			ui.showModal(_('加载模板库'), [E('p', { class: 'spinning' }, _('正在按需加载预设模板...'))]);
+			loadTemplates().then(function(tpls) {
+				var cards = tpls.map(function(tpl) {
+					return E('div', { class: 'as-card' }, [
+						E('div', {}, [E('div', { style: 'font-weight:bold;margin-bottom:2px;' }, [tpl.title]), E('div', { class: 'as-muted' }, [tpl.desc])]),
+						E('button', {
+							class: 'cbi-button cbi-button-action', style: 'flex-shrink:0;',
+							click: function(ev) {
+								ev.preventDefault();
+								saveFormFirst().then(function() {
+									var sid = uci.add('autosign', 'task'); uci.set('autosign', sid, 'enabled', '1');
+									Object.keys(tpl.cfg).forEach(function(k) { uci.set('autosign', sid, k, tpl.cfg[k]); });
+									return uci.save();
+								}).then(function() {
+									ui.hideModal();
+									ui.addNotification(null, E('p', _('已套用模板「%s」，请编辑填入 Cookie 后保存并应用。').format(tpl.cfg.name)), 'info');
+									window.location.reload();
+								}).catch(function(e) { ui.addNotification(null, E('p', _('添加失败: ') + (e.message || e)), 'error'); });
+							}
+						}, [_('套用')])
+					]);
+				});
+				ui.showModal(_('选择预设模板 (%d 套)').format(tpls.length), [E('div', { style: 'font-size:13px;max-height:65vh;overflow-y:auto;' }, cards), E('div', { class: 'as-foot' }, [cancelBtn(T('关闭'))])]);
+			}).catch(function(e) { ui.hideModal(); ui.addNotification(null, E('p', _('模板加载失败: ') + (e.message || e)), 'error'); });
 		};
 
 		var showExportModal = function() {
@@ -325,7 +511,7 @@ return view.extend({
 			ui.showModal(_('导出任务配置'), [E('div', { style: 'font-size:13px;line-height:1.6;' }, [
 				E('p', { style: 'margin:0 0 10px;' }, [_('将当前已保存的所有任务导出为 JSON 文件，便于刷机或迁移设备。')]),
 				E('label', { style: 'display:flex;align-items:center;cursor:pointer;margin-bottom:14px;' }, [chk, _('脱敏导出（清空所有任务的 Cookie 字段）')]),
-				E('div', { style: 'text-align:right;' }, [
+				E('div', { class: 'as-foot' }, [
 					cancelBtn(),
 					E('button', {
 						class: 'cbi-button cbi-button-action', style: 'margin-left:8px;',
@@ -337,7 +523,7 @@ return view.extend({
 								return it;
 							});
 							var d = new Date(), pad = function(n) { return (n < 10 ? '0' : '') + n; };
-							downloadBlob('autosign-tasks-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.json', JSON.stringify({ version: '1.4.0', exported_at: d.toISOString(), tasks: tasks }, null, 2), 'application/json;charset=utf-8');
+							downloadBlob('autosign-tasks-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.json', JSON.stringify({ version: '1.5.0', exported_at: d.toISOString(), tasks: tasks }, null, 2), 'application/json;charset=utf-8');
 							ui.hideModal();
 							ui.addNotification(null, E('p', _('已导出 %d 个任务。').format(tasks.length)), 'info');
 						}
@@ -348,7 +534,7 @@ return view.extend({
 
 		var showJsonImportModal = function() {
 			var fi = E('input', { type: 'file', accept: '.json,application/json', style: 'margin-bottom:10px;' });
-			var ta = E('textarea', { class: 'cbi-input-textarea', spellcheck: 'false', style: 'width:100%;min-height:150px;font-family:monospace;font-size:12px;padding:8px;box-sizing:border-box;resize:vertical;', placeholder: _('选择 JSON 文件或直接粘贴导出的 JSON...') });
+			var ta = E('textarea', { class: 'cbi-input-textarea as-ta', spellcheck: 'false', placeholder: _('选择 JSON 文件或直接粘贴导出的 JSON...') });
 			var tip = E('div', { style: 'margin-top:8px;font-size:13px;color:#888;' }, [_('等待输入 JSON 配置。')]);
 			var list = null, btn = E('button', { class: 'cbi-button cbi-button-action', disabled: true, style: 'margin-left:8px;' }, [_('导入任务')]);
 			var parse = function() {
@@ -381,17 +567,17 @@ return view.extend({
 					window.location.reload();
 				}).catch(function(e) { ui.hideModal(); ui.addNotification(null, E('p', _('导入失败: ') + (e.message || e)), 'error'); });
 			});
-			ui.showModal(_('导入任务配置 (JSON)'), [E('div', { style: 'font-size:13px;' }, [E('div', { style: 'margin-bottom:8px;' }, [fi]), ta, tip, E('div', { style: 'text-align:right;margin-top:14px;' }, [cancelBtn(), btn])])]);
+			ui.showModal(_('导入任务配置 (JSON)'), [E('div', { style: 'font-size:13px;' }, [E('div', { style: 'margin-bottom:8px;' }, [fi]), ta, tip, E('div', { class: 'as-foot' }, [cancelBtn(), btn])])]);
 		};
 
 		var showImportModal = function() {
-			var ta = E('textarea', { class: 'cbi-input-textarea', spellcheck: 'false', style: 'width:100%;min-height:140px;font-family:monospace;font-size:12px;line-height:1.4;padding:8px;box-sizing:border-box;resize:vertical;', placeholder: "粘贴浏览器复制的 cURL 或原始 HTTP 报文..." });
+			var ta = E('textarea', { class: 'cbi-input-textarea as-ta', spellcheck: 'false', placeholder: '粘贴浏览器复制的 cURL (bash/cmd) 或原始 HTTP 报文...' });
 			var inName = E('input', { type: 'text', class: 'cbi-input-text', style: 'width:100%;', placeholder: _('留空按域名自动命名') });
 			var selH = E('select', { class: 'cbi-input-select', style: 'width:100px;margin-right:8px;' });
 			var selM = E('select', { class: 'cbi-input-select', style: 'width:100px;' });
 			for (var h = 0; h < 24; h++) { var hs = (h < 10 ? '0' : '') + h; selH.appendChild(E('option', { value: hs, selected: hs === '08' ? true : null }, [hs + ' 点'])); }
 			for (var mi = 0; mi < 60; mi++) { var ms = (mi < 10 ? '0' : '') + mi; selM.appendChild(E('option', { value: ms, selected: ms === '30' ? true : null }, [ms + ' 分'])); }
-			var card = E('div', { style: 'margin-top:12px;padding:10px 12px;background:rgba(125,125,125,.08);border:1px solid rgba(125,125,125,.25);border-radius:4px;font-size:13px;line-height:1.6;' }, [E('div', { style: 'color:#888;' }, [_('粘贴内容后将在此显示解析结果。')])]);
+			var card = E('div', { class: 'as-prev' }, [E('div', { style: 'color:#888;' }, [_('粘贴内容后将在此显示解析结果。')])]);
 			var btn = E('button', { class: 'cbi-button cbi-button-action', disabled: true, style: 'margin-left:8px;' }, [_('添加任务')]);
 			var update = function() {
 				var t = ta.value.trim(); card.innerHTML = '';
@@ -431,11 +617,11 @@ return view.extend({
 			ui.showModal(_('从 cURL / HTTP 报文导入'), [E('div', { style: 'font-size:13px;' }, [
 				E('div', { style: 'margin-bottom:10px;' }, [E('label', { style: 'display:block;font-weight:bold;margin-bottom:4px;' }, [_('cURL 或 HTTP 报文')]), ta]),
 				E('div', { style: 'display:flex;gap:16px;margin-bottom:10px;flex-wrap:wrap;' }, [
-					E('div', { style: 'flex:2;min-width:200px;' }, [E('label', { style: 'display:block;font-weight:bold;margin-bottom:4px;' }, [_('任务名称')]), inName]),
+					E('div', { style: 'flex:2;min-width:200px;' }, [E('label', { style: 'display:block;font-weight:bold;margin-bottom:4px;' }, [T('任务名称')]), inName]),
 					E('div', { style: 'flex:1;min-width:210px;' }, [E('label', { style: 'display:block;font-weight:bold;margin-bottom:4px;' }, [_('执行时间')]), E('div', { style: 'display:flex;align-items:center;' }, [selH, selM])])
 				]),
 				card,
-				E('div', { style: 'text-align:right;margin-top:14px;' }, [cancelBtn(), btn])
+				E('div', { class: 'as-foot' }, [cancelBtn(), btn])
 			])]);
 		};
 
@@ -443,11 +629,11 @@ return view.extend({
 		s_tasks.render = function() {
 			var res = origRender.apply(this, arguments);
 			var wrap = function(node) {
-				var hdr = E('div', {}, [healthBar, E('div', { style: 'margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;' }, [
-					E('button', { class: 'cbi-button cbi-button-action', click: function(e) { e.preventDefault(); showImportModal(); } }, [_('从 cURL / 报文导入')]),
-					E('button', { class: 'cbi-button cbi-button-neutral', click: function(e) { e.preventDefault(); showTemplateModal(); } }, [_('预设模板')]),
-					E('button', { class: 'cbi-button cbi-button-neutral', click: function(e) { e.preventDefault(); showJsonImportModal(); } }, [_('导入 JSON')]),
-					E('button', { class: 'cbi-button cbi-button-neutral', click: function(e) { e.preventDefault(); showExportModal(); } }, [_('导出 JSON')])
+				var hdr = E('div', {}, [healthBar, E('div', { class: 'as-bar' }, [
+					E('button', { class: 'cbi-button cbi-button-action', click: function(e) { e.preventDefault(); showImportModal(); } }, [T('从 cURL / 报文导入')]),
+					E('button', { class: 'cbi-button cbi-button-neutral', click: function(e) { e.preventDefault(); showTemplateModal(); } }, [T('预设模板')]),
+					E('button', { class: 'cbi-button cbi-button-neutral', click: function(e) { e.preventDefault(); showJsonImportModal(); } }, [T('导入 JSON')]),
+					E('button', { class: 'cbi-button cbi-button-neutral', click: function(e) { e.preventDefault(); showExportModal(); } }, [T('导出 JSON')])
 				])]);
 				var t = node && node.querySelector && (node.querySelector('.cbi-section-node') || node.querySelector('table') || node.firstChild);
 				if (t && t.parentNode) { t.parentNode.insertBefore(hdr, t); return node; }
@@ -456,41 +642,49 @@ return view.extend({
 			return (res instanceof Promise) ? res.then(wrap) : wrap(res);
 		};
 
-		o = s_tasks.option(form.Flag, 'enabled', _('启用')); o.rmempty = false; o.default = '1'; o.editable = true;
-		o = s_tasks.option(form.Value, 'name', _('任务名称')); o.rmempty = false; o.placeholder = '每日签到'; o.editable = true;
+		o = s_tasks.option(form.Flag, 'enabled', T('启用')); o.rmempty = false; o.default = '1'; o.editable = true;
+		o = s_tasks.option(form.Value, 'name', T('任务名称')); o.rmempty = false; o.placeholder = '每日签到'; o.editable = true;
 
-		o = s_tasks.option(form.DummyValue, '_schedule', _('执行计划')); o.modalonly = false;
+		o = s_tasks.option(form.DummyValue, '_schedule', T('执行计划')); o.modalonly = false;
 		o.textvalue = function(sid) {
 			var c = (uci.get('autosign', sid, 'custom_cron') || '').trim();
-			return c ? E('code', { style: 'white-space:nowrap;' }, [c]) : E('span', { style: 'white-space:nowrap;' }, [_('每天 %s:%s').format(uci.get('autosign', sid, 'run_hour') || '08', uci.get('autosign', sid, 'run_minute') || '30')]);
+			if (c) {
+				var nx = fmtNextCron(c);
+				return E('code', { class: 'as-nw', title: nx ? ('下次执行: ' + nx) : '' }, [c]);
+			}
+			return E('span', { class: 'as-nw' }, [_('每天 %s:%s').format(uci.get('autosign', sid, 'run_hour') || '08', uci.get('autosign', sid, 'run_minute') || '30')]);
 		};
 		o.render = function() { return E([]); };
 
-		o = s_tasks.option(form.ListValue, 'type', _('类型'));
+		o = s_tasks.option(form.ListValue, 'type', T('类型'));
 		o.value('http', _('HTTP 请求')); o.value('script', _('本地脚本')); o.value('inline', _('在线脚本'));
 		o.default = 'http'; o.editable = true;
 
-		o = s_tasks.option(form.DummyValue, '_status', _('上次运行')); o.modalonly = false;
+		o = s_tasks.option(form.DummyValue, '_status', T('上次运行')); o.modalonly = false;
 		o.textvalue = function(sid) { var w = E('span', {}, [formatStatusEl(statusMap[sid])]); statusCells[sid] = w; return w; };
 		o.render = function() { return E([]); };
 
-		o = s_tasks.option(form.DummyValue, '_actions', _('操作')); o.modalonly = false;
+		o = s_tasks.option(form.DummyValue, '_actions', T('操作')); o.modalonly = false;
 		o.textvalue = function(sid) {
-			return E('span', { style: 'white-space:nowrap;' }, [
+			var isHttp = (uci.get('autosign', sid, 'type') || 'http') === 'http';
+			var btns = [
 				E('button', {
 					class: 'cbi-button cbi-button-neutral', style: 'margin-right:4px;',
 					click: function(ev) {
 						ev.preventDefault();
 						var nm = uci.get('autosign', sid, 'name') || sid;
-						ui.showModal(_('执行中'), [E('p', { class: 'spinning' }, _('正在测试任务「%s」...').format(nm))]);
-						fs.exec('/usr/share/autosign/autosign.sh', ['run', sid, 'force']).then(function(r) {
-							ui.hideModal(); refreshAll();
-							ui.addNotification(null, E('p', (r && r.code !== 0) ? (_('任务未保存或执行出错，新增任务请先保存并应用。') + fmtErr(r)) : _('任务「%s」测试完成，可在下方查看日志。').format(nm)), (r && r.code !== 0) ? 'warning' : 'info');
-						}).catch(function(e) { ui.hideModal(); ui.addNotification(null, E('p', _('执行失败: ') + (e.message || e)), 'error'); });
+						runBgTask(['runbg', sid, 'force'], nm);
 					}
-				}, [_('测试')]),
-				E('button', { class: 'cbi-button cbi-button-neutral', click: function(ev) { ev.preventDefault(); cloneTask(sid); } }, [_('复制')])
-			]);
+				}, [T('测试')])
+			];
+			if (isHttp) {
+				btns.push(E('button', {
+					class: 'cbi-button cbi-button-neutral', style: 'margin-right:4px;',
+					click: function(ev) { ev.preventDefault(); showCookieModal(sid); }
+				}, [T('换 Cookie')]));
+			}
+			btns.push(E('button', { class: 'cbi-button cbi-button-neutral', click: function(ev) { ev.preventDefault(); cloneTask(sid); } }, [T('复制')]));
+			return E('span', { class: 'as-nw' }, btns);
 		};
 		o.render = function() { return E([]); };
 
@@ -498,13 +692,35 @@ return view.extend({
 		var httpOpt = function(cls, key, title, desc) { var x = s_tasks.option(cls, key, title, desc); x.depends('type', 'http'); x.modalonly = true; return x; };
 		o = s_tasks.option(form.ListValue, 'run_hour', _('小时')); fillTimeOpts(o, 24, '点'); o.default = '08'; o.rmempty = false; o.modalonly = true;
 		o = s_tasks.option(form.ListValue, 'run_minute', _('分钟')); fillTimeOpts(o, 60, '分'); o.default = '30'; o.rmempty = false; o.modalonly = true;
-		o = s_tasks.option(form.Value, 'custom_cron', _('自定义 Cron'), _('留空按每天定时执行；填 5 段 Cron 可自定义周期（如 <code>0 8 * * 1-5</code>）。')); o.placeholder = '留空按每天定时执行'; o.modalonly = true; o.validate = function(s, v) { return validateCronExpr(v); };
+		o = s_tasks.option(form.Value, 'custom_cron', _('自定义 Cron'), _('留空按每天定时执行；填 5 段 Cron 可自定义周期（如 <code>0 8 * * 1-5</code>），输入后自动预览下次执行时间。'));
+		o.placeholder = '留空按每天定时执行'; o.modalonly = true;
+		o.validate = function(s, v) { return validateCronExpr(v); };
+		var origCronRender = o.renderWidget;
+		o.renderWidget = function(section_id, option_index, cfgvalue) {
+			var el = origCronRender.apply(this, arguments);
+			var hint = E('div', { class: 'as-muted', style: 'margin-top:4px;' });
+			var upd = function(val) {
+				var v = String(val || '').trim();
+				if (!v) { hint.textContent = ''; return; }
+				var ok = validateCronExpr(v);
+				if (ok !== true) { hint.style.color = '#b91c1c'; hint.textContent = ok; return; }
+				var nx = fmtNextCron(v);
+				hint.style.color = '#15803d';
+				hint.textContent = nx ? (_('下次执行: %s').format(nx)) : _('未在 1 年内找到匹配触发时间');
+			};
+			upd(cfgvalue);
+			var inp = el && el.querySelector ? el.querySelector('input') : el;
+			if (inp && inp.addEventListener) inp.addEventListener('input', function() { upd(inp.value); });
+			if (el && el.tagName === 'DIV') { el.appendChild(hint); return el; }
+			return E('div', {}, [el, hint]);
+		};
+		o = s_tasks.option(form.Flag, 'notify_mute', T('静默模式'), _('开启后成功时不发送实时推送（仅失败告警，并正常计入每日汇总日报）。')); o.default = '0'; o.modalonly = true;
 
 		o = httpOpt(form.ListValue, 'method', _('请求方法')); ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].forEach(function(v) { o.value(v, v); }); o.default = 'POST';
 		o = httpOpt(form.Value, 'url', _('请求 URL'), _('支持动态变量：<code>{{timestamp}}</code>、<code>{{timestamp_ms}}</code>、<code>{{date}}</code>、<code>{{ymd}}</code>、<code>{{rand}}</code>、<code>{{token}}</code>。')); o.placeholder = 'https://example.com/api/checkin';
 		o = httpOpt(form.ListValue, 'proxy_mode', _('代理模式')); o.value('global', _('跟随全局代理')); o.value('direct', _('直连（不走代理）')); o.value('custom', _('自定义代理')); o.default = 'global';
 		o = s_tasks.option(form.Value, 'proxy_url', _('自定义代理地址'), _('如 <code>http://127.0.0.1:7890</code> 或 <code>socks5h://127.0.0.1:1080</code>。')); o.placeholder = 'http://127.0.0.1:7890'; o.depends({ type: 'http', proxy_mode: 'custom' }); o.modalonly = true;
-		o = httpOpt(form.Value, 'pre_url', _('前置请求 URL (两步签到)'), _('可选。主请求前先请求该地址（登录/刷 Token/取 formhash），自动延续 Set-Cookie 并提取 <code>{{token}}</code>。')); o.placeholder = '留空表示直接执行主请求';
+		o = httpOpt(form.Value, 'pre_url', _('前置请求 URL (两步签到)'), _('可选。主请求前先请求该地址，自动透传 UA/Referer、延续 Set-Cookie 并提取 <code>{{token}}</code>。')); o.placeholder = '留空表示直接执行主请求';
 		o = httpOpt(form.ListValue, 'pre_method', _('前置请求方法')); o.value('GET', 'GET'); o.value('POST', 'POST'); o.default = 'GET';
 		o = s_tasks.option(form.TextValue, 'pre_data', _('前置请求体 (POST Body)'), _('前置请求为 POST 时发送的数据。')); o.placeholder = '{"refresh_token":"xxxx"}'; o.rows = 2; o.depends({ type: 'http', pre_method: 'POST' }); o.modalonly = true;
 		o = httpOpt(form.Value, 'pre_regex', _('前置提取正则'), _('从前置响应提取 <code>{{token}}</code>（优先取括号分组 1），如 <code>formhash=([a-zA-Z0-9]+)</code>。')); o.placeholder = '如 formhash=([a-zA-Z0-9]+)';
@@ -515,20 +731,21 @@ return view.extend({
 		o = httpOpt(form.Value, 'match_keyword', _('成功关键词'), _('支持 <code>|</code> 分隔多关键词（如 <code>签到成功|已签到</code>）；留空仅查 HTTP 2xx/3xx。')); o.placeholder = '如 签到成功|已签到';
 		o = httpOpt(form.Value, 'fail_keyword', _('失效关键词'), _('命中时判定 Cookie 失效并停止重试，支持 <code>|</code> 分隔。')); o.placeholder = '如 未登录|expired';
 		o = httpOpt(form.Flag, 'match_regex', _('正则匹配'), _('按扩展正则表达式 (grep -E) 匹配关键词。')); o.default = '0';
+		o = httpOpt(form.Value, 'result_regex', T('结果摘要提取正则'), _('可选。从响应提取关键信息（优先取括号分组 1）用于推送与状态预览，如 <code>"msg":"([^"]+)"</code>。')); o.placeholder = '留空默认截取前 120 字节';
 
 		o = s_tasks.option(form.Value, 'script_cmd', _('脚本命令'), _('本地命令或脚本路径，退出码 0 视为成功。')); o.placeholder = '/bin/sh /etc/autosign/checkin.sh'; o.depends('type', 'script'); o.modalonly = true;
 		o = s_tasks.option(form.TextValue, 'script_content', _('在线脚本内容'), _('直接编写 Shell 脚本（由 /bin/sh 执行，退出码 0 视为成功）。')); o.placeholder = '#!/bin/sh\necho "开始签到"'; o.rows = 8; o.monospace = true; o.depends('type', 'inline'); o.modalonly = true;
 
 		// 消息推送
-		var s_notify = m.section(form.NamedSection, 'global', 'autosign', _('消息推送'));
+		var s_notify = m.section(form.NamedSection, 'global', 'autosign', T('消息推送'));
 		s_notify.anonymous = true; s_notify.addremove = false;
-		o = s_notify.option(form.ListValue, 'notify_type', _('推送渠道'));
+		o = s_notify.option(form.ListValue, 'notify_type', T('推送渠道'));
 		[['none', _('关闭')], ['pushplus', 'PushPlus'], ['serverchan', _('Server酱')], ['telegram', 'Telegram'], ['bark', 'Bark'], ['wecom', _('企业微信机器人')], ['dingtalk', _('钉钉机器人')], ['feishu', _('飞书机器人')], ['gotify', 'Gotify'], ['ntfy', 'Ntfy'], ['webhook', _('自定义 Webhook')]].forEach(function(p) { o.value(p[0], p[1]); });
 		o.default = 'none';
 
-		depNotify(s_notify.option(form.Flag, 'notify_on_fail', _('仅失败时推送'), _('仅失败或 Cookie 失效时实时推送；可搭配每日汇总日报。'))).default = '0';
-		depNotify(s_notify.option(form.Flag, 'notify_include_resp', _('附带响应摘要'), _('推送正文附带截断后的响应或脚本输出。'))).default = '1';
-		depNotify(s_notify.option(form.Flag, 'daily_summary', _('每日汇总推送 (日报)'), _('每天定时将所有已启用任务的最新状态合并发送 1 条日报。'))).default = '0';
+		depNotify(s_notify.option(form.Flag, 'notify_on_fail', T('仅失败时推送'), _('仅失败或 Cookie 失效时实时推送；可搭配每日汇总日报。'))).default = '0';
+		depNotify(s_notify.option(form.Flag, 'notify_include_resp', T('附带响应摘要'), _('推送正文附带提取结果或截断后的响应摘要。'))).default = '1';
+		depNotify(s_notify.option(form.Flag, 'daily_summary', T('每日汇总推送 (日报)'), _('每天定时将所有已启用任务的最新状态合并发送 1 条日报。'))).default = '0';
 		o = s_notify.option(form.ListValue, 'summary_hour', _('日报小时')); fillTimeOpts(o, 24, '点'); o.default = '21'; o.depends('daily_summary', '1');
 		o = s_notify.option(form.ListValue, 'summary_minute', _('日报分钟')); fillTimeOpts(o, 60, '分'); o.default = '00'; o.depends('daily_summary', '1');
 
@@ -558,28 +775,21 @@ return view.extend({
 		};
 
 		// 运行日志
-		var s_log = m.section(form.NamedSection, 'global', 'autosign', _('运行日志'));
+		var s_log = m.section(form.NamedSection, 'global', 'autosign', T('运行日志'));
 		s_log.anonymous = true; s_log.addremove = false;
 		var btnRefresh = E('button', {
 			class: 'cbi-button cbi-button-neutral', style: 'margin-right:8px;',
 			click: function(ev) { ev.preventDefault(); btnRefresh.disabled = true; refreshAll().then(function() { btnRefresh.disabled = false; }, function() { btnRefresh.disabled = false; }); }
-		}, [_('刷新日志')]);
+		}, [T('刷新日志')]);
 
-		var toolbar = E('div', { style: 'margin:10px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;' }, [
+		var toolbar = E('div', { class: 'as-bar', style: 'margin:10px 0;' }, [
 			E('div', {}, [
 				E('button', {
 					class: 'cbi-button cbi-button-action', style: 'margin-right:8px;',
-					click: function(ev) {
-						ev.preventDefault();
-						ui.showModal(_('执行中'), [E('p', { class: 'spinning' }, _('正在执行全部已启用的任务...'))]);
-						fs.exec('/usr/share/autosign/autosign.sh', ['run', 'force']).then(function(r) {
-							ui.hideModal(); refreshAll();
-							ui.addNotification(null, E('p', (r && r.code !== 0) ? (_('测试执行出错') + fmtErr(r)) : _('测试执行完成，可在下方查看日志。')), (r && r.code !== 0) ? 'warning' : 'info');
-						}).catch(function(e) { ui.hideModal(); ui.addNotification(null, E('p', _('执行失败: ') + (e.message || e)), 'error'); });
-					}
-				}, [_('立即测试全部')]),
+					click: function(ev) { ev.preventDefault(); runBgTask(['runbg', 'force'], _('全部已启用任务')); }
+				}, [T('立即测试全部')]),
 				btnRefresh,
-				E('button', { class: 'cbi-button cbi-button-neutral', style: 'margin-right:8px;', click: function(ev) { ev.preventDefault(); downloadBlob('autosign.log', rawLogText, 'text/plain;charset=utf-8'); } }, [_('下载日志')]),
+				E('button', { class: 'cbi-button cbi-button-neutral', style: 'margin-right:8px;', click: function(ev) { ev.preventDefault(); downloadBlob('autosign.log', rawLogText, 'text/plain;charset=utf-8'); } }, [T('下载日志')]),
 				E('button', {
 					class: 'cbi-button cbi-button-remove',
 					click: function(ev) {
@@ -589,10 +799,10 @@ return view.extend({
 							ui.addNotification(null, E('p', (r && r.code !== 0) ? (_('清空日志失败') + fmtErr(r)) : _('日志已清空')), (r && r.code !== 0) ? 'warning' : 'info');
 						}).catch(function(e) { ui.addNotification(null, E('p', _('清空失败: ') + (e.message || e)), 'error'); });
 					}
-				}, [_('清空日志')])
+				}, [T('清空日志')])
 			]),
 			E('div', { style: 'display:flex;align-items:center;flex-wrap:wrap;margin-left:auto;' }, [
-				logTaskSel, logKwIn, E('label', { style: 'display:inline-flex;align-items:center;cursor:pointer;font-size:12px;' }, [logErrChk, _('仅看异常')])
+				logTaskSel, logKwIn, E('label', { style: 'display:inline-flex;align-items:center;cursor:pointer;font-size:12px;' }, [logErrChk, T('仅看异常')])
 			])
 		]);
 

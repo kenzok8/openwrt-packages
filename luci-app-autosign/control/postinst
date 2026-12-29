@@ -4,7 +4,7 @@
 	chmod +x /usr/share/autosign/autosign.sh
 	/etc/init.d/autosign enable
 	/etc/init.d/autosign reload
-	rm -f /www/luci-static/resources/view/autosign/tasks.js /www/luci-static/resources/view/autosign/tasks_120.js /www/luci-static/resources/view/autosign/tasks_130.js 2>/dev/null
+	rm -f /www/luci-static/resources/view/autosign/tasks.js /www/luci-static/resources/view/autosign/tasks_120.js /www/luci-static/resources/view/autosign/tasks_130.js /www/luci-static/resources/view/autosign/tasks_140.js 2>/dev/null
 	rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null
 	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
 	exit 0

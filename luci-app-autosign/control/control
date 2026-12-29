@@ -1,5 +1,5 @@
 Package: luci-app-autosign
-Version: 1.4.0-1
+Version: 1.5.0-1
 Depends: libc, curl
 Architecture: all
 Section: luci

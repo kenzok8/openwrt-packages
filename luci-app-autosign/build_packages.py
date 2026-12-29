@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import hashlib
 import io
+import json
 import os
 import sys
 import tarfile
@@ -16,7 +17,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.join(BASE_DIR, "root")
 DIST_DIR = os.path.join(BASE_DIR, "dist")
 CURRENT_TIME = int(time.time())
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 PKG_RELEASE = "1"
 MAINTAINER = "shamisen-dev"
 REPO_URL = "https://github.com/shamisen-dev/luci-app-autosign"
@@ -27,13 +28,15 @@ FILES = [
     "usr/share/autosign/autosign.sh",
     "usr/share/luci/menu.d/luci-app-autosign.json",
     "usr/share/rpcd/acl.d/luci-app-autosign.json",
-    "www/luci-static/resources/view/autosign/tasks_140.js",
+    "www/luci-static/resources/view/autosign/tasks_150.js",
+    "www/luci-static/resources/view/autosign/templates_150.json",
 ]
 
 CLEAN_OLD_VIEWS = (
     "rm -f /www/luci-static/resources/view/autosign/tasks.js "
     "/www/luci-static/resources/view/autosign/tasks_120.js "
-    "/www/luci-static/resources/view/autosign/tasks_130.js 2>/dev/null"
+    "/www/luci-static/resources/view/autosign/tasks_130.js "
+    "/www/luci-static/resources/view/autosign/tasks_140.js 2>/dev/null"
 )
 
 POSTINST = f"""#!/bin/sh
@@ -160,24 +163,45 @@ def minify_js(src: str) -> str:
 
 
 def minify_sh(src: str) -> str:
-    """安全精简 Shell 脚本：保留 shebang 与多行字符串，去除独立注释、空行与前导缩进。"""
+    """安全精简 Shell 脚本：准确追踪单/双引号与转义状态，去除独立注释、空行与前导缩进。"""
     lines = src.splitlines()
     out = []
     in_single = False
+    in_double = False
     for idx, line in enumerate(lines):
         if idx == 0 and line.startswith("#!"):
             out.append(line)
             continue
         stripped = line.strip()
-        if not in_single:
+        if not in_single and not in_double:
             if not stripped or stripped.startswith("#"):
                 continue
             out.append(stripped)
         else:
             out.append(line.rstrip())
-        # 粗略追踪单引号跨行（如 IFS='\n' 和 awk '...'）
-        if line.count("'") % 2 == 1:
-            in_single = not in_single
+        # 逐字符追踪单/双引号与反斜杠转义，避免 \' 或双引号内 ' 误翻转状态
+        i = 0
+        n = len(line)
+        while i < n:
+            ch = line[i]
+            if in_single:
+                if ch == "'":
+                    in_single = False
+            elif in_double:
+                if ch == "\\" and i + 1 < n:
+                    i += 1
+                elif ch == '"':
+                    in_double = False
+            else:
+                if ch == "\\" and i + 1 < n:
+                    i += 1
+                elif ch == "'":
+                    in_single = True
+                elif ch == '"':
+                    in_double = True
+                elif ch == "#" and (i == 0 or line[i - 1] in (" ", "\t", ";")):
+                    break
+            i += 1
     return "\n".join(out) + "\n"
 
 
@@ -187,6 +211,8 @@ def read_package_file(rel_path: str) -> bytes:
         raw = f.read().replace(b"\r\n", b"\n")
     if rel_path.endswith(".js"):
         return minify_js(raw.decode("utf-8")).encode("utf-8")
+    if rel_path.endswith(".json"):
+        return json.dumps(json.loads(raw.decode("utf-8")), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     if rel_path.endswith(".sh") or rel_path.startswith("etc/init.d/"):
         return minify_sh(raw.decode("utf-8")).encode("utf-8")
     return raw
@@ -273,7 +299,8 @@ do_install() {{
     cp -f "$TMP_DIR/usr/share/autosign/autosign.sh" /usr/share/autosign/autosign.sh
     cp -f "$TMP_DIR/usr/share/luci/menu.d/luci-app-autosign.json" /usr/share/luci/menu.d/luci-app-autosign.json
     cp -f "$TMP_DIR/usr/share/rpcd/acl.d/luci-app-autosign.json" /usr/share/rpcd/acl.d/luci-app-autosign.json
-    cp -f "$TMP_DIR/www/luci-static/resources/view/autosign/tasks_140.js" /www/luci-static/resources/view/autosign/tasks_140.js
+    cp -f "$TMP_DIR/www/luci-static/resources/view/autosign/tasks_150.js" /www/luci-static/resources/view/autosign/tasks_150.js
+    cp -f "$TMP_DIR/www/luci-static/resources/view/autosign/templates_150.json" /www/luci-static/resources/view/autosign/templates_150.json
     rm -rf "$TMP_DIR"
 
     chmod 755 /etc/init.d/autosign /usr/share/autosign/autosign.sh
@@ -399,8 +426,8 @@ def main():
     apk_path = os.path.join(DIST_DIR, f"luci-app-autosign-{VERSION}-r{PKG_RELEASE}.apk")
     ipk_path = os.path.join(DIST_DIR, f"luci-app-autosign_{VERSION}-{PKG_RELEASE}_all.ipk")
 
-    raw_js_size = os.path.getsize(os.path.join(ROOT_DIR, "www", "luci-static", "resources", "view", "autosign", "tasks_140.js"))
-    min_js_size = len(read_package_file("www/luci-static/resources/view/autosign/tasks_140.js"))
+    raw_js_size = os.path.getsize(os.path.join(ROOT_DIR, "www", "luci-static", "resources", "view", "autosign", "tasks_150.js"))
+    min_js_size = len(read_package_file("www/luci-static/resources/view/autosign/tasks_150.js"))
     raw_sh_size = os.path.getsize(os.path.join(ROOT_DIR, "usr", "share", "autosign", "autosign.sh"))
     min_sh_size = len(read_package_file("usr/share/autosign/autosign.sh"))
     print(f"JS minified: {raw_js_size} -> {min_js_size} bytes (-{(raw_js_size - min_js_size) * 100 // raw_js_size}%)")

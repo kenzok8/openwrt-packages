@@ -3,7 +3,7 @@
 		"title": "定时签到",
 		"action": {
 			"type": "view",
-			"path": "autosign/tasks_140"
+			"path": "autosign/tasks_150"
 		},
 		"depends": {
 			"acl": [ "luci-app-autosign" ]
