@@ -1,0 +1,6 @@
+config main 'main'
+	option enabled '1'
+	option brightness '120'
+	option sleep_sec '0'
+	option default_page '0'
+	option wifi_qr '1'
