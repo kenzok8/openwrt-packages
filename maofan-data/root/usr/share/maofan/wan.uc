@@ -60,6 +60,50 @@ function strip_vlan(dev) {
 	return dot >= 0 ? substr(dev, 0, dot) : dev;
 }
 
+function is_cellular_proto(proto) {
+	return !!match(lc('' + (proto ?? '')), /^(wwan|qmi|mbim|ncm|3g|lte|gobinet|modemmanager)$/);
+}
+
+function is_wifi_netdev(dev) {
+	if (type(dev) != 'string' || !length(dev))
+		return false;
+	if (match(lc(dev), /^(phy[0-9]+[-_]|wlan|apcli|sta[0-9]|wds|ra[0-9]|rai[0-9]|rax[0-9]|wl[0-9]|ath[0-9]|wifi)/))
+		return true;
+	if (match(dev, /^[A-Za-z0-9_.-]{1,32}$/) &&
+	    (fs.access('/sys/class/net/' + dev + '/wireless') || fs.access('/sys/class/net/' + dev + '/phy80211')))
+		return true;
+	return false;
+}
+
+// Detect a cellular/CPE uplink so the dashboard can label it "CPE" instead of
+// a wired "WAN" (e.g. cpe_4 is a dhcp child sharing eth1 with the wwan parent cpe).
+// Exclude standard LuCI Wi-Fi STA repeater interfaces (default name "wwan", proto "dhcp", dev "phy0-sta0").
+function is_cellular_wan(name, st, dump_list) {
+	if (!st)
+		return false;
+	if (is_cellular_proto(st.proto))
+		return true;
+	let dev = type(st.device) == 'string' && length(st.device) ? st.device : null;
+	let l3 = type(st.l3_device) == 'string' && length(st.l3_device) ? st.l3_device : null;
+	if (is_wifi_netdev(dev) || is_wifi_netdev(l3))
+		return false;
+	let n = lc('' + (name ?? ''));
+	if (match(n, /^(cpe|cellular|wwan|modem|4g|5g|lte)([_-].*)?$/))
+		return true;
+	for (let item in (dump_list ?? [])) {
+		if (!item || item.interface == name || !is_cellular_proto(item.proto))
+			continue;
+		let idev = type(item.device) == 'string' && length(item.device) ? item.device : null;
+		let il3 = type(item.l3_device) == 'string' && length(item.l3_device) ? item.l3_device : null;
+		if ((dev && idev && (dev == idev || strip_vlan(dev) == strip_vlan(idev))) ||
+		    (dev && il3 && dev == il3) ||
+		    (l3 && idev && l3 == idev) ||
+		    (l3 && il3 && l3 == il3))
+			return true;
+	}
+	return false;
+}
+
 function extract_gateway(st) {
 	for (let r in (st?.route ?? [])) {
 		if (r?.target == '0.0.0.0' && r?.mask == 0 && type(r?.nexthop) == 'string' && length(r.nexthop))
@@ -177,7 +221,22 @@ function extract_ipv6(st, st6_list, kernel_v6_addr, lan_pd_fallback) {
 	return { ipv6, ipv6_addr, ipv6_prefix };
 }
 
-function format_wan_label(name, total_count) {
+function strip_v4_suffix(name) {
+	let s = '' + (name ?? '');
+	if (match(s, /[_-]4$/))
+		return substr(s, 0, length(s) - 2);
+	return s;
+}
+
+function format_wan_label(name, total_count, cellular, cellular_count) {
+	if (cellular) {
+		// Multiple cellular uplinks need distinct labels (e.g. CPE / CPE2);
+		// drop the IPv4 child suffix ("cpe_4" -> "cpe") and collapse a sole
+		// cellular WAN to the generic "CPE".
+		if ((cellular_count ?? 1) > 1)
+			return uc(strip_v4_suffix(name));
+		return 'CPE';
+	}
 	if (total_count <= 1)
 		return 'WAN';
 	return uc(name);
@@ -516,6 +575,16 @@ function resolve_wans(cfg_wan, dump_list, fw_zones, opts) {
 	let primary = null;
 	let up_dev_seen = {};
 	let up_devices = [];
+	let cellular_names = {};
+	let cellular_count = 0;
+
+	for (let name in selected_names) {
+		let entry_role = (role == 'lan' || name == 'lan') ? 'lan' : 'wan';
+		if (entry_role == 'wan' && is_cellular_wan(name, by_name[name] ?? {}, list)) {
+			cellular_names[name] = true;
+			cellular_count++;
+		}
+	}
 
 	for (let name in selected_names) {
 		let st = by_name[name] ?? {};
@@ -533,14 +602,16 @@ function resolve_wans(cfg_wan, dump_list, fw_zones, opts) {
 		if (!gw && entry_role == 'lan' && type(sys_gw) == 'string' && length(sys_gw))
 			gw = sys_gw;
 		let entry_bypass = (entry_role == 'lan' && gw != null);
+		let entry_cellular = (entry_role == 'wan' && !!cellular_names[name]);
 		let k_v6 = (is_up && dev && kernel_v6_map[dev]) ? kernel_v6_map[dev] : null;
 		let pd_fb = (is_up && total_count <= 1) ? lan_public_pd : null;
 		let v6 = extract_ipv6(st, st6_list, k_v6, pd_fb);
 		let entry = {
 			name: name,
-			label: entry_role == 'lan' ? 'LAN' : format_wan_label(name, total_count),
+			label: entry_role == 'lan' ? 'LAN' : format_wan_label(name, total_count, entry_cellular, cellular_count),
 			role: entry_role,
 			bypass: entry_bypass,
+			cellular: entry_cellular,
 			up: st.up != null ? is_up : null,
 			uptime: type(st.uptime) == 'int' ? st.uptime : null,
 			device: dev,
@@ -700,11 +771,13 @@ function sample_wan_counters(prev_map, cur_devs, mono, interval) {
 				let rx_rate = int(drx / dt + 0.5);
 				let tx_rate = int(dtx / dt + 0.5);
 				per_dev[dev] = { rx: rx_rate, tx: tx_rate, drx: drx, dtx: dtx };
-				total_rx_rate += rx_rate;
-				total_tx_rate += tx_rate;
-				total_drx += drx;
-				total_dtx += dtx;
-				has_sample = true;
+				if (!item.per_wan_only) {
+					total_rx_rate += rx_rate;
+					total_tx_rate += tx_rate;
+					total_drx += drx;
+					total_dtx += dtx;
+					has_sample = true;
+				}
 			}
 			continue;
 		}
@@ -778,11 +851,13 @@ function sample_wan_counters(prev_map, cur_devs, mono, interval) {
 				if (!per_dev[c.dev])
 					per_dev[c.dev] = rec;
 			}
-			total_rx_rate += rx_rate;
-			total_tx_rate += tx_rate;
-			total_drx += eff_drx;
-			total_dtx += eff_dtx;
-			has_sample = true;
+			if (!item.per_wan_only) {
+				total_rx_rate += rx_rate;
+				total_tx_rate += tx_rate;
+				total_drx += eff_drx;
+				total_dtx += eff_dtx;
+				has_sample = true;
+			}
 		}
 		next_prev[wm_key] = { cums: cums, booked: booked, last_act: last_act };
 	}
@@ -1014,7 +1089,16 @@ function pick_wan_counter(sel, alt) {
 	return (alt.rx + alt.tx) > (sel.rx + sel.tx) ? alt : sel;
 }
 
-function read_wan_device_counters(wan_info) {
+function read_device_counter(dev) {
+	if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_.:-]{1,32}$/) || dev == '.' || dev == '..')
+		return null;
+	let base = '/sys/class/net/' + dev + '/statistics/';
+	let rx = read_sys_num(base + 'rx_bytes');
+	let tx = read_sys_num(base + 'tx_bytes');
+	return rx != null && tx != null ? { dev: dev, rx: rx, tx: tx } : null;
+}
+
+function read_wan_device_counters(wan_info, rate_device) {
 	let wans = wan_info?.wans ?? [];
 	let phys_use_cnt = {};
 	for (let w in wans) {
@@ -1151,7 +1235,34 @@ function read_wan_device_counters(wan_info) {
 		}
 	}
 
-	return { list: list, by_wan: by_wan, bridge_pon: bridge_pon };
+	// A shared uplink can include unrelated traffic. Only count the whole
+	// device on explicit opt-in (PR #103), keeping per-WAN counters for link details.
+	let selected = null;
+	if (has_up_wan && wan_info.role != 'lan' && type(rate_device) == 'string' && length(rate_device)) {
+		let counter = read_device_counter(rate_device);
+		if (counter) {
+			selected = rate_device;
+			let existing_item = null;
+			for (let item in list) {
+				if (item.dev == selected) {
+					existing_item = item;
+					item.rx = counter.rx;
+					item.tx = counter.tx;
+					delete item.candidates;
+				} else if (type(item.candidates) == 'array') {
+					item.candidates = filter(item.candidates, c => c?.dev != selected);
+					if (length(item.candidates) <= 1)
+						delete item.candidates;
+				}
+			}
+			if (!existing_item)
+				push(list, { dev: counter.dev, rx: counter.rx, tx: counter.tx });
+			for (let item in list)
+				item.per_wan_only = item.dev != selected;
+		}
+	}
+
+	return { list: list, by_wan: by_wan, bridge_pon: bridge_pon, rate_device: selected };
 }
 
 export {

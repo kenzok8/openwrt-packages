@@ -103,9 +103,11 @@ let lan = wan_info.by_name['lan'] ?? call('network.interface.lan', 'status');
 
 let counters = null;
 let wan_counters = {};
-let ctr_res = read_wan_device_counters(wan_info);
+let ctr_res = read_wan_device_counters(wan_info, cfg.get('maofan', 'main', 'rate_device'));
 let sum_rx = 0, sum_tx = 0, have_counters = false;
 for (let item in ctr_res.list) {
+	if (item.per_wan_only)
+		continue;
 	sum_rx += item.rx;
 	sum_tx += item.tx;
 	have_counters = true;
@@ -414,6 +416,22 @@ cfg.foreach('wireless', 'wifi-iface', (s) => {
 		wifi_iface_disabled[ifn] = true;
 });
 
+let wan_dev_set = {};
+if (wan_info?.role != 'lan') {
+	for (let w in (wan_info?.wans ?? [])) {
+		if (type(w?.device) == 'string' && length(w.device))
+			wan_dev_set[w.device] = true;
+		if (type(w?.phys_device) == 'string' && length(w.phys_device))
+			wan_dev_set[w.phys_device] = true;
+	}
+}
+let has_relay_proto = false;
+cfg.foreach('network', 'interface', (s) => {
+	if (lc(trim('' + (s.proto ?? ''))) == 'relay')
+		has_relay_proto = true;
+});
+let lan_br_dev = lan?.l3_device ?? lan?.device ?? 'br-lan';
+
 let wifi_query_mode = lc(trim('' + (cfg.get('maofan', 'main', 'wifi_query') ?? 'auto')));
 let wifi_res = query_wireless(call, wifi_query_mode);
 let wireless = {};
@@ -456,7 +474,13 @@ for (let entry in (wifi_res.list ?? [])) {
 			is_backhaul: is_bh
 		});
 	}
-	if (rinfo.mode == 'Master' && !match(dev_l, /^(apcli|sta|wds)/)) {
+	let is_master = (rinfo.mode == 'Master') && !match(dev_l, /^(apcli|sta|wds)/);
+	let in_lan_bridge = type(radio) == 'string' && length(radio) &&
+		(fs.access('/sys/class/net/' + lan_br_dev + '/brif/' + radio) ||
+		 fs.access('/sys/class/net/' + radio + '/upper_' + lan_br_dev));
+	// Allow bridged/WDS/RelayD wireless repeater stations (#106); skip only routed WAN STA uplinks.
+	let is_routed_wan_sta = !is_master && !!wan_dev_set[radio] && !in_lan_bridge && !has_relay_proto;
+	if (!is_routed_wan_sta) {
 		for (let station in assoc) {
 			if (station.mac) {
 				let rx_rate = station.rx?.rate ? int(station.rx.rate / 100.0 + 0.5) / 10.0 : null;
@@ -624,6 +648,10 @@ function collect_features() {
 	});
 	let flowcone_on = flowcone_cfg_on && (fs.access('/var/run/flowcone.dev') || fs.access('/tmp/run/flowcone.dev'));
 
+	// Detect muink/openwrt-einat-ebpf eBPF FullCone NAT (PR #121)
+	let einat_on = !!(cfg.get('einat', 'config', 'enabled') == '1' &&
+		call('service', 'list', { name: 'einat' })?.einat?.instances?.einat?.running);
+
 	// Detect standalone fullconenat package (e.g. GL.iNet /etc/config/fullconenat)
 	let gl_fc = false;
 	cfg.foreach('fullconenat', null, (s) => {
@@ -633,9 +661,11 @@ function collect_features() {
 
 	// When TurboACC explicitly configures fullcone, follow it instead of stale firewall.@defaults[0].fullcone
 	let fullcone = {
-		enabled: flowcone_on || gl_fc || (ta_has_fc ? ta_fc : fw_fc),
-		label: flowcone_on ? 'FlowCone' : 'FullCone NAT',
-		provider: flowcone_on ? 'flowcone' : null
+		enabled: flowcone_on || einat_on || gl_fc || (ta_has_fc ? ta_fc : fw_fc),
+		label: flowcone_on ? 'FlowCone' :
+		       einat_on ? 'Einat' : 'FullCone NAT',
+		provider: flowcone_on ? 'flowcone' :
+		          einat_on ? 'einat' : null
 	};
 
 	return { offload, congestion, fullcone };
@@ -912,7 +942,7 @@ function is_physical_wired_dev(name, switch_cpu_devs) {
 		return false;
 	if (!fs.access(base + '/carrier'))
 		return false;
-	if (fs.access(base + '/wireless') || fs.access(base + '/phy80211'))
+	if (fs.access(base + '/wireless') || fs.access(base + '/phy80211') || fs.access(base + '/dsa'))
 		return false;
 	let ntype = num(base + '/type');
 	if (ntype != null && ntype != 1)
@@ -971,6 +1001,8 @@ function collect_ports(wans, lan_status, uplink_role, pon_status) {
 	};
 
 	let is_cellular_wan = (w) => {
+		if (w?.cellular)
+			return true;
 		let pr = lc(trim('' + (w?.proto ?? w?.status?.proto ?? '')));
 		if (CELLULAR_PROTOS[pr])
 			return true;
@@ -992,6 +1024,36 @@ function collect_ports(wans, lan_status, uplink_role, pon_status) {
 		return d;
 	};
 
+	let cellular_phys_devs = {};
+	let mark_cellular_dev = (raw) => {
+		let d = strip_vlan(raw);
+		if (type(d) == 'string' && length(d))
+			cellular_phys_devs[d] = true;
+	};
+	for (let w in (wans ?? [])) {
+		if (is_cellular_wan(w)) {
+			mark_cellular_dev(w?.phys_device);
+			mark_cellular_dev(w?.status?.device);
+			mark_cellular_dev(w?.device);
+		}
+	}
+	cfg.foreach('network', 'interface', (s) => {
+		if (CELLULAR_PROTOS[lc(trim('' + (s.proto ?? '')))]) {
+			mark_cellular_dev(type(s.device) == 'string' ? s.device : null);
+			mark_cellular_dev(type(s.ifname) == 'string' ? s.ifname : null);
+		}
+	});
+
+	let wan_zone_ifaces = {};
+	cfg.foreach('firewall', 'zone', (s) => {
+		let zname = lc(trim('' + (s.name ?? '')));
+		if (zname == 'wan' || s.masq == '1') {
+			let nets = type(s.network) == 'array' ? s.network : (type(s.network) == 'string' ? split(trim(s.network), /\s+/) : []);
+			for (let n in nets)
+				if (length(n)) wan_zone_ifaces[n] = true;
+		}
+	});
+
 	// 1. WAN ports (skipped on a bypass router where LAN is the only uplink)
 	if (uplink_role != 'lan') {
 		for (let w in (wans ?? [])) {
@@ -1002,6 +1064,8 @@ function collect_ports(wans, lan_status, uplink_role, pon_status) {
 		cfg.foreach('network', 'interface', (s) => {
 			let iname = s['.name'];
 			if (!iname || iname == 'loopback' || iname == 'lan')
+				return;
+			if (!wan_zone_ifaces[iname] && !match(lc(iname), /^wan/))
 				return;
 			if (CELLULAR_PROTOS[lc(trim('' + (s.proto ?? '')))])
 				return;
@@ -1042,7 +1106,7 @@ function collect_ports(wans, lan_status, uplink_role, pon_status) {
 	// 2. DSA / bridge / standalone LAN ports (active br-lan/brif + UCI br-lan + sysfs lan*, board.json fallback)
 	let dsa_lans = [];
 	let add_lan_port = (name) => {
-		if (type(name) != 'string' || seen[name] || wan_phys_devs[name])
+		if (type(name) != 'string' || seen[name] || wan_phys_devs[name] || cellular_phys_devs[name])
 			return;
 		if (!is_physical_wired_dev(name, switch_cpu_devs))
 			return;
@@ -1067,9 +1131,32 @@ function collect_ports(wans, lan_status, uplink_role, pon_status) {
 		});
 	}
 
+	// Include physical wired ports on standalone / secondary non-br-lan interfaces or bridges (#124)
+	cfg.foreach('network', 'interface', (s) => {
+		let iname = s['.name'];
+		if (!iname || iname == 'loopback' || iname == 'lan')
+			return;
+		if (wan_zone_ifaces[iname] || match(lc(iname), /^wan/))
+			return;
+		if (CELLULAR_PROTOS[lc(trim('' + (s.proto ?? '')))])
+			return;
+		let d = type(s.device) == 'string' ? trim(s.device) : (type(s.ifname) == 'string' ? trim(s.ifname) : '');
+		if (!length(d))
+			return;
+		if (match(d, /^[A-Za-z0-9_-]{1,32}$/) && fs.access('/sys/class/net/' + d + '/brif')) {
+			for (let p in (fs.glob('/sys/class/net/' + d + '/brif/*') ?? []))
+				add_lan_port(strip_vlan(split(p, '/')[6]));
+		} else {
+			add_lan_port(strip_vlan(d));
+		}
+	});
+
+	let has_ext_swconfig = type(board_cfg?.switch) == 'object' && fs.access('/sbin/swconfig');
 	for (let path in fs.glob('/sys/class/net/*/carrier') ?? []) {
 		let name = split(path, '/')[4];
 		if (match(name, /^lan[0-9]+$/))
+			add_lan_port(name);
+		else if (!has_ext_swconfig && match(name, /^(eth[0-9]+|en[a-z0-9]+)$/))
 			add_lan_port(name);
 	}
 
@@ -1631,6 +1718,7 @@ if (cache && type(cache) == 'object') {
 		cache_valid = true;
 }
 
+let rate_cache_valid = cache_valid && (cache.rate_device ?? null) == ctr_res.rate_device;
 let cached_rates = null;
 if (cache_valid && type(cache.devices) == 'object') {
 	cached_rates = {};
@@ -1729,6 +1817,7 @@ for (let w in wan_info.wans) {
 		label: w.label,
 		role: w.role,
 		bypass: w.bypass,
+		cellular: !!w.cellular,
 		up: w.up,
 		device: w.device,
 		phys_device: w.phys_device,
@@ -1841,8 +1930,10 @@ let response = {
 		name: iface,
 		role: wan_info.role,
 		bypass: wan_info.bypass,
+		cellular: !!(primary_out?.cellular ?? wan_info.primary?.cellular),
 		up: wan_info.total_count > 0 ? wan_info.any_up : null,
 		device: primary_out?.device ?? null,
+		rate_device: ctr_res.rate_device,
 		proto: primary_out?.proto ?? null,
 		ip: primary_out?.ip ?? null,
 		gateway: primary_out?.gateway ?? null,
@@ -1858,7 +1949,7 @@ let response = {
 	},
 	wans: wans_out,
 	counters,
-	latest_rate: cache_valid ? cache.wan_latest : null,
+	latest_rate: rate_cache_valid ? cache.wan_latest : null,
 	cpu: ticks,
 	cpu_cores: cpu_cores > 0 ? cpu_cores : null,
 	cpu_freq_mhz: cpu_freq_mhz,
@@ -1905,7 +1996,7 @@ let response = {
 		running: cache_valid,
 		interval: cache_valid ? cache.interval : null,
 		updated: cache_valid ? cache.updated : null,
-		samples: cache_valid ? length(cache.wan_samples ?? []) : 0
+		samples: rate_cache_valid ? length(cache.wan_samples ?? []) : 0
 	},
 	ports,
 	usb_ports,
@@ -1938,7 +2029,7 @@ let response = {
 if (include_history && cache_valid) {
 	response.history = {
 		interval: cache.interval,
-		wan: cache.wan_samples ?? [],
+		wan: rate_cache_valid ? (cache.wan_samples ?? []) : [],
 		devices: cache.devices ?? {}
 	};
 }
