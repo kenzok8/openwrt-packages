@@ -210,6 +210,8 @@ const ICONS = {
 	storage: [ [ 'ellipse', { cx: '12', cy: '6', rx: '7', ry: '2.5' } ], [ 'path', { d: 'M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5' } ] ],
 	generic: [ [ 'circle', { cx: '12', cy: '12', r: '8' } ], [ 'circle', { cx: '12', cy: '12', r: '2.2' } ] ],
 	page: [ [ 'path', { d: 'M7 3.5h6.5l4.5 4.5v12.5H7z' } ], [ 'path', { d: 'M13.5 3.5V8H18' } ] ],
+	log: [ [ 'path', { d: 'M6 3.5h8l4 4v13H6z' } ], [ 'path', { d: 'M14 3.5V7.5H18M9 11.5h6M9 14.5h6M9 17.5h4' } ] ],
+	pkg: [ [ 'path', { d: 'M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2Z' } ], [ 'path', { d: 'M4.5 7.2 12 11.4l7.5-4.2M12 11.4V21M8.25 5.1l7.5 4.2' } ] ],
 	caret: [ [ 'path', { d: 'm9 6 6 6-6 6' } ] ],
 	back: [ [ 'path', { d: 'm15 6-6 6 6 6' } ] ],
 	down: [ [ 'path', { d: 'm6 9 6 6 6-6' } ] ],
@@ -1396,10 +1398,27 @@ return baseclass.extend({
 		   loaded form takes precedence, including its translated labels. */
 		this.branchId = 0;
 		this.pageGlyph = {
-			network: 'lanports', wireless: 'wireless', vantage_aps: 'apnode', routes: 'routes', dhcp: 'forwarding', dns: 'globe',
-			diagnostics: 'status', firewall: 'wall', nftables: 'wall', overview: 'dashboard', processes: 'system', logs: 'page',
+			network: 'lanports', wireless: 'wireless', vantage_aps: 'apnode', routes: 'routes', routesj: 'routes',
+			dhcp: 'forwarding', dns: 'globe', diagnostics: 'status', firewall: 'wall', nftables: 'wall', iptables: 'wall',
+			overview: 'dashboard', processes: 'system', logs: 'log', syslog: 'log', dmesg: 'log',
 			realtime: 'statistics', channel_analysis: 'wireless', system: 'tune', admin: 'vpn', startup: 'shell',
-			crontab: 'calendar', leds: 'bulb', flash: 'backup', reboot: 'reboot'
+			crontab: 'calendar', leds: 'bulb', flash: 'backup', reboot: 'reboot',
+			'package-manager': 'pkg', opkg: 'pkg', plugins: 'pkg', docker: 'pkg', dockerman: 'pkg',
+			mounts: 'storage', samba4: 'storage', ksmbd: 'storage', 'hd-idle': 'storage', cifsd: 'storage',
+			diskman: 'storage', aria2: 'storage', transmission: 'storage', qbittorrent: 'storage',
+			attendedsysupgrade: 'refresh', vantage_updater: 'refresh', style: 'palette',
+			nikki: 'globe', openclash: 'globe', passwall: 'globe', passwall2: 'globe', mihomo: 'globe',
+			homeproxy: 'globe', shadowsocksr: 'globe', ssr: 'globe', v2ray: 'globe', xray: 'globe',
+			'sing-box': 'globe', bypass: 'globe', dae: 'globe', daed: 'globe', ddns: 'globe', acme: 'globe',
+			'https-dns-proxy': 'globe', smartdns: 'globe', unbound: 'globe', stubby: 'globe', mosdns: 'globe',
+			uhttpd: 'globe', nginx: 'globe', haproxy: 'globe',
+			wireguard: 'vpn', amneziawg: 'vpn', tailscale: 'vpn', zerotier: 'vpn', openvpn: 'vpn',
+			banip: 'vpn', crowdsec: 'vpn', adblock: 'vpn', adguardhome: 'vpn', fail2ban: 'vpn',
+			upnp: 'forwarding', pbr: 'routes', mwan3: 'routes', linkpool: 'routes',
+			sqm: 'tune', qos: 'tune', 'nft-qos': 'tune',
+			ttyd: 'shell', terminal: 'shell',
+			statistics: 'statistics', nlbw: 'statistics', vnstat: 'statistics', vnstat2: 'statistics', netdata: 'statistics',
+			wol: 'lanports', etherwake: 'lanports'
 		};
 		const tab = (key, title, subs) => ({ key, title, subs: subs || [] });
 		const section = (key, heading, title) => ({ key, heading: _(heading), title, subs: [] });

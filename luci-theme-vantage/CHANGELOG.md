@@ -7,7 +7,7 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
-## 1.5.2 - 2026-12-29
+## 1.5.2 - 2026-12-30
 
 - **Uplink load-balancer providers (experimental)** (#312, #393).
   Packages can now publish a read-only `vantage.uplink.<id> status`
@@ -35,11 +35,23 @@ packages are listed at
   pointer dragging (with Escape cancellation), keyboard movement
   (Up/Down/Home/End) and cross-tab sync in `vantage.nav.pins`. Thanks
   to bakaranadnan-a11y.
-- **Proxy suites on the network path** (#388, #396, #398, #399). Added
-  read-only **ShellCrash** (`/etc/init.d/shellcrash`) detection on
-  OpenWrt and ImmortalWrt, omitted stopped standalone `sing-box` core
-  dependencies (such as those pulled in by HomeProxy or PassWall) and
-  omitted idle `mihomo` beside `nikki`.
+- **Proxy suites on the network path** (#388, #396, #398, #399, #402,
+  #404). Added read-only **ShellCrash** (`/etc/init.d/shellcrash`)
+  detection on OpenWrt and ImmortalWrt, added a bounded read-only
+  fallback for non-procd **PassWall** and **PassWall 2**
+  (`/etc/init.d/passwall*` and `/tmp/etc/passwall*/bin/` or
+  `/var/etc/passwall*/bin/` command-line prefixes), omitted stopped
+  standalone `sing-box` core dependencies (such as those pulled in by
+  HomeProxy or PassWall) and omitted idle `mihomo` beside `nikki`.
+  Thanks to LUCK777777 and ok8688.
+- **Sidebar menu icons** (#401, #403). Added dedicated log and package
+  icons and mapped missing OpenWrt / ImmortalWrt pages (`routesj`,
+  System Log / Kernel Log, Software `package-manager` / `opkg` /
+  `plugins`, Mount Points, Attended Sysupgrade, Vantage Updates) plus
+  common third-party plugins (such as Nikki, PassWall, OpenClash,
+  Mihomo, HomeProxy, WireGuard, Tailscale, AdGuard Home, SQM and ttyd)
+  in both the sidebar and Pinned links instead of the blank page
+  fallback. Thanks to ShicYang.
 - **Trunk-port VLAN stability** (#347, #395). When a host's MAC appears
   across multiple addressed VLANs on the same bridge trunk port with
   uneven bridge FDB ages, the dashboard now keeps the VLAN matching
