@@ -4347,15 +4347,20 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 		height: 6px;
 	}
 
-	/* Physical ports: clean 4-column grid instead of ragged flex wrap */
-	.mf-hwports-row .mf-eth-strip,
-	.mf-hwports-row .mf-usb-strip {
+	/* Physical ports: unified 4-column grid so USB flows right after LAN ports on mobile */
+	.mf-hwports-row {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
+		justify-items: center;
+		align-items: start;
 		gap: 10px 6px;
-		flex: 1 1 100%;
-		width: 100%;
-		max-width: 100%;
+	}
+	.mf-hwports-row .mf-eth-strip,
+	.mf-hwports-row .mf-usb-strip {
+		display: contents;
+	}
+	.mf-hwports-row .mf-ports-divider {
+		display: none !important;
 	}
 	.mf-hwports-row .mf-port-item {
 		flex: none;

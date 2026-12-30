@@ -30,7 +30,7 @@ function public4(ip) {
 }
 
 function ipStatus(wan, nat, now) {
-	var name = wan && wan.role === 'lan' ? 'LAN' : 'WAN';
+	var name = wan && wan.role === 'lan' ? 'LAN' : (wan && wan.cellular ? 'CPE' : 'WAN');
 	if (!wan || !wan.up || !wan.ip)
 		return { kind: 'muted', text: name + ' IPv4 未连接' };
 	if (!nat || !nat.public_ip)
@@ -45,29 +45,43 @@ function ipStatus(wan, nat, now) {
 }
 
 // A bypass router (旁路由) has no WAN link; the LAN interface carries the
-// uplink instead. Keep every WAN-labelled string in one place so the
-// dashboard can follow the effective uplink role.
-function uplink(wan) {
+// uplink instead. Keep every uplink-labelled string in one place so the
+// dashboard can follow the effective uplink role. Cellular uplinks (CPE /
+// wwan / cpe_4) are labelled "CPE" instead of the wired "WAN".
+function uplink(wan, rateDevice) {
 	var w = wan || {};
 	var role = w.role === 'lan' ? 'lan' : 'wan';
 	var bypass = role === 'lan' && !!w.bypass;
-	var name = role === 'lan' ? 'LAN' : 'WAN';
+	var cellular = role === 'wan' && !!w.cellular;
+	var name = role === 'lan' ? 'LAN' : (cellular ? 'CPE' : 'WAN');
+	var rateLabel = rateDevice ? ('网口 ' + rateDevice + ' ') : (name + ' 实际');
 	var up = !!w.up;
 	return {
 		role: role,
 		bypass: bypass,
+		cellular: cellular,
 		up: up,
 		name: name,
 		status: up
 			? (bypass ? '旁路由 · 已联网' : (role === 'lan' ? 'LAN 已连接' : '网络正常'))
-			: (role === 'lan' ? 'LAN 未连接' : 'WAN 未连接'),
-		rxNote: name + ' 实际接收速率',
-		txNote: name + ' 实际发送速率',
+			: (role === 'lan' ? 'LAN 未连接' : (name + ' 未连接')),
+		rxNote: rateLabel + '接收速率',
+		txNote: rateLabel + '发送速率',
 		ipLabel: name + ' IPv4',
 		proto: bypass ? '旁路由' : (role === 'lan' ? 'LAN 接入' : null),
 		natTitle: bypass ? '上游 NAT' : 'NAT 类型',
-		natNote: bypass ? '上游' : 'WAN 口'
+		natNote: bypass ? '上游' : (cellular ? 'CPE' : 'WAN 口')
 	};
+}
+
+function wanRateKey(s) {
+	if (!s || (!s.wan && !Array.isArray(s.wans)))
+		return null;
+	if (s.wan && s.wan.rate_device)
+		return 'device:' + s.wan.rate_device;
+	if (Array.isArray(s.wans) && s.wans.length > 1)
+		return 'wans:' + s.wans.map(function(w) { return w.name + ':' + (w.up ? w.device : ''); }).join(',');
+	return s.wan && s.wan.device != null ? ('wan:' + s.wan.device) : null;
 }
 
 function delta(now, before, seconds, maxWindow) {
@@ -244,6 +258,7 @@ return baseclass.extend({
 	public4: public4,
 	ipStatus: ipStatus,
 	uplink: uplink,
+	wanRateKey: wanRateKey,
 	delta: delta,
 	cpu: cpu,
 	mergeHistory: mergeHistory,
