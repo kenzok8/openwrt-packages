@@ -75,9 +75,12 @@
 //              configuration to the login (#166). Read group
 //              luci-app-vantage.
 //   proxies    the running state of known proxy suites in PROXY_SERVICES,
-//              from procd's `service list`: only { id, running } for
-//              allowlisted service names, never arguments, environment or
-//              other services. Read group luci-app-vantage.
+//              from procd's `service list`, with a bounded read-only
+//              fallback for non-procd suites (PassWall / PassWall 2: init
+//              script under /etc/init.d and active binary prefix under
+//              /tmp/etc or /var/etc): only { id, running } for allowlisted
+//              service names, never arguments, environment or other
+//              services. Read group luci-app-vantage.
 //   survey     { device }: the channel survey of one Wi-Fi interface, for
 //              the noise floor: { mhz, noise } (dBm) for each channel the
 //              driver gives a noise value, at most MAX_SURVEY: one
@@ -193,6 +196,16 @@ const MAX_VLAN_IFS = 32;         // VLAN interfaces named in a wireless reply
 const MAX_STATIONS = 128;        // stations asked for in one stations call
 const MAX_COUNTER = 9007199254740991; // 2^53 - 1: the most a browser holds exactly
 const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'shellcrash', 'sing-box' ];
+// PassWall / PassWall 2 ship non-procd init scripts, so procd's service
+// list omits them: check /etc/init.d/<id> and a bounded prefix read of
+// /proc/<n>/cmdline for binaries under /tmp/etc/<id>/bin/ or /var/etc/<id>/bin/.
+const INIT_DIR = '/etc/init.d';
+const PROC_DIR = '/proc';
+const PROXY_TMP = '/tmp/etc';
+const PROXY_VAR = '/var/etc';
+const PROXY_PROC_SERVICES = [ 'passwall', 'passwall2' ];
+const PROC_SCAN_MAX = 2048;       // /proc entries examined per poll
+const CMDLINE_MAX = 64;           // bytes read of /proc/<n>/cmdline (prefix check only)
 
 // Patterns, compiled once: ucode compiles a regular expression literal each
 // time the code reaches it, and a counted repeat ({1,64}) costs musl
@@ -229,6 +242,7 @@ const RE_VID = /^[0-9]{1,4}$/;
 const RE_VLAN_BASE = /^(.+)\.[0-9]{1,4}$/;
 const RE_VLAN_DEV = /^[A-Za-z0-9_-]{1,10}\.([0-9]{1,4})$/;  // 'eth1.1'
 const RE_REFCNT = /^[0-9]{1,6}$/;
+const RE_PID = /^[0-9]+$/;
 const RE_NOT_ALNUM = /[^A-Za-z0-9]/g;
 
 /* ------------------------------------------------------------ helpers */
@@ -1558,10 +1572,57 @@ function switches() {
 	return out;
 }
 
-// Known proxy suites from procd's service list: only { id, running } for
+// Non-procd proxy suites (PassWall / PassWall 2): bounded prefix check
+// of /proc/<n>/cmdline for binaries launched from /tmp/etc/<id>/bin/ or
+// /var/etc/<id>/bin/. Answers a boolean map only; never returns process
+// IDs, arguments or environment.
+function proxy_proc_running(want) {
+	let found = {}, left = length(want);
+
+	if (!left)
+		return found;
+
+	let entries = lsdir(PROC_DIR);
+
+	if (type(entries) != 'array')
+		return found;
+
+	let scanned = 0;
+
+	for (let entry in entries) {
+		if (++scanned > PROC_SCAN_MAX)
+			break;
+
+		if (!match(entry, RE_PID))
+			continue;
+
+		let cmd = readfile(PROC_DIR + '/' + entry + '/cmdline', CMDLINE_MAX);
+
+		if (type(cmd) != 'string' || !length(cmd))
+			continue;
+
+		for (let id in want) {
+			if (found[id])
+				continue;
+
+			if (index(cmd, PROXY_TMP + '/' + id + '/bin/') == 0 ||
+			    index(cmd, PROXY_VAR + '/' + id + '/bin/') == 0) {
+				found[id] = true;
+
+				if (--left <= 0)
+					return found;
+			}
+		}
+	}
+
+	return found;
+}
+
+// Known proxy suites from procd's service list, plus a read-only fallback
+// for non-procd PassWall / PassWall 2: only { id, running } for
 // allowlisted names. Arguments, environment and other services stay here.
 function proxies(reply) {
-	let out = [];
+	let out = [], state = {}, need_proc = [];
 
 	if (type(reply) != 'object')
 		return out;
@@ -1569,21 +1630,38 @@ function proxies(reply) {
 	for (let id in PROXY_SERVICES) {
 		let svc = reply[id];
 
-		if (type(svc) != 'object')
-			continue;
+		if (type(svc) == 'object') {
+			let inst = svc.instances, running = false;
 
-		let inst = svc.instances, running = false;
+			if (type(inst) == 'object') {
+				for (let name, i in inst)
+					if (type(i) == 'object' && i.running === true) {
+						running = true;
+						break;
+					}
+			}
 
-		if (type(inst) == 'object') {
-			for (let name, i in inst)
-				if (type(i) == 'object' && i.running === true) {
-					running = true;
-					break;
-				}
+			state[id] = running;
 		}
+		else if (index(PROXY_PROC_SERVICES, id) >= 0 && access(INIT_DIR + '/' + id)) {
+			state[id] = false;
 
-		push(out, { id, running });
+			if (access(PROXY_TMP + '/' + id + '/bin') || access(PROXY_VAR + '/' + id + '/bin'))
+				push(need_proc, id);
+		}
 	}
+
+	if (length(need_proc)) {
+		let active = proxy_proc_running(need_proc);
+
+		for (let id in need_proc)
+			if (active[id] === true)
+				state[id] = true;
+	}
+
+	for (let id in PROXY_SERVICES)
+		if (type(state[id]) == 'bool')
+			push(out, { id, running: state[id] });
 
 	return out;
 }
