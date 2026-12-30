@@ -480,7 +480,7 @@ body > footer {
 	transition: margin-left 0.18s ease;
 }
 
-body > footer > span {
+body > footer span {
 	margin-bottom: 0;
 	line-height: 1.5;
 }
@@ -494,6 +494,10 @@ body > footer a {
 body > footer a:hover {
 	color: var(--mf-ink);
 	text-decoration: underline;
+}
+
+body > footer .mf-footer-theme {
+	white-space: nowrap;
 }
 
 /* Desktop Collapsible Mini-Rail Sidebar (68px) */
@@ -996,6 +1000,16 @@ ul.cbi-tabmenu > li.cbi-tab > a {
 	border-bottom: 0;
 }
 
+/* #128: OpenWrt 24.10+/25.12 LuCI tables render a real Name column while still placing
+ * .named on headers and data-title on rows. Hide legacy bootstrap.css ::before cells
+ * so desktop headers stay column-aligned with data cells. */
+.cbi-section-table-titles.named::before,
+.cbi-section-table-descr.named::before,
+.cbi-section-table-row[data-title]::before {
+	content: none;
+	display: none;
+}
+
 .td.cbi-section-actions > div {
 	display: inline-flex;
 	align-items: center;
@@ -1104,19 +1118,34 @@ pre {
 	background: var(--mf-card);
 	border: 1px solid var(--mf-border);
 	border-radius: 10px;
-	box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+	box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
 	padding: 4px;
+	max-width: min(92vw, 560px);
 }
 
 .cbi-dropdown[open] > ul.dropdown > li {
 	border-radius: 7px;
 	padding: 6px 10px;
 	color: var(--mf-ink);
+	border-bottom: 0;
 }
 
-.cbi-dropdown[open] > ul.dropdown > li:hover,
-.cbi-dropdown[open] > ul.dropdown > li[selected] {
+/* #120: explicitly override bootstrap.css var(--on-primary-color) text color
+ * which becomes white-on-light in light mode and dark-on-dark in dark mode */
+.cbi-dropdown[open] > ul.dropdown > li.focus,
+.cbi-dropdown[open] > ul.dropdown > li:hover {
 	background: var(--mf-card-subtle);
+	background-image: none;
+	color: var(--mf-ink);
+}
+
+.cbi-dropdown[open] > ul.dropdown > li[selected],
+.cbi-dropdown[open] > ul.dropdown > li[selected].focus,
+.cbi-dropdown[open] > ul.dropdown > li[selected]:hover {
+	background: var(--mf-info-bg);
+	background-image: none;
+	color: var(--mf-info-fg);
+	font-weight: 600;
 }
 
 input:focus,
@@ -1822,6 +1851,16 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 }
 
 @media (max-width: 640px) {
+	html,
+	body {
+		overflow-x: hidden;
+		max-width: 100%;
+	}
+	#maincontent.container {
+		max-width: 100%;
+		overflow-x: hidden;
+		box-sizing: border-box;
+	}
 	.cbi-value {
 		flex-direction: column;
 		align-items: stretch;
@@ -1851,5 +1890,205 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 		max-width: calc(100vw - 20px);
 		padding: 14px 16px;
 		border-radius: 14px;
+	}
+
+	/* #109: Mobile responsive native LuCI tables (ported from upstream bootstrap mobile.css)
+	 * Keeps Wireless, Interfaces, Packages, Firewall & AssocList readable without horizontal zoom-out */
+	#maincontent .table {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		max-width: 100%;
+	}
+	#maincontent .table .tr.table-titles,
+	#maincontent .table .tr.cbi-section-table-titles,
+	#maincontent .table .tr.cbi-section-table-descr {
+		display: none;
+	}
+	#maincontent .table .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr) {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		width: 100%;
+		padding: 10px 0;
+		border-bottom: 1px solid var(--mf-border);
+	}
+	#maincontent .table .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):last-child {
+		border-bottom: 0;
+	}
+	#maincontent .table .tr.cbi-section-table-row[data-title]:not(:has(> .td[data-title]))::before {
+		content: attr(data-title);
+		display: block;
+		flex: 1 1 100%;
+		width: 100%;
+		padding: 0 4px 6px;
+		font-size: 14px;
+		font-weight: 700;
+		color: var(--mf-ink);
+		border: 0;
+	}
+	#maincontent .table .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr) > .td {
+		display: block;
+		flex: 1 1 50%;
+		min-width: 0;
+		max-width: 100%;
+		padding: 4px 4px;
+		border-bottom: 0;
+		overflow-wrap: anywhere;
+		word-break: break-word;
+		box-sizing: border-box;
+	}
+	#maincontent .table .tr.placeholder {
+		height: auto;
+	}
+	#maincontent .table .tr.placeholder > .td {
+		position: static;
+		flex: 1 1 100%;
+		width: 100%;
+		text-align: center;
+		padding: 16px 8px;
+	}
+	#maincontent .table .td[data-title]::before {
+		content: attr(data-title);
+		display: block;
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--mf-muted);
+		margin-bottom: 2px;
+		white-space: normal;
+	}
+	#maincontent .table .td.cbi-value-field {
+		flex: 1 1 100%;
+		width: 100%;
+	}
+	#maincontent .table .td.cbi-value-field[data-widget="dvalue"],
+	#maincontent .table .td.cbi-value-field[data-widget="fvalue"],
+	#maincontent .table .td.cbi-value-field[data-widget="button"] {
+		flex: 1 1 50%;
+		text-align: left;
+	}
+	#maincontent .table .td.cbi-value-field input[type="text"],
+	#maincontent .table .td.cbi-value-field input[type="password"],
+	#maincontent .table .td.cbi-value-field input[type="search"],
+	#maincontent .table .td.cbi-value-field input[type="number"],
+	#maincontent .table .td.cbi-value-field select,
+	#maincontent .table .td.cbi-value-field textarea,
+	#maincontent .table .td.cbi-value-field .cbi-select,
+	#maincontent .table .td.cbi-value-field .cbi-dropdown:not(.btn):not(.cbi-button) {
+		width: 100%;
+		min-width: 0;
+	}
+	#maincontent .table .td.cbi-section-actions {
+		flex: 1 1 100%;
+		width: 100%;
+		text-align: left;
+		padding-top: 8px;
+		overflow: visible;
+	}
+	#maincontent .table .td.cbi-section-actions > div {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		width: 100%;
+	}
+	#maincontent .table .td.cbi-section-actions .cbi-button {
+		flex: 0 1 auto;
+	}
+	#maincontent .hide-sm,
+	#maincontent .hide-xs {
+		display: none !important;
+	}
+	/* Wireless overview & associated stations */
+	body[data-page="admin-network-wireless"] .td[data-name="_badge"] {
+		flex: 0 0 auto;
+		max-width: 96px;
+		align-self: center;
+	}
+	body[data-page="admin-network-wireless"] .td[data-name="_stat"] {
+		flex: 1 1 60%;
+	}
+	body[data-page="admin-network-wireless"] .td.cbi-section-actions::before,
+	body[data-page="admin-network-network"] .td.cbi-section-actions::before {
+		content: none !important;
+		display: none !important;
+	}
+	#wifi_assoclist_table .td {
+		flex: 1 1 50% !important;
+		width: auto !important;
+	}
+	#wifi_assoclist_table .ifacebadge {
+		max-width: 100%;
+	}
+	/* Network Interfaces */
+	body[data-page="admin-network-network"] .td[data-name="_ifacebox"],
+	body[data-page="admin-network-network"] .td[data-name="_ifacestat"] {
+		flex: 1 1 100%;
+		width: 100%;
+	}
+	body[data-page="admin-network-network"] .td .ifacebox {
+		width: 100%;
+		max-width: none;
+		margin: 0 0 6px !important;
+	}
+	/* System Software / Package Manager controls & tables */
+	.controls {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.controls > * {
+		width: 100%;
+		max-width: 100%;
+		margin: 0 !important;
+	}
+	.controls .control-group {
+		display: flex;
+		flex-wrap: wrap;
+		width: 100%;
+	}
+	.controls .control-group > input[type="text"],
+	.controls .control-group > input[type="search"] {
+		flex: 1 1 180px;
+		min-width: 0;
+		width: 100%;
+	}
+	body[data-page="admin-system-package-manager"] #maincontent .table .td,
+	body[data-page="admin-system-opkg"] #maincontent .table .td {
+		flex: 1 1 100%;
+	}
+	body[data-page="admin-system-package-manager"] #maincontent .table .td[data-title="操作"],
+	body[data-page="admin-system-package-manager"] #maincontent .table .td.cbi-section-actions,
+	body[data-page="admin-system-opkg"] #maincontent .table .td.cbi-section-actions {
+		flex: 1 1 100%;
+		text-align: left;
+	}
+	/* Keep mobile footer crisp on a single centered line */
+	body > footer {
+		align-items: center;
+		text-align: center;
+	}
+	body > footer > span {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		max-width: 100%;
+		white-space: nowrap;
+		overflow: hidden;
+	}
+	body > footer .mf-footer-prefix,
+	body > footer .mf-footer-rev,
+	body > footer .mf-footer-lua {
+		display: none;
+	}
+	body > footer .mf-footer-dist {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	body > footer .mf-footer-sep,
+	body > footer .mf-footer-theme {
+		flex: none;
 	}
 }

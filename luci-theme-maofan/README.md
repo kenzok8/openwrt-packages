@@ -145,6 +145,7 @@ config main 'main'
 	option stun_host 'stun6.gou.fan'                            # STUN 检测服务器
 	option stun_port '3478'
 	option wan 'auto'                                           # 上联接口：auto（自动识别单/多 WAN，旁路由无 WAN 时自动回退到 lan）、单接口名或逗号列表如 'wan1,wan2'
+	option rate_device ''                                       # 汇总速率和流量的网口名，留空自动选择
 	option wifi_query 'auto'                                    # 无线信息查询方式：auto（遇到 Wi-Fi 7 mld-* 自动切 CLI） / ubus / cli
 	option collector '1'                                        # 启用后台内存采集器
 	option auto_nat '1'                                         # 启动/断线重连/换 IP/每 12 小时自动测 NAT
@@ -163,7 +164,8 @@ config main 'main'
 ## 常见问题（FAQ）
 
 - **开启硬件流卸载（`flow_offloading_hw`）或 SFE / TurboACC 加速后，WAN 速率偏低或单设备流量异常？**
-  - 这是内核硬件流卸载（如 MT7986 PPE/WED）或 SFE 快速路径绕过 `pppoe-wan` / 回写 `nf_conntrack` 计数失真导致的底层现象，并非仪表盘统计错误。如需精准实时速率与单设备流量统计，可关闭硬件流卸载（仅保留软件卸载或关闭加速）并安装 `nlbwmon`。
+  - 硬件加速可能绕过 `pppoe-wan` 计数。若多条拨号共用同一物理网口且该网口字节计数可靠，可运行 `uci set maofan.main.rate_device='eth1' && uci commit maofan && /etc/init.d/maofan-collector restart`（将 `eth1` 替换为实际网口名；清空该项并重启采集器即恢复自动选择）。
+  - 指定 `rate_device` 后，首页总速率、实时曲线及后续小时/日流量仅统计该网口一次（含共用此口的 VLAN/IPTV 流量），各线路详情与单设备仍沿用各自计数；单设备统计建议结合 `nlbwmon`。
 - **GL.iNet 等 Wi-Fi 7 MLO 设备上出现 LuCI 频繁掉线？**
   - 部分旧版 `rpcd-mod-iwinfo` 查询 `mld-*` 接口会触发段错误。`v1.2.0` 起 `wifi_query='auto'` 会自动检测并切换为独立的 `/usr/bin/iwinfo` CLI 模式；若固件接口命名特殊，也可手动执行 `uci set maofan.main.wifi_query='cli' && uci commit maofan && /etc/init.d/maofan-collector restart`。
 - **旁路由使用 eBPF / tproxy 代理内核（如 dae / honk-core）时，客户端下载速率为 0？**
