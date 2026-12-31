@@ -8,7 +8,7 @@
 
 'use strict';
 
-import { popen, unlink, writefile } from 'fs';
+import { open, popen, readfile, rename, stat, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 
 function data_dir() {
@@ -49,6 +49,69 @@ function shellquote(s) {
 	return `'${replace(s, "'", "'\\''")}'`;
 }
 
+const SEL_DIR = '/tmp/tower-sel';
+const SEL_MAX_BYTES = 4 * 1024 * 1024;
+const CRONTAB_PATH = '/etc/crontabs/root';
+const CRON_TAG = '# tower-auto-refresh';
+const VALID_INTERVALS = { '1': '7 * * * *', '3': '7 */3 * * *', '6': '7 */6 * * *', '12': '7 */12 * * *', '24': '7 4 * * *', '168': '7 4 * * 1' };
+
+function valid_sel_token(tok) {
+	return type(tok) === 'string' && match(tok, /^[0-9a-f]{32}$/) != null;
+}
+
+function resolve_nodes_arg(nodesVal) {
+	if (!nodesVal)
+		return { flag: '', cleanup: null };
+	if (substr(nodesVal, 0, 4) === 'sel:') {
+		const tok = substr(nodesVal, 4);
+		if (!valid_sel_token(tok))
+			return { error: 'invalid node selection token' };
+		const path = `${SEL_DIR}/${tok}`;
+		const st = stat(path);
+		if (!st || st.type !== 'file')
+			return { error: 'node selection expired, please retry' };
+		return { flag: ` --nodes-file ${shellquote(path)}`, cleanup: null };
+	}
+	const tmp = temp_input(nodesVal);
+	if (!tmp)
+		return { error: 'failed to write nodes file' };
+	return { flag: ` --nodes-file ${shellquote(tmp)}`, cleanup: tmp };
+}
+
+function sync_refresh_cron(enabled, interval) {
+	const existing = readfile(CRONTAB_PATH) || '';
+	const lines = [];
+	for (let line in split(existing, '\n')) {
+		if (line === '' && length(lines) === 0) continue;
+		if (index(line, CRON_TAG) >= 0) continue;
+		push(lines, line);
+	}
+	while (length(lines) > 0 && lines[length(lines) - 1] === '')
+		pop(lines);
+	if (enabled) {
+		const expr = VALID_INTERVALS[interval] || VALID_INTERVALS['24'];
+		push(lines, `${expr} /usr/bin/tower -data ${shellquote(data_dir())} refresh >/dev/null 2>&1 ${CRON_TAG}`);
+	}
+	const content = length(lines) > 0 ? join('\n', lines) + '\n' : '';
+	const tmp = `${CRONTAB_PATH}.tower.tmp`;
+	const f = open(tmp, 'w', 0600);
+	if (!f)
+		return false;
+	const written = f.write(content);
+	f.close();
+	if (written !== length(content)) {
+		unlink(tmp);
+		return false;
+	}
+	if (!rename(tmp, CRONTAB_PATH)) {
+		unlink(tmp);
+		return false;
+	}
+	const fd = popen('/etc/init.d/cron reload >/dev/null 2>&1 || /etc/init.d/cron restart >/dev/null 2>&1', 'r');
+	if (fd) { fd.read('all'); fd.close(); }
+	return true;
+}
+
 function run(args) {
 	const cmd = `/usr/bin/tower -data ${shellquote(data_dir())} -listen ${shellquote(listen_addr())} ${args} 2>&1`;
 	const fd = popen(cmd, 'r');
@@ -83,6 +146,49 @@ const methods = {
 		args: {},
 		call: function() {
 			return runJSON('nodes');
+		}
+	},
+	nodes_begin: {
+		args: {},
+		call: function() {
+			return runJSON('nodes_begin');
+		}
+	},
+	nodes_stage: {
+		args: { id: 'id', chunk: 'chunk', append: false },
+		call: function(req) {
+			const chunk = req.args?.chunk ?? '';
+			const doAppend = req.args?.append === true;
+			let tok = req.args?.id ?? '';
+			const mk = popen(`mkdir -m 0700 -p ${shellquote(SEL_DIR)} && find ${shellquote(SEL_DIR)} -type f -mmin +10 -delete 2>/dev/null`, 'r');
+			if (mk) { mk.read('all'); mk.close(); }
+			if (!doAppend) {
+				tok = lc(replace(trim(readfile('/proc/sys/kernel/random/uuid') || ''), /-/g, ''));
+				if (!valid_sel_token(tok))
+					return { error: 'failed to allocate selection token' };
+			} else if (!valid_sel_token(tok)) {
+				return { error: 'invalid selection token' };
+			}
+			const path = `${SEL_DIR}/${tok}`;
+			if (doAppend) {
+				const st = stat(path);
+				if (!st || st.type !== 'file')
+					return { error: 'selection token not found' };
+				if (st.size + length(chunk) > SEL_MAX_BYTES)
+					return { error: 'node selection too large' };
+			} else if (length(chunk) > SEL_MAX_BYTES) {
+				return { error: 'node selection too large' };
+			}
+			const f = open(path, doAppend ? 'a' : 'w', 0600);
+			if (!f)
+				return { error: 'failed to write selection chunk' };
+			const written = f.write(chunk);
+			f.close();
+			if (written !== length(chunk)) {
+				if (!doAppend) unlink(path);
+				return { error: 'short write on selection chunk' };
+			}
+			return { id: tok };
 		}
 	},
 	update_node: {
@@ -157,17 +263,45 @@ const methods = {
 			return runJSON(cmd);
 		}
 	},
+	schedule_get: {
+		args: {},
+		call: function() {
+			const uci = cursor();
+			const enabled = uci.get('tower', 'main', 'auto_refresh') === '1';
+			let interval = '' + (uci.get('tower', 'main', 'refresh_interval') || '24');
+			if (!VALID_INTERVALS[interval]) interval = '24';
+			return { data: { enabled, interval } };
+		}
+	},
+	schedule_set: {
+		args: { enabled: false, interval: 'interval' },
+		call: function(req) {
+			const enabled = req.args?.enabled === true;
+			const interval = '' + (req.args?.interval || '24');
+			if (!VALID_INTERVALS[interval])
+				return { error: 'invalid refresh interval' };
+			const uci = cursor();
+			uci.set('tower', 'main', 'auto_refresh', enabled ? '1' : '0');
+			uci.set('tower', 'main', 'refresh_interval', interval);
+			uci.commit('tower');
+			if (!sync_refresh_cron(enabled, interval))
+				return { error: 'failed to update crontab' };
+			return { data: { enabled, interval } };
+		}
+	},
 	export_begin: {
 		args: { target: 'target', protocols: 'protocols', nodes: 'nodes', scheme: 'scheme', prefer_rule_sets: false, plan_digest: 'plan_digest', accept_degradations: 'accept_degradations', strict: false, service_regions: 'service_regions' },
 		call: function(req) {
 			const target = req.args?.target ?? '';
 			if (target === '')
 				return { error: 'target is required' };
+			const na = resolve_nodes_arg(req.args?.nodes);
+			if (na.error)
+				return { error: na.error };
 			let cmd = `export_begin --target ${shellquote(target)}`;
 			if (req.args?.protocols)
 				cmd += ` --protocols ${shellquote(req.args.protocols)}`;
-			if (req.args?.nodes)
-				cmd += ` --nodes ${shellquote(req.args.nodes)}`;
+			cmd += na.flag;
 			if (req.args?.scheme)
 				cmd += ` --scheme ${shellquote(req.args.scheme)}`;
 			if (req.args?.prefer_rule_sets === false)
@@ -180,7 +314,9 @@ const methods = {
 				cmd += ' --strict';
 			if (req.args?.service_regions)
 				cmd += ` --service-regions ${shellquote(req.args.service_regions)}`;
-			return runJSON(cmd);
+			const res = runJSON(cmd);
+			if (na.cleanup) unlink(na.cleanup);
+			return res;
 		}
 	},
 	export_read: {
@@ -209,11 +345,13 @@ const methods = {
 			const target = req.args?.target ?? '';
 			if (target === '')
 				return { error: 'target is required' };
-			let cmd = `preflight_export --target ${shellquote(target)}`;
+			const na = resolve_nodes_arg(req.args?.nodes);
+			if (na.error)
+				return { error: na.error };
+			let cmd = `preflight_export --summary --target ${shellquote(target)}`;
 			if (req.args?.protocols)
 				cmd += ` --protocols ${shellquote(req.args.protocols)}`;
-			if (req.args?.nodes)
-				cmd += ` --nodes ${shellquote(req.args.nodes)}`;
+			cmd += na.flag;
 			if (req.args?.scheme)
 				cmd += ` --scheme ${shellquote(req.args.scheme)}`;
 			if (req.args?.prefer_rule_sets === false)
@@ -222,7 +360,9 @@ const methods = {
 				cmd += ' --strict';
 			if (req.args?.service_regions)
 				cmd += ` --service-regions ${shellquote(req.args.service_regions)}`;
-			return runJSON(cmd);
+			const res = runJSON(cmd);
+			if (na.cleanup) unlink(na.cleanup);
+			return res;
 		}
 	},
 	capabilities: {
@@ -300,12 +440,31 @@ const methods = {
 	links: {
 		args: { protocols: 'protocols', nodes: 'nodes' },
 		call: function(req) {
+			const na = resolve_nodes_arg(req.args?.nodes);
+			if (na.error)
+				return { error: na.error };
 			let cmd = 'links';
 			if (req.args?.protocols)
 				cmd += ` --protocols ${shellquote(req.args.protocols)}`;
-			if (req.args?.nodes)
-				cmd += ` --nodes ${shellquote(req.args.nodes)}`;
-			return runJSON(cmd);
+			cmd += na.flag;
+			const res = runJSON(cmd);
+			if (na.cleanup) unlink(na.cleanup);
+			return res;
+		}
+	},
+	links_begin: {
+		args: { protocols: 'protocols', nodes: 'nodes' },
+		call: function(req) {
+			const na = resolve_nodes_arg(req.args?.nodes);
+			if (na.error)
+				return { error: na.error };
+			let cmd = 'links_begin';
+			if (req.args?.protocols)
+				cmd += ` --protocols ${shellquote(req.args.protocols)}`;
+			cmd += na.flag;
+			const res = runJSON(cmd);
+			if (na.cleanup) unlink(na.cleanup);
+			return res;
 		}
 	},
 	share_create: {
@@ -314,9 +473,11 @@ const methods = {
 			const destination = req.args?.destination ?? '';
 			if (destination === '')
 				return { error: 'destination is required' };
+			const na = resolve_nodes_arg(req.args?.nodes);
+			if (na.error)
+				return { error: na.error };
 			let cmd = `share_create --destination ${shellquote(destination)}`;
-			if (req.args?.nodes)
-				cmd += ` --nodes ${shellquote(req.args.nodes)}`;
+			cmd += na.flag;
 			if (req.args?.scheme)
 				cmd += ` --scheme ${shellquote(req.args.scheme)}`;
 			if (req.args?.prefer_rule_sets === false)
@@ -330,6 +491,7 @@ const methods = {
 			if (req.args?.service_regions)
 				cmd += ` --service-regions ${shellquote(req.args.service_regions)}`;
 			const result = runJSON(cmd);
+			if (na.cleanup) unlink(na.cleanup);
 			if (result.error)
 				return result;
 			const fd = popen('/etc/init.d/tower enable >/dev/null 2>&1 && /etc/init.d/tower start 2>&1', 'r');

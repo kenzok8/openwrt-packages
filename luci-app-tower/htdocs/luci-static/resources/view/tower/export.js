@@ -655,14 +655,18 @@ return view.extend({
 			}
 
 			var planned = result.planned || [];
-			if (planned.length) {
-				var plannedCounts = { node: 0, group: 0, rule: 0, resource: 0 };
-				planned.forEach(function(item) {
-					if (Object.prototype.hasOwnProperty.call(plannedCounts, item.kind))
-						plannedCounts[item.kind]++;
-				});
+			var plannedCounts = result.planned_counts || null;
+			var plannedTotal = plannedCounts ? Number(plannedCounts.total || 0) : planned.length;
+			if (plannedTotal > 0) {
+				if (!plannedCounts) {
+					plannedCounts = { node: 0, group: 0, rule: 0, resource: 0 };
+					planned.forEach(function(item) {
+						if (Object.prototype.hasOwnProperty.call(plannedCounts, item.kind))
+							plannedCounts[item.kind]++;
+					});
+				}
 				preflightReport.appendChild(E('p', { 'class': 'tower-preflight-title' }, [
-					_('计划导出：') + planned.length + _(' 项（节点 ') + plannedCounts.node + _(' · 组 ') + plannedCounts.group + _(' · 规则 ') + plannedCounts.rule + _(' · 规则资源 ') + plannedCounts.resource + '）'
+					_('计划导出：') + plannedTotal + _(' 项（节点 ') + (plannedCounts.node || 0) + _(' · 组 ') + (plannedCounts.group || 0) + _(' · 规则 ') + (plannedCounts.rule || 0) + _(' · 规则资源 ') + (plannedCounts.resource || 0) + '）'
 				]));
 			} else {
 				preflightReport.appendChild(E('p', { 'class': 'tower-preflight-title' }, [ _('计划导出：0 项') ]));
@@ -746,6 +750,24 @@ return view.extend({
 			});
 		}
 
+		function prepareNodesParam(ids) {
+			if (!ids.length)
+				return Promise.resolve('');
+			if (ids.length === nodes.length)
+				return Promise.resolve('*');
+			var unselectedCount = nodes.length - ids.length;
+			if (unselectedCount > 0 && unselectedCount < ids.length) {
+				var excluded = nodes.filter(function(n) { return !selected[n.id]; }).map(function(n) { return n.id; });
+				var exclStr = '!' + excluded.join(',');
+				if (exclStr.length <= 20000)
+					return Promise.resolve(exclStr);
+			}
+			var idsStr = ids.join(',');
+			if (idsStr.length <= 20000)
+				return Promise.resolve(idsStr);
+			return tower.rpcStageNodes(idsStr);
+		}
+
 		function needsExportPreflight(target) {
 			return target !== 'links';
 		}
@@ -767,8 +789,12 @@ return view.extend({
 				return Promise.resolve();
 			}
 			generateBtn.disabled = true;
-			return tower.rpcPreflightExport(target, '', ids.join(','), schemeSelect.disabled ? '' : schemeSelect.value, preferRuleSets.checked, true, serviceRegionsJSON(target, serviceRegions)).then(function(result) {
+			return prepareNodesParam(ids).then(function(nodesParam) {
 				if (epoch !== preflightEpoch)
+					return null;
+				return tower.rpcPreflightExport(target, '', nodesParam, schemeSelect.disabled ? '' : schemeSelect.value, preferRuleSets.checked, true, serviceRegionsJSON(target, serviceRegions));
+			}).then(function(result) {
+				if (epoch !== preflightEpoch || !result)
 					return;
 				var schemeID = schemeSelect.disabled ? '' : schemeSelect.value;
 				if (result && result.status === 'exact' && !targetPolicyMatches(target, schemeID, result)) {
@@ -839,13 +865,12 @@ return view.extend({
 				currentDestinationID = destination.id;
 				var targetName = destination.target || destination.id;
 				currentTargetName = targetName;
-				var idsStr = ids.join(',');
 				var schemeID = schemeSelect.disabled ? '' : schemeSelect.value;
 				var preferRuleSetsValue = preferRuleSets.checked;
 				generatedOptions = {
 					destination: destination.id,
 					target: targetName,
-					nodes: idsStr,
+					nodes: '',
 					scheme: schemeID,
 					preferRuleSets: preferRuleSetsValue,
 					planDigest: '',
@@ -856,70 +881,76 @@ return view.extend({
 				localShareURL.value = '';
 				localShareStatus.textContent = '';
 				setGenStatus(_('正在生成…'), 'busy');
-				if (targetName === 'links') {
-					return tower.rpcLinks('', idsStr).then(function(links) {
-						if (requestID !== generationSerial)
-							return;
-						var allowed = destination.allowedKinds || [];
-						var supported = links.filter(function(item) { return allowed.indexOf(item.kind) >= 0 && reusableLink(item); });
-						if (!supported.length)
-							throw new Error(_('所选节点没有此插件支持的协议。'));
-						var raw = supported.map(function(item) { return item.link; }).join('\n') + '\n';
-						currentContent = raw;
-						previewArea.value = currentContent;
-						configTitle.textContent = _('节点订阅');
-						renderLinks(supported);
-						sharePanel.classList.add('tower-visible');
-						setGenStatus(_('已导出') + ' ' + supported.length + ' ' + _('个节点；跳过') + ' ' + (links.length - supported.length) + ' ' + _('个不兼容节点'), 'ok');
-					}).catch(function(e) {
-						if (requestID === generationSerial)
-							setGenStatus(String(e), 'error');
-					});
-				}
-				var preflight = needsExportPreflight(targetName)
-							? tower.rpcPreflightExport(targetName, '', idsStr, schemeID, preferRuleSetsValue, true, generatedOptions.serviceRegions).then(function(result) {
-						if (requestID !== generationSerial)
-							return false;
-						if (!result || typeof result !== 'object') {
-						result = { status: 'unknown', issues: [{ message: _('预检没有返回有效结果。') }], planned: [] };
+				return prepareNodesParam(ids).then(function(nodesParam) {
+					if (requestID !== generationSerial)
+						return null;
+					generatedOptions.nodes = nodesParam;
+					if (targetName === 'links') {
+						return tower.rpcLinksChunked('', nodesParam).then(function(links) {
+							if (requestID !== generationSerial)
+								return;
+							var allowed = destination.allowedKinds || [];
+							var supported = links.filter(function(item) { return allowed.indexOf(item.kind) >= 0 && reusableLink(item); });
+							if (!supported.length)
+								throw new Error(_('所选节点没有此插件支持的协议。'));
+							var raw = supported.map(function(item) { return item.link; }).join('\n') + '\n';
+							currentContent = raw;
+							previewArea.value = currentContent;
+							configTitle.textContent = _('节点订阅');
+							renderLinks(supported);
+							sharePanel.classList.add('tower-visible');
+							setGenStatus(_('已导出') + ' ' + supported.length + ' ' + _('个节点；跳过') + ' ' + (links.length - supported.length) + ' ' + _('个不兼容节点'), 'ok');
+						});
 					}
-					if (result.status === 'exact' && !targetPolicyMatches(targetName, schemeID, result)) {
-						result.status = 'unsupported';
-						result.issues = (result.issues || []).concat([{ code: 'target_policy_mismatch', message: _('DAE 预检没有返回所选方案对应的目标策略元数据。') }]);
-					}
-					renderPreflight(result);
-					if (result.status !== 'exact')
-						throw new Error(result.status === 'degraded' ? _('该方案存在未支持的差异，无法生成。') : result.status === 'unsupported' ? _('预检未通过，请先处理上方问题。') : _('预检返回未知状态，已停止导出。'));
-					if (!result.plan_digest)
-						throw new Error(_('预检没有返回计划摘要，已停止导出。'));
-					generatedOptions.planDigest = result.plan_digest;
-					generatedOptions.targetPolicy = result.target_policy || '';
-						return new Promise(function(resolve) { requestAnimationFrame(resolve); }).then(function() {
+					var preflight = needsExportPreflight(targetName)
+						? tower.rpcPreflightExport(targetName, '', nodesParam, schemeID, preferRuleSetsValue, true, generatedOptions.serviceRegions).then(function(result) {
+							if (requestID !== generationSerial)
+								return false;
+							if (!result || typeof result !== 'object') {
+								result = { status: 'unknown', issues: [{ message: _('预检没有返回有效结果。') }], planned: [] };
+							}
+							if (result.status === 'exact' && !targetPolicyMatches(targetName, schemeID, result)) {
+								result.status = 'unsupported';
+								result.issues = (result.issues || []).concat([{ code: 'target_policy_mismatch', message: _('DAE 预检没有返回所选方案对应的目标策略元数据。') }]);
+							}
+							renderPreflight(result);
+							if (result.status !== 'exact')
+								throw new Error(result.status === 'degraded' ? _('该方案存在未支持的差异，无法生成。') : result.status === 'unsupported' ? _('预检未通过，请先处理上方问题。') : _('预检返回未知状态，已停止导出。'));
+							if (!result.plan_digest)
+								throw new Error(_('预检没有返回计划摘要，已停止导出。'));
+							generatedOptions.planDigest = result.plan_digest;
+							generatedOptions.targetPolicy = result.target_policy || '';
+							return new Promise(function(resolve) { requestAnimationFrame(resolve); }).then(function() {
+								return requestID === generationSerial;
+							});
+						})
+						: Promise.resolve().then(function() {
+							renderPreflight(null);
 							return requestID === generationSerial;
 						});
-					})
-					: Promise.resolve().then(function() {
-						renderPreflight(null);
-						return requestID === generationSerial;
+					return preflight.then(function(ready) {
+						if (!ready || requestID !== generationSerial)
+							return null;
+						// 顺序分片读取配置和节点链接，避免 LuCI 合并成超大 /ubus 请求或响应超限。
+						return chunkedExport(targetName, nodesParam, schemeID, preferRuleSetsValue, generatedOptions, requestID).then(function(configText) {
+							if (requestID !== generationSerial)
+								return null;
+							return tower.rpcLinksChunked('', nodesParam).then(function(links) {
+								return [ configText, links ];
+							});
+						});
+					}).then(function(res) {
+						if (!res || requestID !== generationSerial)
+							return;
+						if (typeof res[0] !== 'string' || !res[0].trim())
+							throw new Error(_('导出未返回配置内容，请重新登录后重试。'));
+						currentContent = res[0] || '';
+						previewArea.value = currentContent;
+						configTitle.textContent = _('配置文件');
+						renderLinks(res[1]);
+						sharePanel.classList.add('tower-visible');
+						setGenStatus(_('已生成配置与节点链接'), 'ok');
 					});
-				return preflight.then(function(ready) {
-					if (!ready || requestID !== generationSerial)
-						return null;
-					return Promise.all([
-						chunkedExport(targetName, idsStr, schemeID, preferRuleSetsValue, generatedOptions, requestID),
-						tower.rpcLinks('', idsStr)
-					]);
-				}).then(function(res) {
-					if (!res || requestID !== generationSerial)
-						return;
-					if (typeof res[0] !== 'string' || !res[0].trim())
-						throw new Error(_('导出未返回配置内容，请重新登录后重试。'));
-					currentContent = res[0] || '';
-					previewArea.value = currentContent;
-					configTitle.textContent = _('配置文件');
-					renderLinks(res[1]);
-					sharePanel.classList.add('tower-visible');
-					setGenStatus(_('已生成配置与节点链接'), 'ok');
 				}).catch(function(e) {
 					if (requestID === generationSerial)
 						setGenStatus(String(e), 'error');

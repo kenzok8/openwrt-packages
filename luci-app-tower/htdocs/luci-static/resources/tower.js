@@ -4,17 +4,22 @@
 
 const callListSubs = rpc.declare({ object: 'luci.tower', method: 'subscriptions' });
 const callListNodes = rpc.declare({ object: 'luci.tower', method: 'nodes' });
+const callNodesBegin = rpc.declare({ object: 'luci.tower', method: 'nodes_begin' });
+const callNodesStage = rpc.declare({ object: 'luci.tower', method: 'nodes_stage', params: ['id', 'chunk', 'append'] });
 const callUpdateNode = rpc.declare({ object: 'luci.tower', method: 'update_node', params: ['node_json'] });
 const callRemoveNode = rpc.declare({ object: 'luci.tower', method: 'remove_node', params: ['id'] });
 const callAddSub = rpc.declare({ object: 'luci.tower', method: 'add_subscription', params: ['name', 'url', 'user_agent'] });
 const callRemoveSub = rpc.declare({ object: 'luci.tower', method: 'remove_subscription', params: ['id'] });
 const callRefresh = rpc.declare({ object: 'luci.tower', method: 'refresh', params: ['id'] });
+const callScheduleGet = rpc.declare({ object: 'luci.tower', method: 'schedule_get' });
+const callScheduleSet = rpc.declare({ object: 'luci.tower', method: 'schedule_set', params: ['enabled', 'interval'] });
 const callExportBegin = rpc.declare({ object: 'luci.tower', method: 'export_begin', params: ['target', 'protocols', 'nodes', 'scheme', 'prefer_rule_sets', 'plan_digest', 'accept_degradations', 'strict', 'service_regions'] });
 const callExportRead = rpc.declare({ object: 'luci.tower', method: 'export_read', params: ['id', 'offset'] });
 const callExportDiscard = rpc.declare({ object: 'luci.tower', method: 'export_discard', params: ['id'] });
 const callPreflightExport = rpc.declare({ object: 'luci.tower', method: 'preflight_export', params: ['target', 'protocols', 'nodes', 'scheme', 'prefer_rule_sets', 'strict', 'service_regions'] });
 const callCapabilities = rpc.declare({ object: 'luci.tower', method: 'capabilities' });
 const callLinks = rpc.declare({ object: 'luci.tower', method: 'links', params: ['protocols', 'nodes'] });
+const callLinksBegin = rpc.declare({ object: 'luci.tower', method: 'links_begin', params: ['protocols', 'nodes'] });
 const callShareCreate = rpc.declare({ object: 'luci.tower', method: 'share_create', params: ['destination', 'nodes', 'scheme', 'prefer_rule_sets', 'plan_digest', 'accept_degradations', 'strict', 'service_regions'] });
 const callShareRevoke = rpc.declare({ object: 'luci.tower', method: 'share_revoke' });
 const callImport = rpc.declare({ object: 'luci.tower', method: 'import_nodes', params: ['content'] });
@@ -29,6 +34,65 @@ function rpcError(r) {
 	if (r && r.error)
 		throw new Error(r.error);
 	return r;
+}
+
+function decodeBase64Chunk(encoded) {
+	var raw = window.atob(encoded || '');
+	var bytes = new Uint8Array(raw.length);
+	for (var i = 0; i < raw.length; i++)
+		bytes[i] = raw.charCodeAt(i);
+	return bytes;
+}
+
+function verifyStreamHash(bytes, expected) {
+	if (!window.crypto || !window.crypto.subtle || !window.crypto.subtle.digest)
+		return Promise.resolve();
+	return window.crypto.subtle.digest('SHA-256', bytes).then(function(hash) {
+		var actual = Array.prototype.map.call(new Uint8Array(hash), function(v) {
+			return ('0' + v.toString(16)).slice(-2);
+		}).join('');
+		if (actual !== expected.toLowerCase())
+			throw new Error(_('数据校验失败，请重试。'));
+	});
+}
+
+function readChunkedStream(beginPromise) {
+	return beginPromise.then(function(r) {
+		var meta = rpcError(r).data;
+		if (!meta || typeof meta.id !== 'string' || !meta.id || !Number.isSafeInteger(meta.size) || meta.size < 0 || typeof meta.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(meta.sha256))
+			throw new Error(_('分片初始化信息无效。'));
+		var chunks = [];
+		function cleanup() {
+			return callExportDiscard(meta.id).catch(function() {});
+		}
+		function readNext(offset, total) {
+			return callExportRead(meta.id, offset).then(function(cr) {
+				var chunk = rpcError(cr).data;
+				if (!chunk || chunk.offset !== offset || !Number.isSafeInteger(chunk.next) || typeof chunk.eof !== 'boolean')
+					throw new Error(_('分片位置无效。'));
+				var bytes = decodeBase64Chunk(chunk.data);
+				if (bytes.length > 128 * 1024 || chunk.next !== offset + bytes.length || chunk.next > meta.size || (bytes.length === 0 && !chunk.eof))
+					throw new Error(_('分片长度无效。'));
+				chunks.push(bytes);
+				total += bytes.length;
+				if (total > meta.size || chunk.eof !== (chunk.next === meta.size))
+					throw new Error(_('分片结束位置无效。'));
+				if (!chunk.eof)
+					return readNext(chunk.next, total);
+				var content = new Uint8Array(total);
+				var cursor = 0;
+				chunks.forEach(function(part) { content.set(part, cursor); cursor += part.length; });
+				return verifyStreamHash(content, meta.sha256).then(function() {
+					return new TextDecoder('utf-8').decode(content);
+				});
+			});
+		}
+		return readNext(0, 0).then(function(text) {
+			return cleanup().then(function() { return text; });
+		}, function(err) {
+			return cleanup().then(function() { throw err; });
+		});
+	});
 }
 
 /* Export destinations share the existing format generators. */
@@ -158,7 +222,32 @@ return baseclass.extend({
 		return L.resolveDefault(callListSubs(), { data: [] }).then(function(r) { return r.data; });
 	},
 	rpcListNodes: function() {
-		return L.resolveDefault(callListNodes(), { data: [] }).then(function(r) { return r.data; });
+		return readChunkedStream(callNodesBegin()).then(function(text) {
+			return JSON.parse(text || '[]');
+		}).catch(function() {
+			return L.resolveDefault(callListNodes(), { data: [] }).then(function(r) { return r.data; });
+		});
+	},
+	rpcStageNodes: function(idsStr) {
+		var chunkSize = 20000;
+		var offset = 0;
+		var token = '';
+		function next() {
+			var part = idsStr.slice(offset, offset + chunkSize);
+			var isAppend = offset > 0;
+			offset += part.length;
+			return callNodesStage(token, part, isAppend).then(function(r) {
+				var res = rpcError(r);
+				if (!isAppend)
+					token = res && res.id || '';
+				if (!token)
+					throw new Error(_('无法暂存节点选择列表。'));
+				if (offset < idsStr.length)
+					return next();
+				return 'sel:' + token;
+			});
+		}
+		return next();
 	},
 	rpcUpdateNode: function(node) {
 		return L.resolveDefault(callUpdateNode(node), { success: false }).then(rpcError);
@@ -174,6 +263,12 @@ return baseclass.extend({
 	},
 	rpcRefresh: function(id) {
 		return L.resolveDefault(callRefresh(id), { data: [] }).then(function(r) { return rpcError(r).data; });
+	},
+	rpcScheduleGet: function() {
+		return L.resolveDefault(callScheduleGet(), { data: { enabled: false, interval: '24' } }).then(function(r) { return rpcError(r).data; });
+	},
+	rpcScheduleSet: function(enabled, interval) {
+		return callScheduleSet(enabled === true, String(interval || '24')).then(function(r) { return rpcError(r).data; });
 	},
 	rpcExportBegin: function(target, protocols, nodes, scheme, preferRuleSets, planDigest, acceptedDegradations, strict, serviceRegions) {
 		return callExportBegin(target, protocols, nodes, scheme, preferRuleSets !== false, planDigest || '', (acceptedDegradations || []).join(','), strict === true, serviceRegions || '{}').then(function(r) { return rpcError(r).data; });
@@ -192,6 +287,11 @@ return baseclass.extend({
 	},
 	rpcLinks: function(protocols, nodes) {
 		return callLinks(protocols, nodes).then(function(r) { return rpcError(r).data; });
+	},
+	rpcLinksChunked: function(protocols, nodes) {
+		return readChunkedStream(callLinksBegin(protocols, nodes)).then(function(text) {
+			return JSON.parse(text || '[]');
+		});
 	},
 	rpcShareCreate: function(destination, nodes, scheme, preferRuleSets, planDigest, acceptedDegradations, strict, serviceRegions) {
 		return L.resolveDefault(callShareCreate(destination, nodes, scheme, preferRuleSets !== false, planDigest || '', (acceptedDegradations || []).join(','), strict === true, serviceRegions || '{}'), { data: null }).then(function(r) { return rpcError(r).data; });

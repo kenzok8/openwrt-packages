@@ -6,7 +6,7 @@
 		},
 		"write": {
 			"ubus": {
-				"luci.tower": [ "subscriptions", "nodes", "update_node", "remove_node", "add_subscription", "remove_subscription", "import_nodes", "refresh", "export_begin", "export_read", "export_discard", "preflight_export", "capabilities", "schemes", "scheme_detail", "add_scheme", "refresh_scheme", "remove_scheme", "rename_scheme", "links", "share_create", "share_revoke" ]
+				"luci.tower": [ "subscriptions", "nodes", "nodes_begin", "nodes_stage", "update_node", "remove_node", "add_subscription", "remove_subscription", "import_nodes", "refresh", "schedule_get", "schedule_set", "export_begin", "export_read", "export_discard", "preflight_export", "capabilities", "schemes", "scheme_detail", "add_scheme", "refresh_scheme", "remove_scheme", "rename_scheme", "links", "links_begin", "share_create", "share_revoke" ]
 			},
 			"uci": [ "tower" ]
 		}
