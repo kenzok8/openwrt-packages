@@ -2,7 +2,7 @@
 <%
   local jsonc = require "luci.jsonc"
   local uci = require "luci.model.uci".cursor()
-    local asset_version = "0.17.1-rc20261028-release-6fb1035f6307"
+  local asset_version = "0.19.4-release-09c29fa24763"
   local features = { "_lua_force_array_" }
   local configs = {}
   if luci.sys.call("which ota >/dev/null 2>&1 && ota >/dev/null 2>&1") == 0 then
