@@ -1261,6 +1261,37 @@ func ParseNodeIDs(raw string) []string {
 	return out
 }
 
+// ResolveNodeIDs expands compact selection encodings ("*" for all stored nodes,
+// "!id1,id2" for all stored nodes except the listed exclusions) alongside plain
+// comma-separated IDs so LuCI requests stay under the uhttpd /ubus 64 KiB cap.
+func (s *Service) ResolveNodeIDs(raw string) ([]string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	if trimmed != "*" && !strings.HasPrefix(trimmed, "!") {
+		return ParseNodeIDs(trimmed), nil
+	}
+	st, err := s.Store.Load()
+	if err != nil {
+		return nil, err
+	}
+	excluded := map[string]bool{}
+	if strings.HasPrefix(trimmed, "!") {
+		for _, id := range ParseNodeIDs(strings.TrimPrefix(trimmed, "!")) {
+			excluded[id] = true
+		}
+	}
+	out := make([]string, 0, len(st.Nodes))
+	for _, node := range st.Nodes {
+		if excluded[node.ID] {
+			continue
+		}
+		out = append(out, node.ID)
+	}
+	return out, nil
+}
+
 // ParseProtocols splits a comma-separated protocol list into ProxyKind values.
 func ParseProtocols(raw string) []model.ProxyKind {
 	if raw == "" {

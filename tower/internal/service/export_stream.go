@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -55,6 +56,30 @@ func (s *Service) BeginExportStrictWithServiceRegions(target model.ClientTarget,
 	return s.beginExportContent(content)
 }
 
+func (s *Service) BeginLinks(protocols []model.ProxyKind, nodeIDs []string) (ExportBeginResult, error) {
+	links, err := s.Links(protocols, nodeIDs)
+	if err != nil {
+		return ExportBeginResult{}, err
+	}
+	data, err := json.Marshal(links)
+	if err != nil {
+		return ExportBeginResult{}, err
+	}
+	return s.beginExportContent(string(data))
+}
+
+func (s *Service) BeginNodes() (ExportBeginResult, error) {
+	nodes, err := s.Nodes()
+	if err != nil {
+		return ExportBeginResult{}, err
+	}
+	data, err := json.Marshal(nodes)
+	if err != nil {
+		return ExportBeginResult{}, err
+	}
+	return s.beginExportContent(string(data))
+}
+
 func (s *Service) beginExportContent(content string) (ExportBeginResult, error) {
 	data := []byte(content)
 	if len(data) > exportMaxBytes {
@@ -81,7 +106,7 @@ func (s *Service) beginExportContent(content string) (ExportBeginResult, error) 
 			active++
 		}
 	}
-	if active >= 2 {
+	if active >= 8 {
 		return ExportBeginResult{}, fmt.Errorf("活动导出数量已达上限")
 	}
 	tokenBytes := make([]byte, 32)

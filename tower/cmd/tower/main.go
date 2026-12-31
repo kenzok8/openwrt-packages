@@ -78,6 +78,12 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 			return err
 		}
 		return printJSON(nodes)
+	case "nodes_begin":
+		result, err := svc.BeginNodes()
+		if err != nil {
+			return err
+		}
+		return printJSON(result)
 	case "update_node":
 		fs := flag.NewFlagSet("update_node", flag.ExitOnError)
 		file := fs.String("file", "", "path to the node JSON file")
@@ -149,6 +155,7 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		target := fs.String("target", "", "client target")
 		protocols := fs.String("protocols", "", "comma-separated enabled protocols (empty = all)")
 		nodes := fs.String("nodes", "", "comma-separated node ids (empty = all)")
+		nodesFile := fs.String("nodes-file", "", "path to file containing node selection")
 		scheme := fs.String("scheme", "", "rule scheme id (empty = built-in fallback)")
 		preferRuleSets := fs.Bool("prefer-rule-sets", true, "prefer native remote rule sets when supported")
 		planDigest := fs.String("plan-digest", "", "digest from preflight for degraded exports")
@@ -156,6 +163,10 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		acceptedDegradations := fs.String("accept-degradations", "", "comma-separated preflight warning IDs")
 		strict := fs.Bool("strict", false, "require explicit nodes and an exact preflight digest")
 		_ = fs.Parse(args)
+		nodeIDs, err := loadNodeIDs(svc, *nodes, *nodesFile)
+		if err != nil {
+			return err
+		}
 		serviceRegions, err := parseServiceRegions(*serviceRegionsJSON)
 		if err != nil {
 			return err
@@ -165,9 +176,9 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		}
 		var out string
 		if *strict {
-			out, err = svc.ExportStrictWithServiceRegions(model.ClientTarget(*target), service.ParseProtocols(*protocols), service.ParseNodeIDs(*nodes), *scheme, *preferRuleSets, *planDigest, serviceRegions)
+			out, err = svc.ExportStrictWithServiceRegions(model.ClientTarget(*target), service.ParseProtocols(*protocols), nodeIDs, *scheme, *preferRuleSets, *planDigest, serviceRegions)
 		} else {
-			out, err = svc.ExportWithConsent(model.ClientTarget(*target), service.ParseProtocols(*protocols), service.ParseNodeIDs(*nodes), *scheme, *preferRuleSets, *planDigest, service.ParseNodeIDs(*acceptedDegradations))
+			out, err = svc.ExportWithConsent(model.ClientTarget(*target), service.ParseProtocols(*protocols), nodeIDs, *scheme, *preferRuleSets, *planDigest, service.ParseNodeIDs(*acceptedDegradations))
 		}
 		if err != nil {
 			return err
@@ -179,6 +190,7 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		target := fs.String("target", "", "client target")
 		protocols := fs.String("protocols", "", "comma-separated enabled protocols (empty = all)")
 		nodes := fs.String("nodes", "", "comma-separated node ids (empty = all)")
+		nodesFile := fs.String("nodes-file", "", "path to file containing node selection")
 		scheme := fs.String("scheme", "", "rule scheme id (empty = built-in fallback)")
 		preferRuleSets := fs.Bool("prefer-rule-sets", true, "prefer native remote rule sets when supported")
 		planDigest := fs.String("plan-digest", "", "digest from preflight for degraded exports")
@@ -186,6 +198,10 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		acceptedDegradations := fs.String("accept-degradations", "", "comma-separated preflight warning IDs")
 		strict := fs.Bool("strict", false, "require explicit nodes and an exact preflight digest")
 		_ = fs.Parse(args)
+		nodeIDs, err := loadNodeIDs(svc, *nodes, *nodesFile)
+		if err != nil {
+			return err
+		}
 		serviceRegions, err := parseServiceRegions(*serviceRegionsJSON)
 		if err != nil {
 			return err
@@ -198,9 +214,9 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		}
 		var result service.ExportBeginResult
 		if *strict {
-			result, err = svc.BeginExportStrictWithServiceRegions(model.ClientTarget(*target), service.ParseProtocols(*protocols), service.ParseNodeIDs(*nodes), *scheme, *preferRuleSets, *planDigest, serviceRegions)
+			result, err = svc.BeginExportStrictWithServiceRegions(model.ClientTarget(*target), service.ParseProtocols(*protocols), nodeIDs, *scheme, *preferRuleSets, *planDigest, serviceRegions)
 		} else {
-			result, err = svc.BeginExport(model.ClientTarget(*target), service.ParseProtocols(*protocols), service.ParseNodeIDs(*nodes), *scheme, *preferRuleSets, *planDigest, service.ParseNodeIDs(*acceptedDegradations))
+			result, err = svc.BeginExport(model.ClientTarget(*target), service.ParseProtocols(*protocols), nodeIDs, *scheme, *preferRuleSets, *planDigest, service.ParseNodeIDs(*acceptedDegradations))
 		}
 		if err != nil {
 			return err
@@ -231,11 +247,17 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		target := fs.String("target", "", "client target")
 		protocols := fs.String("protocols", "", "comma-separated enabled protocols (empty = all)")
 		nodes := fs.String("nodes", "", "comma-separated node ids (empty = all)")
+		nodesFile := fs.String("nodes-file", "", "path to file containing node selection")
 		scheme := fs.String("scheme", "", "rule scheme id (empty = built-in fallback)")
 		preferRuleSets := fs.Bool("prefer-rule-sets", true, "prefer native remote rule sets when supported")
 		serviceRegionsJSON := fs.String("service-regions", "", "JSON service-to-country map for target-specific routing")
 		strict := fs.Bool("strict", false, "require explicit nodes and return exact plans only")
+		summary := fs.Bool("summary", false, "return aggregate planned_counts instead of full planned item list")
 		_ = fs.Parse(args)
+		nodeIDs, err := loadNodeIDs(svc, *nodes, *nodesFile)
+		if err != nil {
+			return err
+		}
 		serviceRegions, err := parseServiceRegions(*serviceRegionsJSON)
 		if err != nil {
 			return err
@@ -248,12 +270,15 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		}
 		var result generator.PreflightResult
 		if *strict {
-			result, err = svc.PreflightExportStrictWithServiceRegions(model.ClientTarget(*target), service.ParseProtocols(*protocols), service.ParseNodeIDs(*nodes), *scheme, *preferRuleSets, serviceRegions)
+			result, err = svc.PreflightExportStrictWithServiceRegions(model.ClientTarget(*target), service.ParseProtocols(*protocols), nodeIDs, *scheme, *preferRuleSets, serviceRegions)
 		} else {
-			result, err = svc.PreflightExportWithOptions(model.ClientTarget(*target), service.ParseProtocols(*protocols), service.ParseNodeIDs(*nodes), *scheme, *preferRuleSets)
+			result, err = svc.PreflightExportWithOptions(model.ClientTarget(*target), service.ParseProtocols(*protocols), nodeIDs, *scheme, *preferRuleSets)
 		}
 		if err != nil {
 			return err
+		}
+		if *summary {
+			result = result.Summarized()
 		}
 		return printJSON(result)
 	case "schemes":
@@ -333,12 +358,32 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		fs := flag.NewFlagSet("links", flag.ExitOnError)
 		protocols := fs.String("protocols", "", "comma-separated enabled protocols (empty = all)")
 		nodes := fs.String("nodes", "", "comma-separated node ids (empty = all)")
+		nodesFile := fs.String("nodes-file", "", "path to file containing node selection")
 		_ = fs.Parse(args)
-		results, err := svc.Links(service.ParseProtocols(*protocols), service.ParseNodeIDs(*nodes))
+		nodeIDs, err := loadNodeIDs(svc, *nodes, *nodesFile)
+		if err != nil {
+			return err
+		}
+		results, err := svc.Links(service.ParseProtocols(*protocols), nodeIDs)
 		if err != nil {
 			return err
 		}
 		return printJSON(results)
+	case "links_begin":
+		fs := flag.NewFlagSet("links_begin", flag.ExitOnError)
+		protocols := fs.String("protocols", "", "comma-separated enabled protocols (empty = all)")
+		nodes := fs.String("nodes", "", "comma-separated node ids (empty = all)")
+		nodesFile := fs.String("nodes-file", "", "path to file containing node selection")
+		_ = fs.Parse(args)
+		nodeIDs, err := loadNodeIDs(svc, *nodes, *nodesFile)
+		if err != nil {
+			return err
+		}
+		result, err := svc.BeginLinks(service.ParseProtocols(*protocols), nodeIDs)
+		if err != nil {
+			return err
+		}
+		return printJSON(result)
 	case "share_create":
 		if !loopbackListen(listen) {
 			return fmt.Errorf("tower API must listen on loopback")
@@ -346,6 +391,7 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		fs := flag.NewFlagSet("share_create", flag.ExitOnError)
 		destination := fs.String("destination", "", "export destination")
 		nodes := fs.String("nodes", "", "comma-separated node ids")
+		nodesFile := fs.String("nodes-file", "", "path to file containing node selection")
 		scheme := fs.String("scheme", "", "rule scheme id")
 		preferRuleSets := fs.Bool("prefer-rule-sets", true, "prefer native remote rule sets")
 		planDigest := fs.String("plan-digest", "", "digest from preflight for degraded exports")
@@ -353,6 +399,10 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		acceptedDegradations := fs.String("accept-degradations", "", "comma-separated preflight warning IDs")
 		strict := fs.Bool("strict", false, "require explicit nodes and an exact preflight digest")
 		_ = fs.Parse(args)
+		nodeIDs, err := loadNodeIDs(svc, *nodes, *nodesFile)
+		if err != nil {
+			return err
+		}
 		serviceRegions, err := parseServiceRegions(*serviceRegionsJSON)
 		if err != nil {
 			return err
@@ -365,9 +415,9 @@ func runCLI(sub string, args []string, svc *service.Service, listen string) erro
 		}
 		var result service.ShareResult
 		if *strict {
-			result, err = svc.CreateLocalShareStrictWithServiceRegions(*destination, service.ParseNodeIDs(*nodes), *scheme, *preferRuleSets, *planDigest, serviceRegions)
+			result, err = svc.CreateLocalShareStrictWithServiceRegions(*destination, nodeIDs, *scheme, *preferRuleSets, *planDigest, serviceRegions)
 		} else {
-			result, err = svc.CreateLocalShareWithConsent(*destination, service.ParseNodeIDs(*nodes), *scheme, *preferRuleSets, *planDigest, service.ParseNodeIDs(*acceptedDegradations))
+			result, err = svc.CreateLocalShareWithConsent(*destination, nodeIDs, *scheme, *preferRuleSets, *planDigest, service.ParseNodeIDs(*acceptedDegradations))
 		}
 		if err != nil {
 			return err
@@ -403,4 +453,15 @@ func parseServiceRegions(raw string) (map[string]string, error) {
 		return nil, fmt.Errorf("service-regions must be a JSON object")
 	}
 	return regions, nil
+}
+
+func loadNodeIDs(svc *service.Service, raw, filePath string) ([]string, error) {
+	if filePath != "" {
+		data, err := os.ReadFile(filePath)
+		if err != nil {
+			return nil, err
+		}
+		raw = string(data)
+	}
+	return svc.ResolveNodeIDs(raw)
 }

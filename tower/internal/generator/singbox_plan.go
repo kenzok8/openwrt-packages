@@ -54,14 +54,44 @@ type PreflightItem struct {
 	ExpandedRules int    `json:"expanded_rules,omitempty"`
 }
 
+type PreflightCounts struct {
+	Total    int `json:"total"`
+	Node     int `json:"node"`
+	Group    int `json:"group"`
+	Rule     int `json:"rule"`
+	Resource int `json:"resource"`
+}
+
 type PreflightResult struct {
-	Status       PreflightStatus    `json:"status"`
-	PlanDigest   string             `json:"plan_digest"`
-	TargetPolicy string             `json:"target_policy,omitempty"`
-	PolicyNote   string             `json:"policy_note,omitempty"`
-	Issues       []PreflightIssue   `json:"issues,omitempty"`
-	Warnings     []PreflightWarning `json:"warnings,omitempty"`
-	Planned      []PreflightItem    `json:"planned"`
+	Status        PreflightStatus    `json:"status"`
+	PlanDigest    string             `json:"plan_digest"`
+	TargetPolicy  string             `json:"target_policy,omitempty"`
+	PolicyNote    string             `json:"policy_note,omitempty"`
+	Issues        []PreflightIssue   `json:"issues,omitempty"`
+	Warnings      []PreflightWarning `json:"warnings,omitempty"`
+	Planned       []PreflightItem    `json:"planned,omitempty"`
+	PlannedCounts *PreflightCounts   `json:"planned_counts,omitempty"`
+}
+
+// Summarized replaces the per-item Planned slice with aggregate counts so
+// large exports stay well within ubus / uhttpd response size limits.
+func (r PreflightResult) Summarized() PreflightResult {
+	counts := &PreflightCounts{Total: len(r.Planned)}
+	for _, item := range r.Planned {
+		switch item.Kind {
+		case "node":
+			counts.Node++
+		case "group":
+			counts.Group++
+		case "rule":
+			counts.Rule++
+		case "resource":
+			counts.Resource++
+		}
+	}
+	r.PlannedCounts = counts
+	r.Planned = nil
+	return r
 }
 
 // Preflight validates and compiles a sing-box-family export without rendering it.
