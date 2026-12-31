@@ -19,6 +19,8 @@ const (
 	KindHysteria2    ProxyKind = "hysteria2"
 	KindTUIC         ProxyKind = "tuic"
 	KindWireGuard    ProxyKind = "wireguard"
+	KindMASQUE       ProxyKind = "masque"
+	KindOpenVPN      ProxyKind = "openvpn"
 	KindAnyTLS       ProxyKind = "anytls"
 	KindSnell        ProxyKind = "snell"
 	KindSOCKS5       ProxyKind = "socks5"
@@ -129,9 +131,42 @@ type ProxyNode struct {
 	WireGuardIPv6                string `json:"wireguard_ipv6,omitempty"`
 	WireGuardAllowedIPs          string `json:"wireguard_allowed_ips,omitempty"`
 	WireGuardReserved            string `json:"wireguard_reserved,omitempty"`
-	WireGuardMTU                 *int   `json:"wireguard_mtu,omitempty"`
-	WireGuardPersistentKeepalive *int   `json:"wireguard_persistent_keepalive,omitempty"`
-	WireGuardDNS                 string `json:"wireguard_dns,omitempty"`
+	WireGuardMTU                 *int           `json:"wireguard_mtu,omitempty"`
+	WireGuardPersistentKeepalive *int           `json:"wireguard_persistent_keepalive,omitempty"`
+	WireGuardDNS                 string         `json:"wireguard_dns,omitempty"`
+	WireGuardAmneziaOption       map[string]any `json:"wireguard_amnezia_option,omitempty"`
+	WireGuardRemoteDNSResolve    *bool          `json:"wireguard_remote_dns_resolve,omitempty"`
+
+	MasquePrivateKey       string `json:"masque_private_key,omitempty"`
+	MasquePublicKey        string `json:"masque_public_key,omitempty"`
+	MasqueIPv4             string `json:"masque_ipv4,omitempty"`
+	MasqueIPv6             string `json:"masque_ipv6,omitempty"`
+	MasqueURI              string `json:"masque_uri,omitempty"`
+	MasqueNetwork          string `json:"masque_network,omitempty"`
+	MasqueIPStackMode      string `json:"masque_ip_stack_mode,omitempty"`
+	MasqueHandshakeTimeout *int   `json:"masque_handshake_timeout,omitempty"`
+	MasqueMTU              *int   `json:"masque_mtu,omitempty"`
+	MasqueRemoteDNSResolve *bool  `json:"masque_remote_dns_resolve,omitempty"`
+	MasqueDNS              string `json:"masque_dns,omitempty"`
+
+	OpenVPNProto            string   `json:"openvpn_proto,omitempty"`
+	OpenVPNDev              string   `json:"openvpn_dev,omitempty"`
+	OpenVPNDataCiphers      []string `json:"openvpn_data_ciphers,omitempty"`
+	OpenVPNAuth             string   `json:"openvpn_auth,omitempty"`
+	OpenVPNCA               string   `json:"openvpn_ca,omitempty"`
+	OpenVPNCert             string   `json:"openvpn_cert,omitempty"`
+	OpenVPNKey              string   `json:"openvpn_key,omitempty"`
+	OpenVPNTLSAuth          string   `json:"openvpn_tls_auth,omitempty"`
+	OpenVPNTLSCrypt         string   `json:"openvpn_tls_crypt,omitempty"`
+	OpenVPNTLSCryptV2       string   `json:"openvpn_tls_crypt_v2,omitempty"`
+	OpenVPNKeyDirection     string   `json:"openvpn_key_direction,omitempty"`
+	OpenVPNCompLZO          string   `json:"openvpn_comp_lzo,omitempty"`
+	OpenVPNPing             *int     `json:"openvpn_ping,omitempty"`
+	OpenVPNPingRestart      *int     `json:"openvpn_ping_restart,omitempty"`
+	OpenVPNHandshakeTimeout *int     `json:"openvpn_handshake_timeout,omitempty"`
+	OpenVPNRemoteDNSResolve *bool    `json:"openvpn_remote_dns_resolve,omitempty"`
+	OpenVPNDNS              string   `json:"openvpn_dns,omitempty"`
+	OpenVPNDialerProxy      string   `json:"openvpn_dialer_proxy,omitempty"`
 
 	RawURI string `json:"raw_uri,omitempty"`
 

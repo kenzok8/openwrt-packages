@@ -102,7 +102,7 @@ func applyClashHosts(node *model.ProxyNode, table map[string]string) {
 		return
 	}
 	// Pin protocol defaults before replacing the address used for dialling.
-	usesTLS := node.TLS || node.UsesReality() || node.Kind == model.KindHysteria || node.Kind == model.KindHysteria2 || node.Kind == model.KindTUIC || node.Kind == model.KindAnyTLS
+	usesTLS := node.TLS || node.UsesReality() || node.Kind == model.KindHysteria || node.Kind == model.KindHysteria2 || node.Kind == model.KindTUIC || node.Kind == model.KindAnyTLS || node.Kind == model.KindMASQUE
 	if usesTLS && node.SNI == "" {
 		node.SNI = original
 	}

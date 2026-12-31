@@ -1,7 +1,9 @@
 package generator
 
 import (
+	"math"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -83,13 +85,15 @@ func generateClash(opts Options) string {
 	}
 	b.WriteString("\n")
 
+	names := uniquedNames(opts.Nodes)
+	proxySet, groupMembers := clashDialerTargets(opts.Scheme, names)
 	b.WriteString("proxies:\n")
-	for _, n := range opts.Nodes {
-		b.WriteString(clashNode(n, opts.Target))
+	for i, n := range opts.Nodes {
+		allowDialer := clashDialerProxyAllowed(n.OpenVPNDialerProxy, names[i], proxySet, groupMembers)
+		b.WriteString(clashNodeWithDialer(n, opts.Target, allowDialer))
 		b.WriteString("\n")
 	}
 
-	names := uniquedNames(opts.Nodes)
 	b.WriteString("\nproxy-groups:\n")
 	if opts.Scheme != nil {
 		b.WriteString(clashSchemeGroups(opts.Scheme, names))
@@ -247,6 +251,10 @@ func clashSchemeGroups(scheme *model.RuleScheme, nodeNames []string) string {
 // clashSchemeRules renders a rule scheme's routing rules as Clash YAML.
 // clashNode serializes one proxy node to a Clash YAML list item.
 func clashNode(node model.ProxyNode, target model.ClientTarget) string {
+	return clashNodeWithDialer(node, target, false)
+}
+
+func clashNodeWithDialer(node model.ProxyNode, target model.ClientTarget, allowDialerProxy bool) string {
 	var values []string
 	values = append(values,
 		"  - name: "+yaml(displayName(node)),
@@ -419,7 +427,125 @@ func clashNode(node model.ProxyNode, target model.ClientTarget) string {
 		if dns := csv(node.WireGuardDNS); len(dns) > 0 {
 			values = append(values, "    dns: "+yamlList(dns))
 		}
+		if mihomoFamily(target) {
+			if len(node.WireGuardAmneziaOption) > 0 {
+				appendClashAmneziaWG(&values, node.WireGuardAmneziaOption)
+			}
+			if node.WireGuardRemoteDNSResolve != nil {
+				values = append(values, "    remote-dns-resolve: "+strconv.FormatBool(*node.WireGuardRemoteDNSResolve))
+			}
+		}
 		values = append(values, "    udp: true")
+	case model.KindMASQUE:
+		if node.MasqueNetwork != "" && node.MasqueNetwork != "quic" {
+			values = append(values, "    network: "+yaml(node.MasqueNetwork))
+		}
+		if node.MasqueURI != "" {
+			values = append(values, "    uri: "+yaml(node.MasqueURI))
+		}
+		if node.SNI != "" {
+			values = append(values, "    sni: "+yaml(node.SNI))
+		}
+		values = append(values,
+			"    private-key: "+yaml(node.MasquePrivateKey),
+			"    public-key: "+yaml(node.MasquePublicKey),
+		)
+		if node.MasqueIPv4 != "" {
+			values = append(values, "    ip: "+yaml(node.MasqueIPv4))
+		}
+		if node.MasqueIPv6 != "" {
+			values = append(values, "    ipv6: "+yaml(node.MasqueIPv6))
+		}
+		if node.CongestionControl != "" {
+			values = append(values, "    congestion-controller: "+yaml(node.CongestionControl))
+		}
+		if node.MasqueIPStackMode != "" {
+			values = append(values, "    ip-stack:", "      mode: "+yaml(node.MasqueIPStackMode))
+		}
+		if node.MasqueHandshakeTimeout != nil {
+			values = append(values, "    handshake-timeout: "+strconv.Itoa(*node.MasqueHandshakeTimeout))
+		}
+		if node.MasqueMTU != nil {
+			values = append(values, "    mtu: "+strconv.Itoa(*node.MasqueMTU))
+		}
+		if node.SkipCertificateVerification {
+			values = append(values, "    skip-cert-verify: true")
+		}
+		values = append(values, "    udp: "+strconv.FormatBool(node.UDPRelayEnabled == nil || *node.UDPRelayEnabled))
+		if node.MasqueRemoteDNSResolve != nil {
+			values = append(values, "    remote-dns-resolve: "+strconv.FormatBool(*node.MasqueRemoteDNSResolve))
+		}
+		if dns := csv(node.MasqueDNS); len(dns) > 0 {
+			values = append(values, "    dns: "+yamlList(dns))
+		}
+	case model.KindOpenVPN:
+		if node.OpenVPNProto != "" {
+			values = append(values, "    proto: "+yaml(node.OpenVPNProto))
+		}
+		if node.OpenVPNDev != "" {
+			values = append(values, "    dev: "+yaml(node.OpenVPNDev))
+		}
+		if node.Cipher != "" {
+			values = append(values, "    cipher: "+yaml(node.Cipher))
+		}
+		if len(node.OpenVPNDataCiphers) > 0 {
+			values = append(values, "    data-ciphers: "+yamlList(node.OpenVPNDataCiphers))
+		}
+		if node.OpenVPNAuth != "" {
+			values = append(values, "    auth: "+yaml(node.OpenVPNAuth))
+		}
+		if node.Username != "" {
+			values = append(values, "    username: "+yaml(node.Username))
+		}
+		if node.Password != "" {
+			values = append(values, "    password: "+yaml(node.Password))
+		}
+		if node.OpenVPNCA != "" {
+			values = append(values, "    ca: "+yamlPreserveNewlines(node.OpenVPNCA))
+		}
+		if node.OpenVPNCert != "" {
+			values = append(values, "    cert: "+yamlPreserveNewlines(node.OpenVPNCert))
+		}
+		if node.OpenVPNKey != "" {
+			values = append(values, "    key: "+yamlPreserveNewlines(node.OpenVPNKey))
+		}
+		if node.OpenVPNTLSAuth != "" {
+			values = append(values, "    tls-auth: "+yamlPreserveNewlines(node.OpenVPNTLSAuth))
+		}
+		if node.OpenVPNTLSCrypt != "" {
+			values = append(values, "    tls-crypt: "+yamlPreserveNewlines(node.OpenVPNTLSCrypt))
+		}
+		if node.OpenVPNTLSCryptV2 != "" {
+			values = append(values, "    tls-crypt-v2: "+yamlPreserveNewlines(node.OpenVPNTLSCryptV2))
+		}
+		if node.OpenVPNKeyDirection != "" {
+			values = append(values, "    key-direction: "+yaml(node.OpenVPNKeyDirection))
+		}
+		if node.OpenVPNCompLZO != "" {
+			values = append(values, "    comp-lzo: "+yaml(node.OpenVPNCompLZO))
+		}
+		if node.OpenVPNPing != nil {
+			values = append(values, "    ping: "+strconv.Itoa(*node.OpenVPNPing))
+		}
+		if node.OpenVPNPingRestart != nil {
+			values = append(values, "    ping-restart: "+strconv.Itoa(*node.OpenVPNPingRestart))
+		}
+		if node.OpenVPNHandshakeTimeout != nil {
+			values = append(values, "    handshake-timeout: "+strconv.Itoa(*node.OpenVPNHandshakeTimeout))
+		}
+		if node.SkipCertificateVerification {
+			values = append(values, "    skip-cert-verify: true")
+		}
+		values = append(values, "    udp: "+strconv.FormatBool(node.UDPRelayEnabled == nil || *node.UDPRelayEnabled))
+		if node.OpenVPNRemoteDNSResolve != nil {
+			values = append(values, "    remote-dns-resolve: "+strconv.FormatBool(*node.OpenVPNRemoteDNSResolve))
+		}
+		if dns := csv(node.OpenVPNDNS); len(dns) > 0 {
+			values = append(values, "    dns: "+yamlList(dns))
+		}
+		if allowDialerProxy && node.OpenVPNDialerProxy != "" {
+			values = append(values, "    dialer-proxy: "+yaml(node.OpenVPNDialerProxy))
+		}
 	case model.KindAnyTLS:
 		values = append(values,
 			"    password: "+yaml(node.Password),
@@ -764,4 +890,99 @@ func intsToString(ints []int) string {
 		parts[i] = strconv.Itoa(n)
 	}
 	return strings.Join(parts, ", ")
+}
+
+func appendClashAmneziaWG(values *[]string, opts map[string]any) {
+	keys := make([]string, 0, len(opts))
+	for k := range opts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	lines := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if rendered, ok := yamlScalarValue(opts[k]); ok {
+			lines = append(lines, "      "+k+": "+rendered)
+		}
+	}
+	if len(lines) == 0 {
+		return
+	}
+	*values = append(*values, "    amnezia-wg-option:")
+	*values = append(*values, lines...)
+}
+
+func yamlScalarValue(v any) (string, bool) {
+	switch t := v.(type) {
+	case string:
+		return yaml(t), true
+	case int:
+		return strconv.Itoa(t), true
+	case int64:
+		return strconv.FormatInt(t, 10), true
+	case uint64:
+		return strconv.FormatUint(t, 10), true
+	case float64:
+		if math.IsNaN(t) || math.IsInf(t, 0) {
+			return "", false
+		}
+		if math.Trunc(t) == t && t >= -9007199254740992 && t <= 9007199254740992 {
+			return strconv.FormatInt(int64(t), 10), true
+		}
+		return strconv.FormatFloat(t, 'f', -1, 64), true
+	case bool:
+		return strconv.FormatBool(t), true
+	default:
+		return "", false
+	}
+}
+
+func yamlPreserveNewlines(value string) string {
+	escaped := strings.ReplaceAll(value, "\r\n", "\n")
+	escaped = strings.ReplaceAll(escaped, "\r", "\n")
+	escaped = strings.ReplaceAll(escaped, "\\", "\\\\")
+	escaped = strings.ReplaceAll(escaped, "\"", "\\\"")
+	escaped = strings.ReplaceAll(escaped, "\n", "\\n")
+	return "\"" + escaped + "\""
+}
+
+func clashDialerTargets(scheme *model.RuleScheme, nodeNames []string) (map[string]bool, map[string]map[string]bool) {
+	proxySet := make(map[string]bool, len(nodeNames))
+	for _, name := range nodeNames {
+		proxySet[name] = true
+	}
+	groupMembers := map[string]map[string]bool{}
+	if scheme != nil {
+		for _, g := range scheme.Groups {
+			members := resolveGroupMembers(g, nodeNames)
+			set := make(map[string]bool, len(members))
+			for _, m := range members {
+				set[m] = true
+			}
+			groupMembers[g.Name] = set
+		}
+	} else {
+		all := make(map[string]bool, len(nodeNames))
+		for _, name := range nodeNames {
+			all[name] = true
+		}
+		groupMembers[selectGroupName] = all
+		groupMembers[autoGroupName] = all
+	}
+	return proxySet, groupMembers
+}
+
+// clashDialerProxyAllowed only keeps dialer-proxy when the referenced proxy or
+// group exists in the exported file and does not reference the node itself.
+func clashDialerProxyAllowed(dialerProxy, selfName string, proxySet map[string]bool, groupMembers map[string]map[string]bool) bool {
+	dp := strings.TrimSpace(dialerProxy)
+	if dp == "" || dp == selfName {
+		return false
+	}
+	if proxySet[dp] {
+		return true
+	}
+	if members, ok := groupMembers[dp]; ok {
+		return !members[selfName]
+	}
+	return false
 }

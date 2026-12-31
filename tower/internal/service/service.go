@@ -280,14 +280,13 @@ func (s *Service) Refresh(id string) ([]RefreshResult, error) {
 				ua = current.RequestOptions.UserAgent
 			}
 			res := RefreshResult{ID: current.ID}
-			body, usage, err := FetchSubscription(current.URL, ua)
+			parsed, usage, err := fetchAndParseSubscription(current.URL, ua, current.ID)
 			if err != nil {
 				res.Error = err.Error()
 				current.LastError = err.Error()
 				results = append(results, res)
 				continue
 			}
-			parsed := parser.Parse(body, current.ID)
 			now := time.Now()
 			current.LastUpdatedAt = &now
 			current.LastError = ""
@@ -1310,6 +1309,14 @@ func ParseProtocols(raw string) []model.ProxyKind {
 	return out
 }
 
+const (
+	// quotaProbeMaxPrimaryDuration skips the secondary ?flag=clash quota probe
+	// on slow direct subscriptions (e.g. dynamic workers) so refresh latency is
+	// not doubled when no airport quota header is expected.
+	quotaProbeMaxPrimaryDuration = 3 * time.Second
+	quotaProbeTimeout            = 3 * time.Second
+)
+
 // FetchSubscription downloads a subscription payload.
 //
 // An empty userAgent means "auto": it tries a sequence of common client UAs and
@@ -1318,23 +1325,49 @@ func ParseProtocols(raw string) []model.ProxyKind {
 // parser also understands, so the first attempt usually succeeds.
 func FetchSubscription(url, userAgent string) ([]byte, *model.SubscriptionUsage, error) {
 	if strings.TrimSpace(userAgent) != "" {
+		started := time.Now()
 		body, usage, err := fetchOnce(url, userAgent)
 		if err != nil {
 			return nil, nil, err
 		}
-		return body, usageOrProbe(url, userAgent, usage), nil
+		return body, usageOrProbe(url, userAgent, usage, time.Since(started)), nil
 	}
 
 	for _, ua := range []string{"clash-verge/v2.4.2", "ClashMeta", "ClashForWindows/0.20.39", "Clash"} {
+		started := time.Now()
 		body, usage, err := fetchOnce(url, ua)
 		if err != nil {
 			continue
 		}
 		if len(parser.Parse(body, "").Nodes) > 0 {
-			return body, usageOrProbe(url, ua, usage), nil
+			return body, usageOrProbe(url, ua, usage, time.Since(started)), nil
 		}
 	}
 	return nil, nil, fmt.Errorf("no nodes found at %s", url)
+}
+
+func fetchAndParseSubscription(url, userAgent, sourceID string) (parser.ParsedContent, *model.SubscriptionUsage, error) {
+	if strings.TrimSpace(userAgent) != "" {
+		started := time.Now()
+		body, usage, err := fetchOnce(url, userAgent)
+		if err != nil {
+			return parser.ParsedContent{}, nil, err
+		}
+		return parser.Parse(body, sourceID), usageOrProbe(url, userAgent, usage, time.Since(started)), nil
+	}
+
+	for _, ua := range []string{"clash-verge/v2.4.2", "ClashMeta", "ClashForWindows/0.20.39", "Clash"} {
+		started := time.Now()
+		body, usage, err := fetchOnce(url, ua)
+		if err != nil {
+			continue
+		}
+		parsed := parser.Parse(body, sourceID)
+		if len(parsed.Nodes) > 0 {
+			return parsed, usageOrProbe(url, ua, usage, time.Since(started)), nil
+		}
+	}
+	return parser.ParsedContent{}, nil, fmt.Errorf("no nodes found at %s", url)
 }
 
 // usageOrProbe fills a missing quota from a second request that reads only
@@ -1342,9 +1375,12 @@ func FetchSubscription(url, userAgent string) ([]byte, *model.SubscriptionUsage,
 // no usable quota, and only after it, so a refresh never puts two requests
 // on one airport panel at once. The probe body is never used: the panel's
 // Clash converter drops whatever it cannot express.
-func usageOrProbe(url, userAgent string, usage *model.SubscriptionUsage) *model.SubscriptionUsage {
+func usageOrProbe(url, userAgent string, usage *model.SubscriptionUsage, primaryDuration time.Duration) *model.SubscriptionUsage {
 	if usage != nil {
 		return usage
+	}
+	if convertedSubscriptionURL(url) == "" && primaryDuration >= quotaProbeMaxPrimaryDuration {
+		return nil
 	}
 	probe := quotaProbeURL(url)
 	if probe == "" {
@@ -1434,7 +1470,7 @@ func firstQueryValue(q url.Values, key string) string {
 // fetchUsageHeader reads only the Subscription-Userinfo header of a quota
 // probe response; the body is never used.
 func fetchUsageHeader(probeURL, userAgent string) (*model.SubscriptionUsage, error) {
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := &http.Client{Timeout: quotaProbeTimeout}
 	req, err := http.NewRequest(http.MethodGet, probeURL, nil)
 	if err != nil {
 		return nil, err

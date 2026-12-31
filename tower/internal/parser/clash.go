@@ -35,6 +35,10 @@ func parseClashYAML(text, sourceID string) ParsedContent {
 			rejected++
 			continue
 		}
+		if kind == model.KindMASQUE && (str(d["private-key"]) == "" || str(d["public-key"]) == "") {
+			rejected++
+			continue
+		}
 		if normalizedTransport(str(d["network"])) == "xhttp" && !clashXHTTPOptionsAreExpressible(raw) {
 			rejected++
 			continue
@@ -117,7 +121,14 @@ func parseClashYAML(text, sourceID string) ParsedContent {
 		}
 
 		network := normalizedTransport(str(d["network"]))
+		if kind == model.KindMASQUE || kind == model.KindOpenVPN {
+			network = ""
+		}
 		hasReality := hasKey(d, "reality-opts") || strings.EqualFold(str(d["security"]), "reality")
+		password := firstNonEmpty(str(d["password"]), str(d["auth-str"]), str(d["auth_str"]), str(d["auth"]), str(d["psk"]))
+		if kind == model.KindOpenVPN {
+			password = str(d["password"])
+		}
 
 		node := &model.ProxyNode{
 			SourceID:                     sourceID,
@@ -126,7 +137,7 @@ func parseClashYAML(text, sourceID string) ParsedContent {
 			Server:                       normalizedHost(server),
 			Port:                         port,
 			Cipher:                       str(d["cipher"]),
-			Password:                     firstNonEmpty(str(d["password"]), str(d["auth-str"]), str(d["auth_str"]), str(d["auth"]), str(d["psk"])),
+			Password:                     password,
 			UUID:                         str(d["uuid"]),
 			Username:                     str(d["username"]),
 			Transport:                    firstNonEmpty(pluginTransport, network),
@@ -176,6 +187,60 @@ func parseClashYAML(text, sourceID string) ParsedContent {
 			node.WireGuardMTU = numPtr(str(d["mtu"]))
 			node.WireGuardPersistentKeepalive = numPtr(firstNonEmpty(str(d["persistent-keepalive"]), str(d["keepalive"])))
 			node.WireGuardDNS = strings.Join(stringList(d["dns"]), ",")
+			node.WireGuardAmneziaOption = clashScalarMap(asMap(d["amnezia-wg-option"]))
+			if hasKey(d, "remote-dns-resolve") {
+				b := boolString(str(d["remote-dns-resolve"]))
+				node.WireGuardRemoteDNSResolve = &b
+			}
+		}
+		if kind == model.KindMASQUE {
+			node.MasquePrivateKey = str(d["private-key"])
+			node.MasquePublicKey = str(d["public-key"])
+			node.MasqueIPv4 = str(d["ip"])
+			node.MasqueIPv6 = str(d["ipv6"])
+			node.MasqueURI = str(d["uri"])
+			node.MasqueNetwork = strings.ToLower(strings.TrimSpace(str(d["network"])))
+			if ipStack := asMap(d["ip-stack"]); ipStack != nil {
+				node.MasqueIPStackMode = str(ipStack["mode"])
+			}
+			node.MasqueHandshakeTimeout = numPtr(str(d["handshake-timeout"]))
+			node.MasqueMTU = numPtr(str(d["mtu"]))
+			if hasKey(d, "udp") {
+				b := boolString(str(d["udp"]))
+				node.UDPRelayEnabled = &b
+			}
+			if hasKey(d, "remote-dns-resolve") {
+				b := boolString(str(d["remote-dns-resolve"]))
+				node.MasqueRemoteDNSResolve = &b
+			}
+			node.MasqueDNS = strings.Join(stringList(d["dns"]), ",")
+		}
+		if kind == model.KindOpenVPN {
+			node.OpenVPNProto = strings.ToLower(strings.TrimSpace(str(d["proto"])))
+			node.OpenVPNDev = strings.TrimSpace(str(d["dev"]))
+			node.OpenVPNDataCiphers = stringList(d["data-ciphers"])
+			node.OpenVPNAuth = strings.TrimSpace(str(d["auth"]))
+			node.OpenVPNCA = str(d["ca"])
+			node.OpenVPNCert = str(d["cert"])
+			node.OpenVPNKey = str(d["key"])
+			node.OpenVPNTLSAuth = str(d["tls-auth"])
+			node.OpenVPNTLSCrypt = str(d["tls-crypt"])
+			node.OpenVPNTLSCryptV2 = str(d["tls-crypt-v2"])
+			node.OpenVPNKeyDirection = strings.TrimSpace(str(d["key-direction"]))
+			node.OpenVPNCompLZO = strings.TrimSpace(str(d["comp-lzo"]))
+			node.OpenVPNPing = numPtr(str(d["ping"]))
+			node.OpenVPNPingRestart = numPtr(str(d["ping-restart"]))
+			node.OpenVPNHandshakeTimeout = numPtr(str(d["handshake-timeout"]))
+			if hasKey(d, "udp") {
+				b := boolString(str(d["udp"]))
+				node.UDPRelayEnabled = &b
+			}
+			if hasKey(d, "remote-dns-resolve") {
+				b := boolString(str(d["remote-dns-resolve"]))
+				node.OpenVPNRemoteDNSResolve = &b
+			}
+			node.OpenVPNDNS = strings.Join(stringList(d["dns"]), ",")
+			node.OpenVPNDialerProxy = strings.TrimSpace(str(d["dialer-proxy"]))
 		}
 		applyClashHosts(node, hosts)
 		nodes = append(nodes, *node)
@@ -197,6 +262,20 @@ func flattenClashProxy(src map[string]any) map[string]any {
 	result := map[string]any{}
 	for k, v := range src {
 		result[strings.ToLower(k)] = v
+	}
+	if clashKind(str(result["type"])) == model.KindWireGuard {
+		if peers := list(result["peers"]); len(peers) == 1 {
+			if peer := asMap(peers[0]); peer != nil {
+				for _, key := range []string{
+					"server", "port", "public-key", "pre-shared-key", "preshared-key",
+					"reserved", "allowed-ips", "persistent-keepalive", "keepalive",
+				} {
+					if result[key] == nil && peer[key] != nil {
+						result[key] = peer[key]
+					}
+				}
+			}
+		}
 	}
 	if reality := asMap(result["reality-opts"]); reality != nil {
 		if result["public-key"] == nil {
@@ -329,6 +408,10 @@ func clashKind(value string) model.ProxyKind {
 		return model.KindTUIC
 	case "wireguard", "wg":
 		return model.KindWireGuard
+	case "masque":
+		return model.KindMASQUE
+	case "openvpn":
+		return model.KindOpenVPN
 	case "anytls":
 		return model.KindAnyTLS
 	case "snell":
@@ -453,4 +536,25 @@ func stringList(v any) []string {
 func hasKey(m map[string]any, key string) bool {
 	_, ok := m[key]
 	return ok
+}
+
+func clashScalarMap(m map[string]any) map[string]any {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		key := strings.ToLower(strings.TrimSpace(k))
+		if key == "" || v == nil {
+			continue
+		}
+		switch t := v.(type) {
+		case string, int, int64, uint64, float64, bool:
+			out[key] = t
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

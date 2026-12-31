@@ -79,6 +79,8 @@ func canonicalLink(node model.ProxyNode) string {
 		link, ok = standardLink(node)
 	case model.KindWireGuard:
 		link, ok = wireGuardLink(node)
+	case model.KindMASQUE, model.KindOpenVPN:
+		return ""
 	case model.KindSnell:
 		// Snell has no URI form, so share its portable Surge proxy line.
 		if original == "" {

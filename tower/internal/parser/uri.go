@@ -1188,6 +1188,10 @@ func kindTitle(kind model.ProxyKind) string {
 		return "TUIC"
 	case model.KindWireGuard:
 		return "WireGuard"
+	case model.KindMASQUE:
+		return "MASQUE"
+	case model.KindOpenVPN:
+		return "OpenVPN"
 	case model.KindAnyTLS:
 		return "AnyTLS"
 	case model.KindSnell:

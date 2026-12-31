@@ -220,6 +220,9 @@ func filterExpressibleNodes(target model.ClientTarget, nodes []model.ProxyNode) 
 	family := target.Family()
 	out := make([]model.ProxyNode, 0, len(nodes))
 	for _, n := range nodes {
+		if !supportsProtocol(target, n.Kind) {
+			continue
+		}
 		if family == model.FamilySurge && n.Kind == model.KindVLESS && !surgeAcceptsVLESS(n) {
 			continue
 		}

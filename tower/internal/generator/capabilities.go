@@ -13,7 +13,8 @@ type TargetCapability struct {
 var knownProxyKinds = []model.ProxyKind{
 	model.KindShadowsocks, model.KindShadowsocksR, model.KindVMess, model.KindVLESS,
 	model.KindTrojan, model.KindHysteria, model.KindHysteria2, model.KindTUIC,
-	model.KindWireGuard, model.KindAnyTLS, model.KindSnell, model.KindSOCKS5, model.KindHTTP,
+	model.KindWireGuard, model.KindMASQUE, model.KindOpenVPN,
+	model.KindAnyTLS, model.KindSnell, model.KindSOCKS5, model.KindHTTP,
 }
 
 func TargetCapabilities() []TargetCapability {
@@ -52,6 +53,12 @@ func supportsProtocol(target model.ClientTarget, kind model.ProxyKind) bool {
 	}
 	if !known {
 		return false
+	}
+	if kind == model.KindMASQUE {
+		return mihomoFamily(target)
+	}
+	if kind == model.KindOpenVPN {
+		return mihomoFamily(target) && target != model.ClientKaring
 	}
 	switch target.Family() {
 	case model.FamilySingBox:
