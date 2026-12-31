@@ -1,0 +1,6 @@
+#!/bin/sh
+
+uci -q batch <<-EOF >/dev/null
+	set luci.themes.LxinWrt=/luci-static/lxinwrt
+	commit luci
+EOF

@@ -1,0 +1,19 @@
+		{% if (!blank_page): %}
+				</main>
+				<footer class="lx-footer">
+					<span>
+						Powered by
+						<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">{{ version?.luciname ?? 'LuCI' }} ({{ version?.luciversion ?? '' }})</a>
+						/
+						<a href="{{ entityencode(version?.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">{{ version?.distname ?? 'OpenWrt' }} {{ version?.distversion ?? '' }} ({{ version?.distrevision ?? '' }})</a>
+						{% if (lua_active): %}
+							/ {{ _('Lua compatibility mode active') }}
+						{% endif %}
+					</span>
+				</footer>
+			</div>
+		</div>
+		<script>(function(){var q=L.require.bind(L),v=document.documentElement.dataset.lxVer;L.require=function(n){if(v&&(n==='view.lxinwrt.dashboard'||n==='menu-lxinwrt')){var r=L.env.resource_version;L.env.resource_version=v;try{return q(n);}finally{L.env.resource_version=r;}}return q(n);};L.require('menu-lxinwrt');})()</script>
+		{% endif %}
+	</body>
+</html>

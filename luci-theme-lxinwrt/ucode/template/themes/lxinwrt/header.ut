@@ -1,0 +1,147 @@
+{%
+	import { stat } from 'fs';
+	import { getuid, getspnam } from 'luci.core';
+
+	const bi = boardinfo ?? ubus.call('system', 'board') ?? {};
+	const hostname = striptags(bi?.hostname ?? 'LxinWrt');
+	const model = striptags(bi?.model ?? '');
+	const kernel = striptags(bi?.kernel ?? '');
+	const ver = entityencode(version?.luciversion ?? bi?.release?.version ?? '1.0', true);
+	const mediaBase = media ?? '/luci-static/lxinwrt';
+	const resourceBase = resource ?? '/luci-static/resources';
+	const themeAssetPaths = [
+		`/www${mediaBase}/base.css`,
+		`/www${mediaBase}/admin.css`,
+		`/www${resourceBase}/menu-lxinwrt.js`,
+		`/www${resourceBase}/view/lxinwrt/dashboard.js`,
+	];
+	let latestMtime = 0;
+	try {
+		for (let i = 0; i < length(themeAssetPaths); i++) {
+			const st = stat(themeAssetPaths[i]);
+			if (st?.mtime && st.mtime > latestMtime)
+				latestMtime = st.mtime;
+		}
+	} catch (e) {}
+	const assetVer = latestMtime ? `${latestMtime}` : ver;
+	const distName = version?.distname ?? bi?.release?.distribution ?? 'OpenWrt';
+	const distVer = version?.distversion ?? bi?.release?.version ?? '';
+	const isZh = match(dispatcher.lang ?? '', /^zh/i) != null;
+	const isDashboard = (dispatched?.action?.path == 'lxinwrt/dashboard' || view == 'lxinwrt/dashboard');
+	const pageTitle = dispatched?.title
+		? ((dispatched.title == 'Dashboard' && isZh) ? '仪表盘' : _(dispatched.title))
+		: '';
+
+	http.prepare_content('text/html; charset=UTF-8');
+-%}
+
+<!DOCTYPE html>
+<html lang="{{ dispatcher.lang }}" data-theme="light" data-lx-ver="{{ assetVer }}"{% if (!is_login): %} data-lx-host="{{ entityencode(hostname, true) }}" data-lx-model="{{ entityencode(model, true) }}" data-lx-dist="{{ entityencode(distName, true) }}" data-lx-dist-ver="{{ entityencode(distVer, true) }}" data-lx-kernel="{{ entityencode(kernel, true) }}"{% endif %}>
+	<head>
+		<meta charset="utf-8">
+		<title>{{ striptags(`${hostname}${pageTitle ? ` | ${pageTitle}` : ''}`) }}</title>
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="darkreader-lock">
+		<script>(function(){var r=document.documentElement,s=function(t){r.dataset.theme=t;if(t==='dark')r.dataset.darkmode='true';else r.removeAttribute('data-darkmode');};window.__lxTheme=function(){var n=r.dataset.theme==='dark'?'light':'dark';s(n);try{localStorage.setItem('lxinwrt_theme',n);}catch{}};try{if(localStorage.getItem('lxinwrt_theme')==='dark')s('dark');if(localStorage.getItem('lxinwrt_sidebar')==='1')r.classList.add('lx-collapsed');}catch{}})();</script>
+		<link rel="stylesheet" href="{{ media }}/base.css?v={{ assetVer }}">
+		{% if (!blank_page): %}
+		<link rel="stylesheet" href="{{ media }}/admin.css?v={{ assetVer }}">
+		{% endif %}
+		<link rel="icon" href="{{ media }}/logo.svg?v={{ assetVer }}" type="image/svg+xml">
+		{% if (node?.css): %}
+		<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">
+		{% endif %}
+		{% if (css): %}
+		<style title="text/css">{{ css }}</style>
+		{% endif %}
+		{% if (!is_login): %}
+		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
+		<script src="{{ resource }}/cbi.js?v={{ ver }}"></script>
+		{% endif %}
+	</head>
+
+	<body class="lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}{{ is_login ? ' lx-login-body' : '' }}{{ isDashboard ? ' lx-page-dashboard' : '' }}" data-page="{{ entityencode(join('-', ctx?.path ?? ctx?.request_path ?? []), true) }}">
+		{% if (!blank_page): %}
+		<div class="lx-shell">
+			<div class="lx-backdrop" id="lx-backdrop" aria-hidden="true"></div>
+
+			<aside class="lx-sidebar" id="lx-sidebar" aria-label="{{ _('Navigation') }}">
+				<div class="lx-sidebar-head">
+					<a class="lx-brand" href="{{ dispatcher.build_url() }}">
+						{% include('themes/lxinwrt/brand_mark') %}
+						<span class="lx-brand-name">{{ hostname }}</span>
+					</a>
+				</div>
+
+				<nav class="lx-nav" id="topmenu" aria-label="{{ _('Main menu') }}"></nav>
+
+				<div class="lx-sidebar-foot">
+					<ul class="lx-modemenu" id="modemenu" style="display:none"></ul>
+					<div class="lx-foot-row">
+						{% include('themes/lxinwrt/theme_btn', { cls: 'lx-foot-ico lx-theme-btn', isZh }) %}
+						<button type="button" class="lx-foot-ico lx-collapse-btn" id="lx-collapse-btn" title="{{ _('Toggle sidebar') }}" aria-label="{{ _('Toggle sidebar') }}">
+							<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<rect width="18" height="18" x="3" y="3" rx="2.5"/>
+								<path d="M9 3v18"/>
+								<path class="lx-cb-chev" d="m16 15-3-3 3-3"/>
+							</svg>
+						</button>
+					</div>
+				</div>
+			</aside>
+
+			<div class="lx-main">
+				<header class="lx-topbar">
+					<div class="lx-topbar-left">
+						<button type="button" class="lx-mobile-btn" id="lx-mobile-btn" aria-label="{{ _('Open menu') }}">
+							<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+								<path d="M3 5.5h14M3 10h14M3 14.5h14"/>
+							</svg>
+						</button>
+						<nav class="lx-breadcrumb" id="lx-breadcrumb" aria-label="Breadcrumb">
+							<span class="lx-crumb-current">{{ striptags(pageTitle || hostname) }}</span>
+						</nav>
+					</div>
+					<div class="lx-topbar-right">
+						<button type="button" class="lx-cmd-trigger" id="lx-cmd-btn" aria-label="Command palette">
+							<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<circle cx="9" cy="9" r="5.5"/>
+								<path d="M13.5 13.5L17 17"/>
+							</svg>
+							<span class="lx-cmd-placeholder" id="lx-cmd-placeholder">Search…</span>
+							<kbd class="lx-cmd-kbd" id="lx-cmd-kbd">⌘K</kbd>
+						</button>
+						<div id="indicators" class="lx-indicators"></div>
+					</div>
+				</header>
+
+				<main id="maincontent" class="lx-content container">
+					{% if (getuid() == 0 && getspnam('root')?.pwdp === ''): %}
+						<div class="alert-message warning">
+							<h4>{{ _('No password set!') }}</h4>
+							<p>{{ _('There is no password set on this router. Please configure a root password to protect the web interface.') }}</p>
+							{% if (dispatcher.lookup("admin/system/admin")): %}
+								<div class="right"><a class="btn" href="{{ dispatcher.build_url("admin/system/admin") }}">{{ _('Go to password configuration...') }}</a></div>
+							{% endif %}
+						</div>
+					{% endif %}
+
+					{% if (bi?.rootfs_type == "initramfs"): %}
+						<div class="alert-message warning">
+							<h4>{{ _('System running in recovery (initramfs) mode.') }}</h4>
+							<p>{{ _('No changes to settings will be stored and are lost after rebooting. This mode should only be used to install a firmware upgrade') }}</p>
+							{% if (dispatcher.lookup("admin/system/flash")): %}
+								<div class="right"><a class="btn" href="{{ dispatcher.build_url("admin/system/flash") }}">{{ _('Go to firmware upgrade...') }}</a></div>
+							{% endif %}
+						</div>
+					{% endif %}
+
+					<noscript>
+						<div class="alert-message warning">
+							<h4>{{ _('JavaScript required!') }}</h4>
+							<p>{{ _('You must enable JavaScript in your browser or LuCI will not work properly.') }}</p>
+						</div>
+					</noscript>
+
+					<div id="tabmenu" style="display:none"></div>
+		{% endif %}
