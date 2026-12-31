@@ -143,6 +143,8 @@ const protocols = [
 	{ id: 'hysteria2', name: 'Hysteria 2' },
 	{ id: 'tuic', name: 'TUIC' },
 	{ id: 'wireguard', name: 'WireGuard' },
+	{ id: 'masque', name: 'MASQUE' },
+	{ id: 'openvpn', name: 'OpenVPN' },
 	{ id: 'anytls', name: 'AnyTLS' },
 	{ id: 'snell', name: 'Snell' },
 	{ id: 'socks5', name: 'SOCKS5' },

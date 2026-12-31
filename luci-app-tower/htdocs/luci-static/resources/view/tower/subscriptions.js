@@ -51,10 +51,14 @@ const css = '\
 .tower-field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:170px}.tower-field label{font-size:12px;color:var(--tower-muted)}\
 .tower-paste{width:100%;min-height:120px;box-sizing:border-box;border:1px solid var(--tower-line);border-radius:7px;background:transparent;color:inherit;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;padding:9px;resize:vertical;margin-top:12px}\
 .tower-empty{display:flex;align-items:center;justify-content:center;min-height:66px;padding:16px;text-align:center;border:1px dashed var(--tower-line);border-radius:10px;color:var(--tower-muted);font-size:13px}\
-.tower-schedule{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--tower-line);border-radius:10px;padding:11px 15px;margin:0 0 12px;background:var(--tower-surface)}\
-.tower-schedule-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}\
-.tower-schedule-toggle{display:inline-flex;align-items:center;gap:7px;font-weight:600;cursor:pointer;margin:0}\
-@media(max-width:700px){.tower-heading{align-items:flex-start;flex-direction:column;margin-bottom:15px}.tower-heading h2{font-size:23px}.tower-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:19px}.tower-stat{padding:11px 9px}.tower-stat-value{font-size:19px}.tower-source-card{padding:14px}.tower-source-top{flex-direction:column;gap:12px}.tower-source-actions{width:100%;justify-content:flex-end}.tower-source-actions .btn{flex:1}.tower-source-foot{align-items:flex-start;flex-direction:column}.tower-owned-grid{grid-template-columns:minmax(0,1fr)}.tower-add .tower-field{min-width:100%}.tower-add>.btn{width:100%}.tower-node-fields{grid-template-columns:minmax(0,1fr)}.tower-node-editor{max-height:65vh}}\
+.tower-schedule{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid var(--tower-line);border-radius:12px;padding:14px 18px;margin:0 0 12px;background:var(--tower-surface)}\
+.tower-schedule-info{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}\
+.tower-schedule-toggle{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;margin:0!important;line-height:1.3}\
+.tower-schedule-toggle input{margin:0!important;flex:none}\
+.tower-schedule-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}\
+.tower-schedule-actions select{width:auto!important;min-width:112px;margin:0!important}\
+.tower-schedule-actions .btn{white-space:nowrap;margin:0!important}\
+@media(max-width:700px){.tower-schedule{padding:14px}.tower-schedule-actions{width:100%;justify-content:flex-end}.tower-schedule-actions select{flex:1}.tower-heading{align-items:flex-start;flex-direction:column;margin-bottom:15px}.tower-heading h2{font-size:23px}.tower-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:19px}.tower-stat{padding:11px 9px}.tower-stat-value{font-size:19px}.tower-source-card{padding:14px}.tower-source-top{flex-direction:column;gap:12px}.tower-source-actions{width:100%;justify-content:flex-end}.tower-source-actions .btn{flex:1}.tower-source-foot{align-items:flex-start;flex-direction:column}.tower-owned-grid{grid-template-columns:minmax(0,1fr)}.tower-add .tower-field{min-width:100%}.tower-add>.btn{width:100%}.tower-node-fields{grid-template-columns:minmax(0,1fr)}.tower-node-editor{max-height:65vh}}\
 ';
 
 function formatBytes(value) {
@@ -116,6 +120,7 @@ return view.extend({
 
 		tower.userAgents.forEach(function(u) { uaSelect.appendChild(E('option', { 'value': u.id }, [ u.name ])); });
 
+		var addStatus = E('div', { 'class': 'tower-action-status', 'role': 'status' });
 		var addBtn = E('button', {
 			'class': 'btn cbi-button cbi-button-apply',
 			'click': ui.createHandlerFn(this, function() {
@@ -123,6 +128,8 @@ return view.extend({
 				if (!url) { ui.addNotification(null, E('p', [ _('订阅链接必填') ]), 'error'); return; }
 				var name = nameInput.value.trim();
 				if (!name) { nameInput.focus(); ui.addNotification(null, E('p', [ _('请填写机场或订阅名称') ]), 'error'); return; }
+				addStatus.textContent = _('正在拉取并解析订阅…');
+				addStatus.classList.remove('tower-action-status-error');
 				return tower.rpcAddSub(name, url, uaSelect.value).then(function(sub) {
 					if (!sub || !sub.id) return;
 					return tower.rpcRefresh(sub.id).then(function(res) {
@@ -130,7 +137,11 @@ return view.extend({
 						ui.addNotification(null, E('p', [ err || _('订阅已添加') ]), err ? 'error' : 'info');
 						window.location.reload();
 					});
-				}).catch(function(e) { ui.addNotification(null, E('p', [ String(e) ]), 'error'); });
+				}).catch(function(e) {
+					addStatus.textContent = String(e);
+					addStatus.classList.add('tower-action-status-error');
+					ui.addNotification(null, E('p', [ String(e) ]), 'error');
+				});
 			})
 		}, [ _('添加并更新') ]);
 		var pasteTextarea = E('textarea', { 'class': 'tower-paste', 'placeholder': _('粘贴 Clash YAML / Surge INI / Base64 或分享链接，自动识别并导入节点。') });
@@ -232,6 +243,8 @@ return view.extend({
 				hysteria2: [ 'password', 'sni', 'alpn', 'obfs', 'obfs_param', 'up_mbps', 'down_mbps', 'skip_cert_verify' ],
 				tuic: [ 'uuid', 'password', 'sni', 'alpn', 'congestion_control', 'udp_relay_mode', 'skip_cert_verify' ],
 				wireguard: [ 'wireguard_private_key', 'wireguard_public_key', 'wireguard_preshared_key', 'wireguard_ipv4', 'wireguard_ipv6', 'wireguard_allowed_ips', 'wireguard_reserved', 'wireguard_mtu', 'wireguard_persistent_keepalive', 'wireguard_dns' ],
+				masque: [ 'masque_network', 'masque_uri', 'sni', 'masque_private_key', 'masque_public_key', 'masque_ipv4', 'masque_ipv6', 'congestion_control', 'masque_ip_stack_mode', 'masque_handshake_timeout', 'masque_mtu', 'masque_dns' ],
+				openvpn: [ 'openvpn_proto', 'openvpn_dev', 'cipher', 'openvpn_auth', 'username', 'password', 'openvpn_key_direction', 'openvpn_comp_lzo', 'openvpn_ping', 'openvpn_ping_restart', 'openvpn_handshake_timeout', 'openvpn_dns', 'openvpn_dialer_proxy' ],
 				anytls: [ 'password', 'sni', 'alpn', 'fingerprint', 'skip_cert_verify' ],
 				snell: [ 'password', 'version', 'obfs', 'obfs_param' ],
 				socks5: [ 'username', 'password', 'tls', 'sni', 'skip_cert_verify' ],
@@ -249,14 +262,20 @@ return view.extend({
 				congestion_control: _('拥塞控制'), udp_relay_mode: 'UDP Relay Mode', wireguard_private_key: _('私钥'),
 				wireguard_public_key: _('公钥'), wireguard_preshared_key: _('预共享密钥'), wireguard_ipv4: 'IPv4',
 				wireguard_ipv6: 'IPv6', wireguard_allowed_ips: 'Allowed IPs', wireguard_reserved: 'Reserved',
-				wireguard_mtu: 'MTU', wireguard_persistent_keepalive: _('保活间隔'), wireguard_dns: 'DNS', version: _('版本')
+				wireguard_mtu: 'MTU', wireguard_persistent_keepalive: _('保活间隔'), wireguard_dns: 'DNS', version: _('版本'),
+				masque_network: _('传输网络'), masque_uri: 'URI', masque_private_key: _('私钥'), masque_public_key: _('公钥'),
+				masque_ipv4: 'IPv4', masque_ipv6: 'IPv6', masque_ip_stack_mode: 'IP Stack', masque_handshake_timeout: _('握手超时'),
+				masque_mtu: 'MTU', masque_dns: 'DNS', openvpn_proto: _('传输协议'), openvpn_dev: _('设备类型'),
+				openvpn_auth: _('认证摘要'), openvpn_key_direction: 'Key Direction', openvpn_comp_lzo: 'Comp LZO',
+				openvpn_ping: 'Ping', openvpn_ping_restart: 'Ping Restart', openvpn_handshake_timeout: _('握手超时'),
+				openvpn_dns: 'DNS', openvpn_dialer_proxy: 'Dialer Proxy'
 			};
 			var fields = [ 'name', 'server', 'port' ].concat(protocolFields[node.kind] || [ 'username', 'password', 'tls', 'sni' ]);
 			var controls = {};
 			var fieldRows = fields.map(function(key) {
 				var checkbox = key === 'tls' || key === 'skip_cert_verify';
 				var tristate = key === 'reality_support_x25519mlkem768';
-				var number = [ 'port', 'alter_id', 'up_mbps', 'down_mbps', 'wireguard_mtu', 'wireguard_persistent_keepalive', 'version' ].indexOf(key) >= 0;
+				var number = [ 'port', 'alter_id', 'up_mbps', 'down_mbps', 'wireguard_mtu', 'wireguard_persistent_keepalive', 'masque_handshake_timeout', 'masque_mtu', 'openvpn_ping', 'openvpn_ping_restart', 'openvpn_handshake_timeout', 'version' ].indexOf(key) >= 0;
 				var secret = key === 'password' || key.indexOf('private_key') >= 0 || key.indexOf('preshared_key') >= 0;
 				var input;
 				if (tristate) {
@@ -362,19 +381,16 @@ return view.extend({
 		var scheduleEnabled = E('input', { 'type': 'checkbox' });
 		scheduleEnabled.checked = !!schedule.enabled;
 		var scheduleInterval = E('select', { 'class': 'cbi-input-select' }, [
-			E('option', { 'value': '1' }, [ _('每 1 小时') ]),
-			E('option', { 'value': '3' }, [ _('每 3 小时') ]),
-			E('option', { 'value': '6' }, [ _('每 6 小时') ]),
 			E('option', { 'value': '12' }, [ _('每 12 小时') ]),
-			E('option', { 'value': '24' }, [ _('每天（04:07）') ]),
-			E('option', { 'value': '168' }, [ _('每周一（04:07）') ])
+			E('option', { 'value': '24' }, [ _('每 1 天') ]),
+			E('option', { 'value': '168' }, [ _('每 7 天') ])
 		]);
 		scheduleInterval.value = String(schedule.interval || '24');
 		scheduleInterval.disabled = !scheduleEnabled.checked;
 		scheduleEnabled.addEventListener('change', function() {
 			scheduleInterval.disabled = !scheduleEnabled.checked;
 		});
-		var scheduleStatus = E('span', { 'class': 'tower-section-note' }, [
+		var schedulePill = E('span', { 'class': 'tower-pill' + (schedule.enabled ? ' tower-pill-ok' : '') }, [
 			schedule.enabled ? _('已开启') : _('未开启')
 		]);
 		var scheduleSaveBtn = E('button', {
@@ -382,7 +398,8 @@ return view.extend({
 			'click': ui.createHandlerFn(this, function() {
 				return tower.rpcScheduleSet(scheduleEnabled.checked, scheduleInterval.value).then(function(res) {
 					var on = !!(res && res.enabled);
-					scheduleStatus.textContent = on ? _('已保存：定时更新已开启') : _('已保存：定时更新已关闭');
+					schedulePill.textContent = on ? _('已开启') : _('未开启');
+					schedulePill.className = 'tower-pill' + (on ? ' tower-pill-ok' : '');
 					ui.addNotification(null, E('p', [ on ? _('定时自动更新已开启') : _('定时自动更新已关闭') ]), 'info');
 				}).catch(function(e) {
 					ui.addNotification(null, E('p', [ String(e) ]), 'error');
@@ -390,12 +407,14 @@ return view.extend({
 			})
 		}, [ _('保存') ]);
 		var scheduleBar = E('div', { 'class': 'tower-schedule' }, [
-			E('div', { 'class': 'tower-schedule-controls' }, [
+			E('div', { 'class': 'tower-schedule-info' }, [
 				E('label', { 'class': 'tower-schedule-toggle' }, [ scheduleEnabled, _('定时自动更新订阅') ]),
+				schedulePill
+			]),
+			E('div', { 'class': 'tower-schedule-actions' }, [
 				scheduleInterval,
 				scheduleSaveBtn
-			]),
-			scheduleStatus
+			])
 		]);
 
 		var subscriptionSection = [
@@ -424,7 +443,7 @@ return view.extend({
 					E('div', { 'class': 'tower-field' }, [ E('label', {}, [ _('名称') ]), nameInput ]),
 					E('div', { 'class': 'tower-field' }, [ E('label', {}, [ _('订阅链接') ]), urlInput ]),
 					E('div', { 'class': 'tower-field' }, [ E('label', {}, [ _('User-Agent') ]), uaSelect ]), addBtn
-				]) ])
+				]), addStatus ])
 			]),
 			E('details', { 'class': 'tower-disclosure' }, [
 				E('summary', {}, [ _('导入节点') ]),

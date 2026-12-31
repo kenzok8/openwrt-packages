@@ -53,7 +53,7 @@ const SEL_DIR = '/tmp/tower-sel';
 const SEL_MAX_BYTES = 4 * 1024 * 1024;
 const CRONTAB_PATH = '/etc/crontabs/root';
 const CRON_TAG = '# tower-auto-refresh';
-const VALID_INTERVALS = { '1': '7 * * * *', '3': '7 */3 * * *', '6': '7 */6 * * *', '12': '7 */12 * * *', '24': '7 4 * * *', '168': '7 4 * * 1' };
+const VALID_INTERVALS = { '12': '7 */12 * * *', '24': '7 4 * * *', '168': '7 4 * * 1' };
 
 function valid_sel_token(tok) {
 	return type(tok) === 'string' && match(tok, /^[0-9a-f]{32}$/) != null;
