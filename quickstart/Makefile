@@ -10,11 +10,11 @@ include $(TOPDIR)/rules.mk
 PKG_ARCH_quickstart:=$(ARCH)
 
 PKG_NAME:=quickstart
-PKG_VERSION:=0.18.0
+PKG_VERSION:=0.19.4
 PKG_RELEASE:=1
 PKG_SOURCE:=$(PKG_NAME)-binary-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://github.com/istoreos/quickstart/releases/download/v$(PKG_VERSION)/
-PKG_HASH:=a5150f21a1aaff485122761e0504f10a7f6cb367be3bc5907d42606876dc7f76
+PKG_HASH:=9b3d55a158bcd5efa0da3f4584d8023cbfff18d64dfd40fb0320f9c81be90705
 
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-binary-$(PKG_VERSION)
 
@@ -78,6 +78,8 @@ exit 0
 endef
 
 define Build/Configure
+	# Verify the runtime version before installing the prebuilt binary.
+	grep -Fxq 'version=$(subst _rc,-rc,$(PKG_VERSION))' $(PKG_BUILD_DIR)/MANIFEST
 endef
 
 define Build/Compile
