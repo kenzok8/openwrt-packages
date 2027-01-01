@@ -160,15 +160,21 @@ function read() {
 	return (type(st) == 'object') ? { status: st } : { error: 'bad' };
 }
 
+// A string that has the form from end to end: match() stops at a NUL,
+// which JSON can write, and what follows it would pass unseen
+function formed(s, re) {
+	return type(s) == 'string' && index(s, '\x00') < 0 && !!match(s, re);
+}
+
 // a node's name: the first label of its MagicDNS name, else its host
 // name where that is such a label; null for none
 function name(n) {
 	let d = (type(n.DNSName) == 'string') ? split(n.DNSName, '.')[0] : null;
 
-	if (d && match(d, RE_LABEL))
+	if (formed(d, RE_LABEL))
 		return d;
 
-	return (type(n.HostName) == 'string' && match(n.HostName, RE_LABEL)) ? n.HostName : null;
+	return formed(n.HostName, RE_LABEL) ? n.HostName : null;
 }
 
 // [ first IPv4, first IPv6 ] of a node's addresses, null for none
@@ -278,7 +284,7 @@ function tile(r) {
 
 	let me = row(self), rows = me ? [ me, ...slice(peers, 0, ROWS - 1) ] : slice(peers, 0, ROWS);
 	let warnings = (type(st.Health) == 'array') ? length(st.Health) : 0;
-	let relay = (type(self.Relay) == 'string' && match(self.Relay, RE_REGION)) ? self.Relay : null;
+	let relay = formed(self.Relay, RE_REGION) ? self.Relay : null;
 	let served = routes(self.PrimaryRoutes);
 	let items = [
 		{ label: _('Peers online'), value: online },
