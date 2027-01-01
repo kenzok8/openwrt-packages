@@ -18,9 +18,16 @@ var callExecRPC = rpc.declare({
     expect: { '': {} }
 });
 
+var callSetPassword = rpc.declare({
+    object: 'luci',
+    method: 'setPassword',
+    params: ['username', 'password'],
+    expect: { result: false }
+});
 
 return view.extend({
     load: function() {
+        try { uci.unload('netwizard'); } catch (e) {}
         return Promise.all([
             network.getDevices(),
             uci.changes(),
@@ -107,11 +114,29 @@ return view.extend({
         var params = new URLSearchParams(window.location.search);
         var selectedMode = params.get('selectedMode');
         
+        var wizardDone = uci.get('netwizard', 'default', 'wizard_done');
+        var skipWizardFlag = uci.get('netwizard', 'default', 'skip_wizard');
+        var passwordSet = uci.get('netwizard', 'default', 'password_set');
+        var isFirstBoot = (wizardDone !== '1' && skipWizardFlag !== '1');
+        var skipParam = params.get('skip_wizard');
+
+        console.log('[netwizard] render: wizard_done=' + wizardDone +
+                    ' skip_wizard=' + skipWizardFlag +
+                    ' password_set=' + passwordSet);
+		    
+        if (isFirstBoot && !selectedMode && !skipParam) {
+            if (passwordSet !== '1') {
+                return this.renderPasswordStep();
+            }
+            return this.renderModeSelection();
+        }
+
         if (selectedMode) {
             return this.renderConfigForm(selectedMode);
         } else {
             return this.renderModeSelection();
         }
+
     },
 
     addStylesnobnt: function() {
@@ -135,7 +160,7 @@ return view.extend({
         
         var style = E('style', { 'id': 'netwizard-mode-styles' }, `
             .mode-selection-container {
-                margin-top: 5rem;
+                margin-top: 2rem;
                 padding: 1rem;
             }
             
@@ -365,7 +390,295 @@ return view.extend({
             default: return '#36c';
         }
     },
+    
+    renderPasswordStep: function() {
+        var self = this;
 
+
+        setTimeout(function() {
+            var actions = document.querySelectorAll('.cbi-page-actions');
+            for (var i = 0; i < actions.length; i++) {
+                actions[i].style.display = 'none';
+                actions[i].style.visibility = 'hidden';
+                actions[i].style.height = '0';
+                actions[i].style.overflow = 'hidden';
+            }
+        }, 100);
+	
+        if (window.MutationObserver) {
+            var mo = new MutationObserver(function() {
+                var actions = document.querySelectorAll('.cbi-page-actions');
+                for (var i = 0; i < actions.length; i++) {
+                    actions[i].style.display = 'none';
+                }
+            });
+            mo.observe(document.body, { childList: true, subtree: true });
+        }
+	
+       var overlay = E('div', {
+            'id': 'nw-pwd-overlay',
+            'style': 'position:fixed !important; top:0 !important; left:0 !important; ' +
+                     'right:0 !important; bottom:0 !important; ' +
+                     'width:100vw !important; height:100vh !important; ' +
+                     'background:rgba(15,23,42,0.65) !important; ' +
+                     'z-index:2147483647 !important; ' +
+                     'display:flex !important; justify-content:center !important; ' +
+                     'align-items: center; ' +
+                     'overflow-y:auto !important; padding:40px 0 !important; ' +
+                     'box-sizing:border-box !important; margin:0 !important; ' +
+                     'border:none !important; pointer-events:auto !important;'
+        });
+
+        // 遮罩自身吞掉点击事件（防止穿透到下方页面）
+        overlay.addEventListener('click', function(ev) {
+            ev.stopPropagation();
+            ev.preventDefault();
+        });
+
+        // ---- 内容卡片：位于遮罩之上 ----
+        var container = E('div', {
+            'style': 'max-width:560px; width:calc(100% - 40px); margin:0 auto; ' +
+                     'padding:25px 20px; background:#fff; border-radius:12px; ' +
+                     'box-shadow:0 10px 40px rgba(0,0,0,0.35); position:relative; ' +
+                     'box-sizing:border-box; align-items: center; '
+        });
+
+        container.addEventListener('click', function(ev) {
+            ev.stopPropagation();
+        });
+
+        container.appendChild(E('h2', {
+            'style': 'text-align:center; font-size:20px; font-weight:600; ' +
+                     'color:#1e293b; margin:0 0 8px 0;'
+        }, '' + _('Router Password')));
+
+        container.appendChild(E('p', {
+            'style': 'text-align:center; color:#64748b; font-size:13.5px; ' +
+                     'margin:0 0 20px 0; line-height:1.5;'
+        }, _('This password is used to log in to the router management interface and SSH. It is recommended to set it immediately.')));
+
+        // ---- 密码输入区 ----
+        var pwdInput = E('input', {
+            'type': 'password',
+            'placeholder': _('Please enter a new password (at least 6 characters)'),
+            'style': 'width:100%; padding:12px 14px; font-size:15px; border:1px solid #cbd5e1; ' +
+                     'border-radius:8px; box-sizing:border-box; margin-bottom:12px; outline:none;'
+        });
+
+        var pwdConfirm = E('input', {
+            'type': 'password',
+            'placeholder': _('Please enter your password again'),
+            'style': 'width:100%; padding:12px 14px; font-size:15px; border:1px solid #cbd5e1; ' +
+                     'border-radius:8px; box-sizing:border-box; margin-bottom:8px; outline:none;'
+        });
+
+        var msgDiv = E('div', {
+            'style': 'color:#ef4444; font-size:13px; margin-bottom:12px; min-height:18px; text-align:left;'
+        });
+
+        // 焦点样式
+        [pwdInput, pwdConfirm].forEach(function(inp) {
+            inp.addEventListener('focus', function() {
+                this.style.borderColor = '#3b82f6';
+                this.style.boxShadow = '0 0 0 3px rgba(59,130,246,0.15)';
+            });
+            inp.addEventListener('blur', function() {
+                this.style.borderColor = '#cbd5e1';
+                this.style.boxShadow = 'none';
+            });
+        });
+
+        // ---- 主按钮（与模式选择页 cbi-button 风格一致）----
+        var submitBtn = E('button', {
+            'class': 'cbi-button cbi-button-apply',
+            'type': 'button',
+            'style': 'width:100%; padding:6px 20px; font-size:15px; font-weight:500; ' +
+                     'border-radius:8px; cursor:pointer;'
+        }, '✓ ' + _('Set password and continue'));
+
+        // ---- 底部区域：虚线分隔 + checkbox（与模式选择页完全一致）----
+        var skipCheckbox = E('input', {
+            'type': 'checkbox',
+            'id': 'nw-skip-password-cb',
+            'style': 'width:18px; height:18px; vertical-align:middle; margin-right:8px; cursor:pointer;'
+        });
+
+        var skipLabel = E('label', {
+            'style': 'display:inline-flex; align-items:center; font-size:15px; ' +
+                     'color:#475569; cursor:pointer; user-select:none;'
+        }, [ skipCheckbox, E('span', {}, '⏭ ' + _('Skip password setup')) ]);
+
+        var skipHint = E('div', {
+            'style': 'font-size:13px; color:#64748b; margin-top:6px; line-height:1.5;'
+        }, _('If checked, no administrator password will be set, and it can be modified later in the system menu.'));
+
+        var actionArea = E('div', {
+            'style': 'text-align:center; margin-top:20px; padding-top:15px; ' +
+                     'border-top:1px dashed #cbd5e1;'
+        }, [
+            E('div', {
+                'style': 'display:flex; justify-content:center; align-items:center;'
+            }, [ skipLabel ]),
+            skipHint
+        ]);
+
+        // checkbox 变化时切换按钮语义
+        skipCheckbox.addEventListener('change', function() {
+            if (this.checked) {
+                submitBtn.textContent = '⏭ ' + _('Skip password setup and continue');
+                submitBtn.style.background = '##ff3838';
+                submitBtn.style.borderColor = '#94a3b8';
+                // 隐藏密码输入
+                pwdInput.style.display = 'none';
+                pwdConfirm.style.display = 'none';
+                msgDiv.textContent = '';
+            } else {
+                submitBtn.textContent = '✓ ' + _('Set password and continue');
+                submitBtn.style.background = '';
+                submitBtn.style.borderColor = '';
+                pwdInput.style.display = '';
+                pwdConfirm.style.display = '';
+            }
+        });
+
+        // 提交按钮
+        submitBtn.addEventListener('click', function() {
+            if (skipCheckbox.checked) {
+                if (confirm(_('Are you sure you want to skip it?'))) {
+                    self.skipPasswordStep();
+                }
+                return;
+            }
+
+            var p1 = pwdInput.value;
+            var p2 = pwdConfirm.value;
+
+            if (!p1) {
+                msgDiv.textContent = _('The password cannot be empty');
+                return;
+            }
+            if (p1.length < 6) {
+                msgDiv.textContent = _('The password must be at least 6 characters long');
+                return;
+            }
+            if (p1 !== p2) {
+                msgDiv.textContent = _('The passwords entered twice do not match');
+                return;
+            }
+
+            msgDiv.textContent = '';
+            submitBtn.disabled = true;
+            submitBtn.textContent = _('Setting in progress ..');
+
+            self.setAdminPassword(p1, function(err) {
+                if (err) {
+                    msgDiv.textContent = _('Setup failed:') + err;
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '✓ ' + _('Set password and continue');
+                }
+            });
+        });
+
+        container.appendChild(pwdInput);
+        container.appendChild(pwdConfirm);
+        container.appendChild(msgDiv);
+        container.appendChild(submitBtn);
+        container.appendChild(actionArea);
+
+        
+        overlay.appendChild(container);
+	        setTimeout(function() {
+            // 清理旧遮罩（防止重复渲染）
+            var old = document.getElementById('nw-pwd-overlay');
+            if (old && old !== overlay && old.parentNode) {
+                old.parentNode.removeChild(old);
+            }
+            // 挂到 body
+            if (!overlay.parentNode) {
+                document.body.appendChild(overlay);
+            }
+            // 锁住 body 滚动
+            document.body.style.overflow = 'hidden';
+        }, 0);
+
+        // 返回一个不可见的占位符（让 LuCI 正常渲染，不再显示任何东西）
+        return E('div', {
+            'id': 'nw-pwd-placeholder',
+            'style': 'display:none;'
+        });
+        return overlay;
+    },
+    // ============================================================
+    // ★ 设置管理员密码 —— 通过 luci.setPassword RPC（ubus 已验证可用）
+    // ============================================================
+    setAdminPassword: function(password, onError) {
+
+        return callSetPassword('root', password)
+            .then(function(res) {
+                console.log('[netwizard] setPassword ok:', res);
+                var ok = (res === true) || (res && res.result === true);
+                if (!ok) {
+                    console.warn('[netwizard] setPassword 响应非 true，但继续执行');
+                }
+
+                var cmd =
+                    'uci -q set netwizard.default.password_set=1; ' +
+                    'uci -q commit netwizard; ' +
+                    'uci -q get netwizard.default.password_set';
+
+                return callExecRPC('/bin/sh', ['-c', cmd]);
+            })
+            .then(function(res) {
+                var stdout = (res && res.stdout) ? res.stdout.trim() : '';
+                var code = (res && typeof res.code === 'number') ? res.code : 0;
+                var writeOk = (stdout === '1') || (stdout.indexOf('1') !== -1) || (code === 0);
+
+                if (!writeOk) {
+                    if (typeof onError === 'function') {
+                        onError('password_set error: ' + JSON.stringify(res));
+                    }
+                    return;
+                }
+
+                location.href = location.pathname + '?_t=' + Date.now();
+            })
+            .catch(function(err) {
+                if (typeof onError === 'function') {
+                    onError(err && err.message ? err.message : String(err));
+                }
+            });
+    },
+
+     // ============================================================
+    // ★ 跳过密码步骤
+    // ============================================================
+    skipPasswordStep: function() {
+        var cmd =
+            'uci -q set netwizard.default.password_set=1; ' +
+            'uci -q commit netwizard; ' +
+            'uci -q get netwizard.default.password_set';
+
+        console.log('[netwizard] skipPasswordStep cmd:', cmd);
+
+        return callExecRPC('/bin/sh', ['-c', cmd])
+            .then(function(res) {
+
+                var stdout = (res && res.stdout) ? res.stdout.trim() : '';
+                var code = (res && typeof res.code === 'number') ? res.code : 0;
+
+                if (!(stdout === '1' || stdout.indexOf('1') !== -1 || code === 0)) {
+                    alert(_('error') + '\n' + JSON.stringify(res));
+                    return;
+                }
+
+                location.href = location.pathname + '?_t=' + Date.now();
+            })
+            .catch(function(err) {
+                console.error('[netwizard] skipPasswordStep RPC error:', err);
+                alert(_('error: ') + (err && err.message ? err.message : String(err)));
+            });
+    },
+    
     renderModeSelection: function() {
         var container = E('div', { 'class': 'mode-selection-container' }, [
             E('h2', { 'style': 'margin-top: 4%;margin-bottom: 15px;text-align: center;padding: 1rem;font-size: 1.8rem;font-weight: 600;' },
@@ -404,18 +717,75 @@ return view.extend({
             self.addStylesnobnt();
             modeGrid.appendChild(card);
         });
-        
         container.appendChild(modeGrid);
+
+        // ============================================================
+        // ★ "跳过设置向导" checkbox —— 可勾可取消，固定显示
+        // ============================================================
+        var currentSkip = (uci.get('netwizard', 'default', 'skip_wizard') === '1');
+        var self = this;
+
+        var skipCheckbox = E('input', {
+            'type': 'checkbox',
+            'id': 'nw-skip-wizard-cb',
+            'style': 'width:18px; height:18px; vertical-align:middle; margin-right:8px; cursor:pointer;'
+        });
+        skipCheckbox.checked = currentSkip;
+
+        var skipLabel = E('label', {
+            'style': 'display:inline-flex; align-items:center; font-size:15px; color:#475569; cursor:pointer; user-select:none;'
+        }, [ skipCheckbox, E('span', {}, '⏭ ' + _('Skip setup wizard')) ]);
+
+        var skipHint = E('div', {
+            'style': 'font-size:13px; color:#64748b; margin-top:6px;'
+        }, _('After checking, the setup wizard will not be forced to appear the next time it starts'));
+
+        // 实时保存状态到 UCI（用 RPC 一次性 set + commit）
+        skipCheckbox.addEventListener('change', function() {
+            var val = this.checked ? '1' : '0';
+            var cmd =
+                'uci -q get netwizard.default >/dev/null 2>&1 || uci -q set netwizard.default=netwizard; ' +
+                'uci -q set netwizard.default.skip_wizard=' + val + '; ' ;
+
+            // 勾选跳过时，顺带标记密码步骤也已完成，避免下次又看到密码页
+            if (this.checked) {
+                cmd += 'uci -q set netwizard.default.password_set=1; ';
+            }
+            cmd += 'uci -q commit netwizard; exit 0';
+            callExecRPC('/bin/sh', ['-c', cmd])
+                .then(function() {
+                    // 也同步到 UCI 内存（避免本页后续读值错乱）
+                    uci.set('netwizard', 'default', 'skip_wizard', val);
+                })
+                .catch(function(err) {
+                    console.error('[netwizard] save skip_wizard failed:', err);
+                    skipCheckbox.checked = currentSkip;
+                });
+        });
+
+        var actionArea = E('div', {
+            'style': 'text-align:center; margin-top:30px; padding:15px; border-top:1px dashed #cbd5e1; max-width:560px; margin-left:auto; margin-right:auto;'
+        }, [
+            E('div', {
+                'style': 'display:flex; justify-content:center; align-items:center;'
+            }, [ skipLabel ]),
+            skipHint
+        ]);
+
+        container.appendChild(actionArea);
+
         return container;
     },
 
-    selectMode: function(mode) {
+
+  selectMode: function(mode) {
         uci.set('netwizard', 'default', 'wan_proto', mode);
         uci.save();
         var currentUrl = window.location.pathname;
         var newUrl = currentUrl + '?selectedMode=' + mode + '&tab=wansetup';
         window.location.href = newUrl;
     },
+    
 
     renderConfigForm: function(selectedMode) {
         var wanproto = selectedMode || this.wanproto;
@@ -448,7 +818,8 @@ return view.extend({
                     '<div class="quick-nav-buttons">' +
                     '<button onclick="switchToTab(\'wansetup\')" class="quick-nav-btn cbi-button cbi-button-apply" style="background: ' + modeColor + ';">' +
                     '⚙️ ' + _('Go to WAN Settings') + '</button>' +
-                    '<a href="' + window.location.pathname + '" class="quick-nav-btn cbi-button cbi-button-reset">' +
+
+		    '<a href="' + window.location.pathname + '?skip_wizard=1" class="quick-nav-btn cbi-button cbi-button-reset">' +
                     '↻ ' + _('Change Mode') + '</a>' +
                     '</div>' +
                     '</div>';
@@ -461,7 +832,7 @@ return view.extend({
                                  '<h4 style="margin: 0 0 5px 0; color: #fff;">' + modeTitle + '</h4>' +
                                  '<p style="margin: 0; font-size: 14px; color: #fff;">' + modeDescription + '</p>' +
                                  '<div style="margin: 10px;">' +
-                    '<a href="' + window.location.pathname + '" class="quick-nav-btn cbi-button cbi-button-reset">' +
+		    '<a href="' + window.location.pathname + '?skip_wizard=1" class="quick-nav-btn cbi-button cbi-button-reset">' +
                     '↻ ' + _('Change Mode') + '</a>' +
                                  '</div>' +
                                  '</div>' +
@@ -622,7 +993,13 @@ return view.extend({
             wifi_key.datatype = 'wpakey';
             wifi_key.password = true;
         }
-
+	
+        o = s.taboption('othersetup', form.Flag, 'skip_wizard', 
+            _('Skip setup wizard'),
+            _('After checking, the setup wizard will not be forced to appear the next time it starts'));
+        o.default = '0';
+        o.rmempty = false;
+	
         o = s.taboption('othersetup', form.Flag, 'synflood', _('Enable SYN-flood Defense'),
             _('Enable Firewall SYN-flood defense [Suggest opening]'));
         o.default = '1';
@@ -1087,25 +1464,42 @@ return view.extend({
                 });
             }
             
-            return getLanproto()
-                .then(async function(isDHCP) {
-                    savingMsg.textContent = _('Saving configuration...');
-                    var result = await originalSave.call(m);
-                    
-                    savingMsg.textContent = _('Applying configuration...'); 
-                    await applywait(2000);
-                    
-                    var totalTime = Date.now() - startTime;
-                    // console.log('Save time:', totalTime + 'ms');
-                    cleanup();
-                    
-                    return { 
-                        result: result, 
-                        newLanIP: newLanIP || currentLanIP,
-                        isDHCP: isDHCP,
-                        useHTTPS: useHTTPS
-                    };
-                })
+return getLanproto()
+    .then(async function(isDHCP) {
+        savingMsg.textContent = _('Saving configuration...');
+        
+        // ★ (1) 写入 wizard_done=1（与 init.d 保持同一标记）
+        //     即使 init.d 脚本因故未执行，前端也保证标记已落盘
+        uci.set('netwizard', 'default', 'wizard_done', '1');
+        
+        // ★ (2) 通过 rpcd 提交 UCI，同时会触发 /etc/init.d/netwizard 的 configure_network
+        //     注意：originalSave 内部会调用 uci.save()/commit，把上面的 wizard_done 一起写盘
+        var result = await originalSave.call(m);
+        
+        // ★ (3) 触发 /etc/init.d/netwizard restart
+        //     让 configure_network 执行 → 网络配置生效 → setup_firstboot_redirect 恢复网关
+        //     用 try/catch 包裹：configure_network 里会重启网络，可能导致 rpc 中断
+        try {
+            await callExecRPC('/etc/init.d/netwizard', ['restart']);
+        } catch (e) {
+            // 网络重启造成的 RPC 中断属正常现象，忽略即可
+            // 此时 configure_network 已经在后台执行
+        }
+        
+        savingMsg.textContent = _('Applying configuration...'); 
+        await applywait(2000);
+        
+        var totalTime = Date.now() - startTime;
+        cleanup();
+        
+        return { 
+            result: result, 
+            newLanIP: newLanIP || currentLanIP,
+            isDHCP: isDHCP,
+            useHTTPS: useHTTPS
+        };
+    })
+
                 .then(function(data) {
                     var result = data.result;
                     var actualNewLanIP = data.newLanIP;

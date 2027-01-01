@@ -42,7 +42,7 @@ check_lock() {
 
 create_lock() {
     touch "$LOCK" 2>/dev/null || {
-        log_error "Failed to create lock file"
+        log "Failed to create lock file"
         return 1
     }
     return 0
@@ -62,21 +62,154 @@ check_dependencies() {
     done
     
     if [ -n "$missing" ]; then
-        log_error "Required commands not found:$missing"
+        log "Required commands not found:$missing"
         return 1
     fi
     
     return 0
 }
+
+setup_firstboot_redirect() {
+    local wizard_done=$(uci -q get netwizard.default.wizard_done)
+    local skip_wizard=$(uci -q get netwizard.default.skip_wizard)
+
+    if [ ! -f /www/cgi-bin/luci.orig ] || \
+       grep -q "netwizard.default.wizard_done" /www/cgi-bin/luci.orig 2>/dev/null; then
+        if [ -f /rom/www/cgi-bin/luci ]; then
+            cp -p /rom/www/cgi-bin/luci /www/cgi-bin/luci.orig
+        elif grep -q "netwizard.default.wizard_done" /www/cgi-bin/luci 2>/dev/null; then
+            if [ -f /www/cgi-bin/luci.netwizard ] && \
+               ! grep -q "netwizard.default.wizard_done" /www/cgi-bin/luci.netwizard 2>/dev/null; then
+                cp -p /www/cgi-bin/luci.netwizard /www/cgi-bin/luci.orig
+            else
+                return 1
+            fi
+        else
+            cp -p /www/cgi-bin/luci /www/cgi-bin/luci.orig
+        fi
+    fi
+    [ -f /www/cgi-bin/luci.netwizard ] && \
+        rm -f /www/cgi-bin/luci.netwizard
+    cp -p /www/cgi-bin/luci.orig /www/cgi-bin/luci.netwizard
+
+    if [ "$wizard_done" != "1" ] && [ "$skip_wizard" != "1" ]; then
+
+        # 语言初始化（只在首次执行一次）
+        local is_lang_init=$(uci -q get netwizard.default.lang_init)
+        if [ "$is_lang_init" != "1" ]; then
+            uci -q set luci.main.lang="auto"
+            uci commit luci
+            rm -rf /tmp/luci-indexcache /tmp/luci-modulecache/* 2>/dev/null
+            /etc/init.d/rpcd restart 2>/dev/null
+            /etc/init.d/uhttpd restart 2>/dev/null
+            uci -q set netwizard.default.lang_init='1'
+            uci -q set netwizard.default.showhide='0'
+            uci commit netwizard
+        fi
+
+
+        cat << 'CGI_EOF' > /www/cgi-bin/luci
+#!/bin/sh
+CONF=$(uci -q get netwizard.default.wizard_done)
+SKIP=$(uci -q get netwizard.default.skip_wizard)
+
+if [ "$CONF" != "1" ] && [ "$SKIP" != "1" ]; then
+    case "$PATH_INFO" in
+        *rescue*)
+            uci -q set netwizard.default.wizard_done='1'
+            uci commit netwizard
+            [ -f /www/cgi-bin/luci.orig ] && cp -p /www/cgi-bin/luci.orig /www/cgi-bin/luci
+            printf "Status: 302 Found\r\n"
+            printf "Location: /cgi-bin/luci/\r\n"
+            printf "Cache-Control: no-store, no-cache, must-revalidate, max-age=0\r\n\r\n"
+            exit 0
+            ;;
+
+        *admin/system/netwizard*|*admin/netwizard*|*admin/translations*|*admin/menu*|*admin/ubus*|*luci-static*|*rpc*)
+            export HTTP_ACCEPT_LANGUAGE="zh-CN,zh;q=0.9"
+            if [ -f /www/cgi-bin/luci.orig ]; then
+                exec /www/cgi-bin/luci.orig
+            else
+                exec /www/cgi-bin/luci.netwizard
+            fi
+            exit 0
+            ;;
+
+        *)
+            if echo "$HTTP_COOKIE" | grep -q "sysauth="; then
+                printf "Status: 302 Found\r\n"
+                printf "Location: /cgi-bin/luci/admin/system/netwizard\r\n"
+                printf "Cache-Control: no-store, no-cache, must-revalidate, max-age=0\r\n\r\n"
+                exit 0
+            fi
+
+            if echo "$QUERY_STRING" | grep -q "url="; then
+                printf "Status: 302 Found\r\n"
+                printf "Location: /cgi-bin/luci/admin/system/netwizard\r\n"
+                printf "Cache-Control: no-store, no-cache, must-revalidate, max-age=0\r\n\r\n"
+                exit 0
+            fi
+
+            IS_EMPTY_PWD=$(awk -F: '/^root:/ {print $2}' /etc/shadow)
+            if [ -z "$IS_EMPTY_PWD" ] || [ "$IS_EMPTY_PWD" = "!" ] || [ "$IS_EMPTY_PWD" = "*" ] || [ "$IS_EMPTY_PWD" = "x" ]; then
+                printf "Status: 200 OK\r\n"
+                printf "Content-Type: text/html; charset=utf-8\r\n"
+                printf "Cache-Control: no-store, no-cache, must-revalidate, max-age=0\r\n\r\n"
+                printf "<!DOCTYPE html><html><head><script>\n"
+                printf "var nav = (navigator.language || navigator.userLanguage || '').toLowerCase();\n"
+                printf "var l = 'en';\n"
+                printf "if(nav.indexOf('zh') > -1) { l = (nav.indexOf('tw') > -1 || nav.indexOf('hk') > -1) ? 'zh-tw' : 'zh-cn'; }\n"
+                printf "else if(nav.indexOf('ru') > -1) { l = 'ru'; }\n"
+                printf "try { localStorage.setItem('lang', l); } catch(e) {}\n"
+                printf "document.cookie = 'luci_lang=' + l + '; path=/; max-age=86400';\n"
+                printf "</script></head><body style='background:#f8fafc;'>"
+                printf "<form id='al' action='/cgi-bin/luci/admin/system/netwizard' method='post'>"
+                printf "<input type='hidden' name='luci_username' value='root'>"
+                printf "<input type='hidden' name='luci_password' value=''>"
+                printf "<input type='hidden' id='frmLang' name='luci_lang' value=''>"
+                printf "</form>"
+                printf "<script>\n"
+                printf "document.getElementById('frmLang').value = l;\n"
+                printf "document.getElementById('al').submit();\n"
+                printf "</script></body></html>\n"
+                exit 0
+            else
+                printf "Status: 302 Found\r\n"
+                printf "Location: /cgi-bin/luci/?url=/cgi-bin/luci/admin/system/netwizard\r\n"
+                printf "Cache-Control: no-store, no-cache, must-revalidate, max-age=0\r\n\r\n"
+                exit 0
+            fi
+            ;;
+    esac
+fi
+
+if [ -f /www/cgi-bin/luci.orig ]; then
+    exec /www/cgi-bin/luci.orig
+elif [ -f /www/cgi-bin/luci.netwizard ]; then
+    exec /www/cgi-bin/luci.netwizard
+fi
+CGI_EOF
+
+        chmod +x /www/cgi-bin/luci
+    else
+        if [ -f /www/cgi-bin/luci.orig ]; then
+            cp -p /www/cgi-bin/luci.orig /www/cgi-bin/luci
+            chmod +x /www/cgi-bin/luci
+        fi
+    fi
+}
+
+# ============================================================
+
 setipv6() {
     case $1 in
         0)
-	       bINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name='br-lan'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
-	       if [ -n "$bINDEX" ]; then 
-	           $UCISET network.@device[$bINDEX].ipv6='0'
-	       fi
-	       	nINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name=\'$wan_interface\'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
-	       [ -n "$nINDEX" ] && $UCIDEL network.@device[$nINDEX]
+           bINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name='br-lan'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
+           if [ -n "$bINDEX" ]; then 
+               $UCISET network.@device[$bINDEX].ipv6='0'
+           fi
+           nINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name=\'$wan_interface\'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
+           [ -n "$nINDEX" ] && $UCIDEL network.@device[$nINDEX]
             uci -q batch <<EOF
                 delete network.wan6
                 delete dhcp.lan.ra
@@ -96,15 +229,15 @@ setipv6() {
 EOF
             ;;
         1) #pppoe
-	       bINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name='br-lan'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
-	       if [ -n "$bINDEX" ]; then 
-	           $UCISET network.@device[$bINDEX].ipv6='1'
-	       fi
-	       	nINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name=\'$wan_interface\'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
-	       [ -n "$nINDEX" ] && $UCIDEL network.@device[$nINDEX]
-	       $UCIADD network device
-	       $UCISET network.@device[-1].ipv6='1'
-	       $UCISET network.@device[-1].name=$wan_interface
+           bINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name='br-lan'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
+           if [ -n "$bINDEX" ]; then 
+               $UCISET network.@device[$bINDEX].ipv6='1'
+           fi
+           nINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name=\'$wan_interface\'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
+           [ -n "$nINDEX" ] && $UCIDEL network.@device[$nINDEX]
+           $UCIADD network device
+           $UCISET network.@device[-1].ipv6='1'
+           $UCISET network.@device[-1].name=$wan_interface
             uci -q batch <<EOF
                 set dhcp.lan.ra='hybrid'
                 set dhcp.lan.dhcpv6='hybrid'
@@ -130,15 +263,15 @@ EOF
 EOF
             ;;
         2) #siderouter
-	       bINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name='br-lan'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
-	       if [ -n "$bINDEX" ]; then 
-	           $UCISET network.@device[$bINDEX].ipv6='1'
-	       fi
-	       	nINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name=\'$wan_interface\'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
-	       [ -n "$nINDEX" ] && $UCIDEL network.@device[$nINDEX]
-	       $UCIADD network device
-	       $UCISET network.@device[-1].ipv6='1'
-	       $UCISET network.@device[-1].name=$wan_interface
+           bINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name='br-lan'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
+           if [ -n "$bINDEX" ]; then 
+               $UCISET network.@device[$bINDEX].ipv6='1'
+           fi
+           nINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name=\'$wan_interface\'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
+           [ -n "$nINDEX" ] && $UCIDEL network.@device[$nINDEX]
+           $UCIADD network device
+           $UCISET network.@device[-1].ipv6='1'
+           $UCISET network.@device[-1].name=$wan_interface
             uci -q batch <<EOF
                 del dhcp.lan.ra_default
                 del dhcp.lan.ra_slaac
@@ -162,19 +295,19 @@ EOF
                 set dhcp.lan6.ra='relay'
                 set dhcp.lan6.dhcpv6='relay'
                 set dhcp.lan6.ndp='relay'
-		set firewall.@zone[0].masq6='1'
+                set firewall.@zone[0].masq6='1'
 EOF
             ;;
         3)  #dhcp
-	       bINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name='br-lan'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
-	       if [ -n "$bINDEX" ]; then 
-	           $UCISET network.@device[$bINDEX].ipv6='1'
-	       fi
-	       	nINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name=\'$wan_interface\'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
-	       [ -n "$nINDEX" ] && $UCIDEL network.@device[$nINDEX]
-	       $UCIADD network device
-	       $UCISET network.@device[-1].ipv6='1'
-	       $UCISET network.@device[-1].name=$wan_interface
+           bINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name='br-lan'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
+           if [ -n "$bINDEX" ]; then 
+               $UCISET network.@device[$bINDEX].ipv6='1'
+           fi
+           nINDEX=$(uci show network | grep -E "@device\[[0-9]+\].name=\'$wan_interface\'" | sed -n 's/.*@device\[\([0-9]*\)\].name.*/\1/p')
+           [ -n "$nINDEX" ] && $UCIDEL network.@device[$nINDEX]
+           $UCIADD network device
+           $UCISET network.@device[-1].ipv6='1'
+           $UCISET network.@device[-1].name=$wan_interface
             uci -q batch <<EOF
                 set dhcp.lan.ra='hybrid'
                 set dhcp.lan.dhcpv6='hybrid'
@@ -266,7 +399,6 @@ sethttps() {
             certscrt='/etc/ssl/ezopwrt.crt'
             certskey='/etc/ssl/ezopwrt.key'
             
-            # 确保证书目录存在
             mkdir -p /etc/ssl/
             chmod 755 /etc/ssl/
             
@@ -278,7 +410,6 @@ sethttps() {
             $UCISET network.lan.hostname=${hostname}
             $UCISET dhcp.@dnsmasq[0].domain="${hostname}.lan"
             
-            # 生成证书
             openssl req -new -newkey rsa:2048 -days 3650 -sha256 -nodes -x509 \
                 -keyout $certskey \
                 -out $certscrt \
@@ -332,7 +463,6 @@ configure_network() {
     local dns_tables synflood https
     local ifname lannet netname netsum i
     
-    # 获取配置
     config_get showhide "$cfg" showhide
     config_get wan_proto "$cfg" wan_proto
     config_get ipv6 "$cfg" ipv6 '0'
@@ -359,13 +489,16 @@ configure_network() {
     config_get old_wifi_ssid "$cfg" old_wifi_ssid
     config_get old_wifi_key "$cfg" old_wifi_key
 
-    # 备份当前配置
     local backup_dir=$(backup_configs)
     
     if [ "x$showhide" = "x1" ]; then
-        touch /etc/netwizard_hide 2>/dev/null
-        $UCISET advancedplus.@basic[0].wizard="1"
-        exit 0
+    touch /etc/netwizard_hide 2>/dev/null
+    $UCISET advancedplus.@basic[0].wizard="1"
+    $UCISET netwizard.default.wizard_done='1'
+    uci commit netwizard
+    setup_firstboot_redirect
+    exit 0
+
     else
         rm -rf /etc/netwizard_hide 2>/dev/null
         $UCISET advancedplus.@basic[0].wizard="0"
@@ -376,7 +509,6 @@ configure_network() {
         [ -z "$wan_proto" ] && wan_proto="siderouter"
     fi
     
-    
     ifname=$(uci -q get network.lan.ifname)
     [ "x$ifname" = "x" ] && ifname="device" || ifname="ifname"
     
@@ -385,7 +517,6 @@ configure_network() {
     $UCIDEL network.lan.gateway
     $UCIDEL network.lan.dns
     $UCIDEL firewall.@zone[0].masq
-
 
     [ -n "$(uci -q get network.wan)" ] && {
        $UCIDEL network.wan 
@@ -428,8 +559,7 @@ configure_network() {
         $UCISET network.wan.metric='1'
         $UCISET network.wan.$ifname="${wan_interface}"
         [ "$wan_proto" == "pppoe" ] && $UCISET network.wan6.$ifname="@wan" || $UCISET network.wan6.$ifname="${wan_interface}"
-        # firewall  ipv6
-	$UCIDEL dhcp.wan.ra_flags
+        $UCIDEL dhcp.wan.ra_flags
 
         $UCIADD firewall zone
         $UCISET firewall.@zone[-1].name='wan'
@@ -439,10 +569,12 @@ configure_network() {
         $UCIADDLIST firewall.@zone[-1].network='wan6'
         $UCIADDLIST firewall.@zone[-1].network='wan'
         $UCISET firewall.@zone[-1].masq='1'
-	$UCISET firewall.@zone[-1].masq6='1'
-	$UCISET firewall.@zone[0].masq6='0'
+        $UCISET firewall.@zone[-1].masq6='1'
+        $UCISET firewall.@zone[0].masq6='0'
     fi
-    
+
+    $UCIDEL firewall.@zone[0].network
+    $UCIADDLIST firewall.@zone[0].network='lan'
     $UCISET firewall.@defaults[0].drop_invalid='1'
     
     case "${wan_proto}" in
@@ -506,8 +638,6 @@ configure_network() {
             ;;
             
         siderouter)
-            $UCIDEL firewall.@zone[0].network
-            $UCIADDLIST firewall.@zone[0].network='lan'
             $UCIDEL dhcp.lan.ra_slaac
             
             case "${lan_proto}" in
@@ -552,8 +682,6 @@ configure_network() {
             fi
             
             $UCISET firewall.@zone[0].masq='1'
-            $UCIDEL firewall.@zone[0].network
-            $UCIADDLIST firewall.@zone[0].network='lan'
             
             [ $(uci show network 2>/dev/null | grep utun | wc -l) -gt 1 ] && $UCIADDLIST firewall.@zone[0].network='utun'
             
@@ -572,24 +700,19 @@ configure_network() {
 
     [ "x$ifname" = "xdevice" ] && $UCISET network.@$ifname[0].ports="${lannet}" || $UCISET network.lan.$ifname="${lannet}"
     if [ -f /etc/config/dockerd ]; then 
-	     DOCKERINDEX=$(uci show firewall | grep -E "@zone\[[0-9]+\].name='docker'" | sed -n 's/.*@zone\[\([0-9]*\)\].name.*/\1/p')
-             [ -n "$DOCKERINDEX" ] && $UCIDEL firewall.@zone[$DOCKERINDEX]
+        $UCIDEL firewall.docker
+        $UCIDEL firewall.dockerd
         uci -q batch <<EOF
-            add firewall zone
-            set firewall.@zone[-1].name='docker'
-            set firewall.@zone[-1].input='ACCEPT'
-            set firewall.@zone[-1].output='ACCEPT'
-            set firewall.@zone[-1].forward='ACCEPT'
-            add_list firewall.@zone[-1].subnet='172.16.0.0/12'
-            set firewall.docker_to_wan=forwarding
-            set firewall.docker_to_wan.src='docker'
-            set firewall.docker_to_wan.dest='wan'
-            set firewall.docker_to_lan=forwarding
-            set firewall.docker_to_lan.src='docker'
-            set firewall.docker_to_lan.dest='lan'
-            set firewall.lan_to_docker=forwarding
-            set firewall.lan_to_docker.src='lan'
-            set firewall.lan_to_docker.dest='docker'
+            set firewall.docker=zone
+            set firewall.docker.name='docker'
+            set firewall.docker.input='ACCEPT'
+            set firewall.docker.output='ACCEPT'
+            set firewall.docker.forward='ACCEPT'
+            add_list firewall.docker.network='docker'
+            add_list firewall.docker.subnet='172.16.0.0/12'
+            set firewall.dockerd=forwarding
+            set firewall.dockerd.src='docker'
+            set firewall.dockerd.dest='wan'
 EOF
     fi
     if [ "$wan_proto" != "siderouter" ]; then
@@ -654,6 +777,9 @@ EOF
         uci commit wireless
     fi
     
+    # ★ 用户通过表单提交即视为向导完成，写入 wizard_done=1
+    $UCISET netwizard.default.wizard_done='1'
+    
     # 提交所有配置
     uci -q batch <<'COMMIT_EOF' >/dev/null
         commit advancedplus
@@ -666,8 +792,10 @@ EOF
 COMMIT_EOF
     
     if [ $? -eq 0 ]; then
+        # ★ 提交成功 → 立即恢复官方 luci 网关
+        setup_firstboot_redirect
+        
         {
-
             /etc/init.d/network restart 2>/dev/null
             /etc/init.d/system reload 2>/dev/null
             /etc/init.d/rpcd reload 2>/dev/null
@@ -686,16 +814,17 @@ COMMIT_EOF
 }
 
 boot() {
+    # ★ 首次启动：安装 CGI 拦截，让用户访问时自动跳到向导
+    setup_firstboot_redirect
+    
     XBOOT=1
     start
 }
 
 start() {
     check_lock && exit 0
-    # 启动时跳过
     [ "x$XBOOT" = "x1" ] && exit 0
     
-    # 检查依赖
     for dep in uci awk grep sed; do
         if ! command -v $dep >/dev/null 2>&1; then
             log "ERROR: Required command '$dep' not found"

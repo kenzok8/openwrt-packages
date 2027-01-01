@@ -21,6 +21,51 @@ msgstr "网络设置"
 msgid "Wireless Settings"
 msgstr "无线设置"
 
+msgid "Skip setup wizard"
+msgstr "跳过设置向导"
+
+msgid "This password is used to log in to the router management interface and SSH. It is recommended to set it immediately."
+msgstr "此密码用于登录路由器管理界面与 SSH，建议立即设置。"
+
+msgid "Please enter a new password (at least 6 characters)"
+msgstr "请输入新密码（至少 6 位）"
+
+msgid "Please enter your password again"
+msgstr "请再次输入密码"
+
+msgid "Set password and continue"
+msgstr "设置密码并继续"
+
+msgid "Skip password setup"
+msgstr "跳过密码设置"
+
+msgid "If checked, no administrator password will be set, and it can be modified later in the system menu."
+msgstr "勾选后不设置管理员密码，可在系统菜单中稍后修改。"
+
+msgid "Skip password setup and continue"
+msgstr "跳过密码设置并继续"
+
+msgid "Are you sure you want to skip it?"
+msgstr "确定要跳过吗？"
+
+msgid "The password cannot be empty"
+msgstr "密码不能为空"
+
+msgid "The password must be at least 6 characters long"
+msgstr "密码至少 6 位"
+
+msgid "The passwords entered twice do not match"
+msgstr "两次输入的密码不一致"
+
+msgid "Setting in progress .."
+msgstr "正在设置..."
+
+msgid "Setup failed:"
+msgstr "设置失败: "
+
+msgid "After checking, the setup wizard will not be forced to appear the next time it starts"
+msgstr "勾选后，下次启动不再强制进入设置向导"
+
 msgid "Set the router's wireless name and password. For more advanced settings, please go to the Network-Wireless page."
 msgstr "设置路由器的无线名称和密码。如需更多高级设置，请前往网络-无线页面。"
 

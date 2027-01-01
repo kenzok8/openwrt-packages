@@ -1,6 +1,6 @@
 #
 # Copyright (C) 2017-2019 Chen Minqiang <ptpt52@gmail.com>
-# Copyright 2022-2025 sirpdboy <herboy2008@gmail.com>
+# Copyright 2022-2026 sirpdboy <herboy2008@gmail.com>
 # This is free software, licensed under the GNU General Public License v3.
 # See /LICENSE for more information.
 #
@@ -11,8 +11,8 @@ LUCI_TITLE:=LuCI Support for wizard
 LUCI_DEPENDS:=
 LUCI_PKGARCH:=all
 PKG_NAME:=luci-app-netwizard
-PKG_VERSION:=2.1.5
-PKG_RELEASE:=20260312
+PKG_VERSION:=2.2.1
+PKG_RELEASE:=20261229
 
 PKG_LICENSE:=GPLv3
 PKG_LICENSE_FILES:=LICENSE
