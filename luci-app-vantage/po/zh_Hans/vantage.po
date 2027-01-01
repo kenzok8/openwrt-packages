@@ -447,6 +447,7 @@ msgid "%s of frames to the device fail; interference likely"
 msgstr "发往设备的帧失败率：%s，可能存在干扰"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "%s of new IPv4 connections"
 msgstr "%s 的新建 IPv4 连接"
 

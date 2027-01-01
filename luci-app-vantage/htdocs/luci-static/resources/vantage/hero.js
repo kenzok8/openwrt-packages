@@ -193,9 +193,8 @@ var METHODS = {
 			: ann.role === 'overflow' ? _('Overflow', 'vantage')
 			: ann.role === 'standby' ? _('Standby', 'vantage') : null;
 		var share = !ann ? null
-			: ann.share4 != null && ann.share6 != null
-				? (ann.share4 === ann.share6 ? pct(ann.share4) : _('%s IPv4').format(pct(ann.share4)))
-			: ann.share4 != null ? pct(ann.share4)
+			/* without a family only when both are known and equal */
+			: ann.share4 != null ? (ann.share4 === ann.share6 ? pct(ann.share4) : _('%s IPv4').format(pct(ann.share4)))
 			: ann.share6 != null ? _('%s IPv6').format(pct(ann.share6)) : null;
 		var line = [ role, share ].filter(Boolean).join(' · ');
 		if (ann && !line && ann.health) {
@@ -216,7 +215,7 @@ var METHODS = {
 		var full = ann.share4 != null && ann.share6 != null
 			? (ann.share4 === ann.share6 ? _('%s of new connections').format(pct(ann.share4))
 				: _('%s of new IPv4 connections · %s of new IPv6 connections').format(pct(ann.share4), pct(ann.share6)))
-			: ann.share4 != null ? _('%s of new connections').format(pct(ann.share4))
+			: ann.share4 != null ? _('%s of new IPv4 connections').format(pct(ann.share4))
 			: ann.share6 != null ? _('%s of new IPv6 connections').format(pct(ann.share6)) : null;
 		setTitle(slot.el, full ? _('%s, reported by %s').format(full, source) : _('Reported by %s').format(source));
 	},

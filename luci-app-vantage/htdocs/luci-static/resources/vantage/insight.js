@@ -41,6 +41,13 @@ return baseclass.extend({
 
 	/* ------------------------------------------------------------ health */
 
+	/* the sensor shown beside the CPU load: the hottest of the thermal
+	   zones and CPU chips, else the hottest there is (#409) */
+	cpuTemp: function(temps) {
+		var l = temps || [];
+		return l.filter(function(t) { return !t.other; })[0] || l[0] || null;
+	},
+
 	/* model + { cpu: { pct, cores } | null, uplinkRate: { rx, tx } | null,
 	   temps: model.temps() | null, crash: model.crash() | null }
 	   (model.wired: no Wi-Fi checks)
@@ -96,8 +103,7 @@ return baseclass.extend({
 		/* CPU */
 		var cpu = live.cpu && finite(live.cpu.pct) ? live.cpu.pct : null, cores = (live.cpu && live.cpu.cores && live.cpu.cores.length) || 1;
 		var load = (dev.load || [])[0];
-		/* the hottest sensor, when the device has any */
-		var hot = live.temps && live.temps[0] ? fmt.celsius(live.temps[0].celsius) : null;
+		var temp = this.cpuTemp(live.temps), hot = temp ? fmt.celsius(temp.celsius) : null;
 		if (cpu == null) out.push({ id: 'cpu', level: 'info', title: _('CPU', 'vantage'), value: fmt.DASH, reason: _('Measuring…'), detail: _('Measuring over the next poll'), page: PAGES.processes });
 		else out.push({ id: 'cpu', level: cpu >= 90 ? 'err' : cpu >= 70 ? 'warn' : 'ok', title: _('CPU', 'vantage'), value: fmt.pct(cpu),
 			reason: (cpu >= 70 ? _('Busy · load %s').format(fmt.load(load)) : fmt.N_(cores, 'Load %s · %d core', 'Load %s · %d cores').format(fmt.load(load), cores)) + (hot ? ' · ' + hot : ''),

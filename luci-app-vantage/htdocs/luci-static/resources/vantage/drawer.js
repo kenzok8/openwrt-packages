@@ -922,7 +922,7 @@ var METHODS = {
 		var shareVal = ann.share4 != null && ann.share6 != null
 			? (ann.share4 === ann.share6 ? _('%s of new connections').format(pct(ann.share4))
 				: [ _('%s of new IPv4 connections').format(pct(ann.share4)), E('small', {}, [ _('%s of new IPv6 connections').format(pct(ann.share6)) ]) ])
-			: ann.share4 != null ? _('%s of new connections').format(pct(ann.share4))
+			: ann.share4 != null ? _('%s of new IPv4 connections').format(pct(ann.share4))
 			: ann.share6 != null ? _('%s of new IPv6 connections').format(pct(ann.share6)) : null;
 		var source = _('%s (%s)').format(_(prov.title), prov.id);
 		return this.section(_('Load balancing'), [ E('dl', { 'class': 'vt-kvs' }, [
@@ -966,7 +966,7 @@ var METHODS = {
 					kv(_('Memory in use'), d.memory ? _('%s of %s').format(fmt.bytes(d.memory.used), fmt.bytes(d.memory.total)) : fmt.DASH)
 				]) ]),
 				/* every sensor, the hottest first: the System tile names
-				   that one and keeps the others in a tooltip */
+				   the CPU's and keeps the others in a tooltip */
 				temps.length ? this.section(_('Temperature'), [ E('dl', { 'class': 'vt-kvs' }, temps.map(function(t) {
 					return kv(t.name || _('Sensor'), fmt.celsius(t.celsius));
 				})) ], 'vt-dsec-temps') : ''

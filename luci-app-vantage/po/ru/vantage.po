@@ -485,6 +485,7 @@ msgid "%s of frames to the device fail; interference likely"
 msgstr "теряется %s кадров к устройству; вероятны помехи"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "%s of new IPv4 connections"
 msgstr "%s новых подключений IPv4"
 

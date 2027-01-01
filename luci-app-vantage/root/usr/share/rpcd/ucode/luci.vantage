@@ -14,8 +14,10 @@
 //              the kernel's wireless interfaces; nothing else of them).
 //              Read group luci-app-vantage.
 //   thermal    the temperature of each thermal zone in /sys/class/thermal
-//              (millidegrees Celsius) with its type; nothing else is read.
-//              Read group luci-app-vantage.
+//              and each non-duplicate hwmon temperature channel in
+//              /sys/class/hwmon (millidegrees Celsius) with its type or
+//              chip/label name; nothing else is read. Read group
+//              luci-app-vantage.
 //   crash      the last crashes the kernel kept in pstore
 //              (/sys/fs/pstore/dmesg-*, ramoops on most routers): of each
 //              record, its kind (panic, oops, bug, watchdog), the panic's
@@ -151,6 +153,7 @@ const CONFIG = 'vantage';
 // (And one of theirs that waits for libuci's lock meanwhile writes over
 // this one: that is libuci's, between any two commits.)
 const CONFIG_FILE = '/etc/config/vantage';
+const CONFIG_BYTES = 524288;      // read of it: twice what the names and marks take at their most
 // What libuci reads in that file's place for a config loaded by name,
 // while this one is there (its runtime overrides, where it has them):
 // the dashboard reads the names so, and would not see what is written
@@ -167,6 +170,7 @@ const ICONS = [ 'phone', 'laptop', 'tablet', 'desktop', 'tv', 'speaker', 'printe
 	'nas', 'vacuum', 'humidifier', 'printer3d', 'mediaserver', 'homeassistant', 'fridge', 'oven',
 	'netswitch', 'server', 'sbc', 'dish', 'cctv', 'doorbell', 'plug', 'thermostat', 'aircon', 'washer', 'solar', 'car', 'headphones', 'ereader' ];
 const THERMAL = '/sys/class/thermal';
+const HWMON = '/sys/class/hwmon';
 const MAX_ZONES = 16;
 const PSTORE = '/sys/fs/pstore';
 const PSTORE_MAX = 131072;        // bytes read of a record; its end says why it was written
@@ -224,8 +228,11 @@ const RE_ENCRYPTION = /^[A-Za-z0-9+\/_-]{1,40}/;
 const RE_NAME = /^[A-Za-z0-9_.-]{1,64}$/;          // radio sections, interfaces
 const RE_HT = /^HT(20|40|80|160)$/;                 // qcawificfg80211's htmode, whatever the standard
 const RE_ZONE = /^thermal_zone[0-9]{1,3}$/;
+const RE_HWMON = /^hwmon[0-9]{1,3}$/;
+const RE_TEMP_INPUT = /^temp([0-9]{1,2})_input$/;
 const RE_MILLIDEG = /^-?[0-9]{1,7}$/;
 const RE_ZONE_TYPE = /^[A-Za-z0-9_.-]{1,40}$/;
+const RE_HWMON_LABEL = /^[A-Za-z0-9 _.:\/-]{1,40}$/;
 const RE_RECORD = /^dmesg-[a-z0-9]{1,16}-[0-9]{1,3}$/;
 const RE_PANIC = /Kernel panic - not syncing: (.*)$/;
 const RE_PANIC_END = / \]---[ \t\r]*$/;
@@ -670,11 +677,11 @@ function write_names(once) {
 // s is the key's. -> { ok, op } or { ok: false, error }; null as
 // write_names takes it
 function store_name(kind, opt, key, same, name, icon, max) {
-	let text = readfile(CONFIG_FILE);
+	let text = readfile(CONFIG_FILE, CONFIG_BYTES + 1);
 	let uci = cursor();
 	let id = section_id(kind, key), mine = [], taken = false, total = 0;
 
-	if (!uci.load(CONFIG_FILE))
+	if (length(text) > CONFIG_BYTES || !uci.load(CONFIG_FILE))
 		return { ok: false, error: 'failed' };
 
 	uci.foreach(CONFIG, null, (s) => {
@@ -741,7 +748,7 @@ function store_name(kind, opt, key, same, name, icon, max) {
 
 	// written by someone else since it was read: their commit is not
 	// replaced with what was read before it
-	if (readfile(CONFIG_FILE) != text)
+	if (readfile(CONFIG_FILE, CONFIG_BYTES + 1) != text)
 		return null;
 
 	// the names as they were read, with this change, in a new file that
@@ -804,11 +811,11 @@ function set_port(args) {
 
 // The quiet section of a MAC, there or not; as store_name
 function store_quiet(mac, quiet) {
-	let text = readfile(CONFIG_FILE);
+	let text = readfile(CONFIG_FILE, CONFIG_BYTES + 1);
 	let uci = cursor();
 	let id = section_id('quiet', mac), mine = [], taken = false, total = 0;
 
-	if (!uci.load(CONFIG_FILE))
+	if (length(text) > CONFIG_BYTES || !uci.load(CONFIG_FILE))
 		return { ok: false, error: 'failed' };
 
 	uci.foreach(CONFIG, null, (s) => {
@@ -852,7 +859,7 @@ function store_quiet(mac, quiet) {
 	if (!ok)
 		return { ok: false, error: 'failed' };
 
-	if (readfile(CONFIG_FILE) != text)
+	if (readfile(CONFIG_FILE, CONFIG_BYTES + 1) != text)
 		return null;
 
 	if (!uci.commit(CONFIG))
@@ -875,12 +882,14 @@ function set_quiet(args) {
 
 /* ------------------------------------------------------------ thermal */
 
-// [ { zone, type, temp } ] in zone order, at most MAX_ZONES; a zone whose
-// temperature cannot be read (switched off, no sensor yet) is left out,
-// a type that is not a plain word is sent as ''
+// [ { zone, type, temp } ] in zone order, at most MAX_ZONES; thermal zones
+// first, then /sys/class/hwmon temp*_input channels whose chip name is not
+// already covered by a thermal zone (e.g. Wi-Fi drivers like ath10k / mt76
+// and x86/I2C sensors, #409). A sensor whose temperature cannot be read is
+// left out; a type or label that is not a plain name is sent as ''
 function thermal() {
 	let zones = filter(lsdir(THERMAL) ?? [], n => match(n, RE_ZONE));
-	let out = [];
+	let out = [], seen = {};
 
 	for (let n in sort(zones, (a, b) => int(substr(a, 12)) - int(substr(b, 12)))) {
 		if (length(out) >= MAX_ZONES)
@@ -891,9 +900,48 @@ function thermal() {
 		if (!match(temp, RE_MILLIDEG))
 			continue;
 
-		let kind = trim(readfile(THERMAL + '/' + n + '/type', 64) ?? '');
+		let raw = trim(readfile(THERMAL + '/' + n + '/type', 64) ?? '');
+		let kind = match(raw, RE_ZONE_TYPE) ? raw : '';
 
-		push(out, { zone: n, type: match(kind, RE_ZONE_TYPE) ? kind : '', temp: int(temp) });
+		if (kind)
+			seen[replace(lc(kind), RE_DASHES, '_')] = true;
+
+		push(out, { zone: n, type: kind, temp: int(temp) });
+	}
+
+	if (length(out) >= MAX_ZONES)
+		return out;
+
+	let hwmons = filter(lsdir(HWMON) ?? [], h => match(h, RE_HWMON));
+
+	for (let h in sort(hwmons, (a, b) => int(substr(a, 5)) - int(substr(b, 5)))) {
+		if (length(out) >= MAX_ZONES)
+			break;
+
+		let raw_chip = trim(readfile(HWMON + '/' + h + '/name', 64) ?? '');
+		let chip = match(raw_chip, RE_ZONE_TYPE) ? raw_chip : '';
+
+		if (chip && seen[replace(lc(chip), RE_DASHES, '_')])
+			continue;
+
+		let inputs = filter(lsdir(HWMON + '/' + h) ?? [], f => match(f, RE_TEMP_INPUT));
+
+		for (let f in sort(inputs, (a, b) => int(substr(a, 4, length(a) - 10)) - int(substr(b, 4, length(b) - 10)))) {
+			if (length(out) >= MAX_ZONES)
+				break;
+
+			let m = match(f, RE_TEMP_INPUT);
+			let temp = trim(readfile(HWMON + '/' + h + '/' + f, 16) ?? '');
+
+			if (!match(temp, RE_MILLIDEG))
+				continue;
+
+			let raw_label = trim(readfile(HWMON + '/' + h + '/temp' + m[1] + '_label', 64) ?? '');
+			let label = match(raw_label, RE_HWMON_LABEL) ? raw_label : '';
+			let kind = chip && label ? ((length(chip) + 1 + length(label) <= 40) ? chip + ' ' + label : label) : (label || chip);
+
+			push(out, { zone: h + '/temp' + m[1], type: kind, temp: int(temp) });
+		}
 	}
 
 	return out;

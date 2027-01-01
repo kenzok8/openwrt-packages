@@ -47,6 +47,11 @@ var AP_ERRORS = [ 'hostkey', 'denied', 'invalid', 'missing' ].concat(AP_OFFLINE)
 var AP_BANDS = [ '2g', '5g', '6g', '60g' ];
 /* an interface or port name, as the collector takes one (a netdev's) */
 var AP_IFNAME = /^[A-Za-z0-9_.-]{1,15}$/;
+/* hwmon chips that measure the processor (luci.vantage thermal) */
+var CPU_CHIP = /^(?:coretemp|k8temp|k10temp|zenpower|cpu)/i;
+/* lingering FDB hold past Linux's 300 s ageing, and rounding/RPC skew (#406) */
+var AP_FDB_HOLD_MS = 6 * 60 * 1000;
+var AP_FDB_SLACK_MS = 2000;
 
 /* per-device traffic (luci.vantage.traffic hosts): the plugin's own cap */
 var MAX_TRAFFIC_HOSTS = 512;
@@ -460,13 +465,16 @@ return baseclass.extend({
 
 	/* luci.vantage thermal zones [ { zone, type, temp } ] (temp in
 	   millidegrees) -> [ { name, celsius } ], the hottest first; an
-	   implausible reading is left out */
+	   implausible reading is left out. other: true marks a hwmon sensor
+	   that is not a CPU's, such as a Wi-Fi chip's or a disk's */
 	temps: function(zones) {
 		return arr(zones).map(function(z) {
 			var c = z && typeof z.temp === 'number' && isFinite(z.temp) ? z.temp / 1000 : NaN;
 			if (!(c >= -40 && c <= 150)) return null;
 			var name = typeof z.type === 'string' && z.type ? z.type : typeof z.zone === 'string' ? z.zone : '';
-			return { name: fmt.safeText(name, 32), celsius: c };
+			var out = { name: fmt.safeText(name, 32), celsius: c };
+			if (/^hwmon/.test(z.zone) && !CPU_CHIP.test(name)) out.other = true;
+			return out;
 		}).filter(Boolean).sort(function(a, b) { return b.celsius - a.celsius; });
 	},
 
@@ -2588,11 +2596,107 @@ return baseclass.extend({
 				(me.own || (me.own = { id: a.id, name: a.name, macs: [] })).macs.push(fmt.mac(m));
 			});
 		});
+		/* Lingering bridge FDB entries of stations recently seen on a paired
+		   access point (#406): when a Wi-Fi client leaves an AP, the router's
+		   bridge FDB can keep its MAC on the AP's wire until it ages out.
+		   Suppress that stale FDB entry on the same wire while:
+		   - the AP's fresh, complete report confirmed departure and no fresh
+		     Ethernet frame has been heard since (h.seen not refreshed after
+		     departure), OR
+		   - the AP report is stale, incomplete, or missing (which alone says
+		     nothing about whether the client left Wi-Fi).
+		   Never suppress unrelated wired devices, hosts reported as wired by
+		   an AP, hosts heard on a different wire, or hosts with fresh
+		   post-departure Ethernet activity. */
+		var apById = Object.create(null), apWiredMac = Object.create(null);
+		aps.forEach(function(a) {
+			apById[a.id] = a;
+			a.hosts.forEach(function(w) { if (behind(a, w.mac)) apWiredMac[w.mac] = true; });
+		});
+		var prevWifi = raw.apWifi && typeof raw.apWifi === 'object' ? raw.apWifi : null;
+		var samples = raw.apSamples && typeof raw.apSamples === 'object' ? raw.apSamples : null;
+		var pollAt = finite(raw.at) ? raw.at : null;
+		var collectorReplied = !!(raw.collector && typeof raw.collector === 'object' && Array.isArray(raw.collector.aps));
+		var wiredComplete = !(raw.wiredPartial || raw.fdbCrowded);
+		var staleAp = Object.create(null);
+		if (prevWifi) {
+			wired.forEach(function(h) {
+				if (remote[h.mac] || apOwn[h.mac] || !own(prevWifi, h.mac)) return;
+				var prev = prevWifi[h.mac];
+				if (!prev || typeof prev.ap !== 'string') return;
+				if (collectorReplied && !apById[prev.ap]) return;
+				if (heardAt[h.mac] == null || (prev.apMac && h.mac === prev.apMac)) return;
+				var a = apById[prev.ap] || null;
+				var wire = (a && portOf[a.id]) || prev.port;
+				if (!wire || !sameWire(h.port, wire) || apWiredMac[h.mac]) return;
+				var refAt = prev.departedAt != null ? prev.departedAt : prev.seenAt;
+				if (pollAt != null && refAt != null && (pollAt - refAt < 0 || pollAt - refAt > AP_FDB_HOLD_MS)) return;
+				var sample = samples && samples[prev.ap];
+				var freshComplete = !!(a && a.state === 'ok' && !a.incomplete);
+				var obsAfter = freshComplete && (!sample || prev.apAt == null || sample.time > prev.apAt);
+				var depAt = prev.departedAt != null ? prev.departedAt
+					: obsAfter ? (sample ? sample.time : (pollAt != null && a.age != null ? pollAt - a.age * 1000 : pollAt)) : null;
+				if (depAt != null || obsAfter) {
+					if (!finite(h.seen) || h.seen < 0) return;
+					if (pollAt != null && depAt != null && pollAt - h.seen * 1000 > depAt + AP_FDB_SLACK_MS) return;
+					if (prev.departedAt != null && finite(prev.fdbSeen) && h.seen + 1 < prev.fdbSeen) return;
+					if ((pollAt == null || depAt == null) && a && a.age != null && h.seen + 2 < a.age) return;
+				}
+				staleAp[h.mac] = { mac: (a && a.mac) || prev.apMac || '', port: wire, departedAt: depAt };
+			});
+		}
+		var nextApWifi = Object.create(null), nextApCount = 0;
+		if (prevWifi) {
+			Object.keys(prevWifi).forEach(function(mac) {
+				if (nextApCount >= MAX_REMOTE_STATIONS || remote[mac] || apOwn[mac] || staMacs[mac]) return;
+				var prev = prevWifi[mac];
+				if (!prev || typeof prev.ap !== 'string') return;
+				if (collectorReplied && !apById[prev.ap]) return;
+				var stEntry = staleAp[mac];
+				if (stEntry) {
+					nextApWifi[mac] = {
+						ap: prev.ap,
+						apMac: stEntry.mac || prev.apMac || '',
+						port: stEntry.port || prev.port,
+						apAt: prev.apAt != null ? prev.apAt : null,
+						seenAt: prev.seenAt != null ? prev.seenAt : pollAt,
+						departedAt: stEntry.departedAt != null ? stEntry.departedAt : null,
+						fdbSeen: finite(localHost[mac] && localHost[mac].seen) ? localHost[mac].seen : prev.fdbSeen
+					};
+					nextApCount++;
+					return;
+				}
+				if (!wiredComplete && !localHost[mac]) {
+					var ref = prev.departedAt != null ? prev.departedAt : prev.seenAt;
+					if (pollAt == null || ref == null || (pollAt - ref >= 0 && pollAt - ref <= AP_FDB_HOLD_MS)) {
+						nextApWifi[mac] = prev;
+						nextApCount++;
+					}
+				}
+			});
+		}
+		remoteMacs.forEach(function(mac) {
+			var a = remote[mac].a;
+			if (!portOf[a.id]) return;
+			if (!own(nextApWifi, mac) && nextApCount >= MAX_REMOTE_STATIONS) return;
+			var sample = samples && samples[a.id];
+			var apAt = sample ? sample.time : (pollAt != null && a.age != null ? pollAt - a.age * 1000 : null);
+			if (!own(nextApWifi, mac)) nextApCount++;
+			nextApWifi[mac] = {
+				ap: a.id,
+				apMac: a.mac || '',
+				port: localHost[mac] ? localHost[mac].port : portOf[a.id],
+				apAt: apAt,
+				seenAt: pollAt,
+				departedAt: null,
+				fdbSeen: finite(localHost[mac] && localHost[mac].seen) ? localHost[mac].seen : null
+			};
+		});
 		/* away: by port, the MAC of the access point whose stations and
 		   addresses were heard there, '' for those of more than one */
 		var heard = wired.length, away = Object.create(null);
 		wired = wired.filter(function(h) {
-			var a = remote[h.mac] ? remote[h.mac].a : apOwn[h.mac];
+			var a = remote[h.mac] ? remote[h.mac].a : apOwn[h.mac] || staleAp[h.mac];
 			if (a) away[h.port] = h.port in away && away[h.port] !== a.mac ? '' : a.mac || '';
 			return !a;
 		});
@@ -2825,6 +2929,7 @@ return baseclass.extend({
 			accessPoints: aps,
 			apMoves: apMoves,
 			apHosts: apHosts,
+			apWifi: nextApWifi,
 			/* known proxy suites from luci.vantage proxies (#7) */
 			proxies: this.proxies(raw.proxies)
 		};

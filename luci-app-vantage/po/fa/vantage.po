@@ -466,6 +466,7 @@ msgid "%s of frames to the device fail; interference likely"
 msgstr "%s از قاب‌های به‌سوی دستگاه ناکام می‌شوند؛ احتمالاً تداخل"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "%s of new IPv4 connections"
 msgstr "%s از اتصال‌های جدید IPv4"
 

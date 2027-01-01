@@ -276,10 +276,14 @@ function read_port(name) {
 // integer from 0 to 63
 function switch_ports() {
 	let text = readfile(BOARD, BOARD_MAX), found = [], more = false;
-	// json() throws on what it cannot read and nothing here catches: only
-	// a file read whole that is an object by its ends reaches it
+	// only a file read whole that is an object by its ends; json() throws
+	// where it is none inside, and the switch is not read then
 	let whole = type(text) == 'string' && length(text) < BOARD_MAX && substr(ltrim(text), 0, 1) == '{' && substr(rtrim(text), -1) == '}';
-	let board = whole ? json(text) : null;
+	let board = null;
+
+	try { board = whole ? json(text) : null; }
+	catch (e) { board = null; }
+
 	let sws = (type(board?.switch) == 'object') ? board.switch : {};
 
 	for (let sw in sort(keys(sws))) {

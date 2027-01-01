@@ -485,6 +485,7 @@ msgid "%s of frames to the device fail; interference likely"
 msgstr "Ramki do urządzenia ulegające awarii: %s, prawdopodobne zakłócenia"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "%s of new IPv4 connections"
 msgstr "%s nowych połączeń IPv4"
 
