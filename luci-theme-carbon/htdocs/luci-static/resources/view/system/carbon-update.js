@@ -31,22 +31,89 @@ const LOGO_UPLOAD = '/tmp/carbon-logo.upload';
 const LOGO_MAX = 262144;
 /* fixed path: this page also works while another theme is active */
 const LOGO_DEFAULT = '/luci-static/carbon/logo.svg';
+const STANDALONE_CSS = '/luci-static/carbon/update-page.css';
+const I18N_BASE = '/luci-static/carbon/i18n/';
+const I18N_CODES = { 'de': 1, 'es': 1, 'fr': 1, 'it': 1, 'ja': 1, 'ko': 1, 'pt-br': 1, 'ru': 1, 'tr': 1, 'vi': 1, 'zh-cn': 1, 'zh-tw': 1 };
+const I18N_ALIAS = { 'zh': 'zh-cn', 'zh-hans': 'zh-cn', 'zh-sg': 'zh-cn', 'zh-hant': 'zh-tw', 'zh-hk': 'zh-tw', 'zh-mo': 'zh-tw', 'pt': 'pt-br' };
 const LOGO_TYPES = /^image\/(png|jpeg|gif|webp|svg\+xml)$/;
 const LOGO_NAMES = /\.(png|jpe?g|gif|webp|svg)$/i;
 const MIRROR_RE = /^https:\/\/[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?(\/[A-Za-z0-9._~%+-]+)*\/?$/;
 
-/* Theme strings: Carbon's bundled catalogue when the theme is active, otherwise
-   LuCI's (luci-i18n-carbon-* packages built from po/). */
+const isCarbonActive = () => !!(window.Carbon && typeof window.Carbon.t === 'function');
+
+/* Theme strings: Carbon's bundled catalogue (preloaded by Carbon's header or
+   loaded on demand below under other themes), falling back to LuCI's _(). */
 const N_ = s => s;
 const tr = (s, ...args) => {
-	if (window.Carbon && typeof window.Carbon.t === 'function')
+	if (isCarbonActive())
 		return window.Carbon.t(s, ...args);
-	const out = String(_(s));
+	const dict = window.Carbon && window.Carbon.I18N;
+	const raw = (dict && Object.prototype.hasOwnProperty.call(dict, s) && dict[s]) || _(s);
+	const out = String(raw);
 	if (!args.length) return out;
 	if (typeof out.format === 'function') return out.format(...args);
 	let i = 0;
 	return out.replace(/%[sd]/g, (m) => (i < args.length ? String(args[i++]) : m));
 };
+
+function resolveI18nCode() {
+	let raw = (typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('lang')) || '';
+	if (!raw && typeof L !== 'undefined' && L && L.env && L.env.lang && L.env.lang !== 'auto')
+		raw = L.env.lang;
+	if (!raw && typeof document !== 'undefined' && document.body && typeof document.body.className === 'string') {
+		const m = document.body.className.match(/\blang_([A-Za-z0-9_-]+)/);
+		if (m) raw = m[1];
+	}
+	const norm = String(raw || 'en').trim().toLowerCase().replace(/_/g, '-');
+	const base = norm.split('-')[0];
+	for (const candidate of [I18N_ALIAS[norm] || norm, I18N_ALIAS[base] || base]) {
+		if (I18N_CODES[candidate]) return candidate;
+	}
+	return null;
+}
+
+function loadHeadAsset(id, tag, attr, url) {
+	if (document.getElementById(id)) return Promise.resolve();
+	return new Promise((resolve) => {
+		const el = document.createElement(tag);
+		let done = false;
+		const finish = () => { if (!done) { done = true; resolve(); } };
+		const timer = setTimeout(finish, 1500);
+		el.id = id;
+		if (tag === 'link') el.rel = 'stylesheet';
+		el.onload = el.onerror = () => { clearTimeout(timer); finish(); };
+		el[attr] = url;
+		document.head.appendChild(el);
+	});
+}
+
+function ensureHostAssets(version) {
+	if (isCarbonActive() || typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function')
+		return Promise.resolve();
+	const qs = version && /^[0-9A-Za-z._-]{1,40}$/.test(String(version)) ? '?v=' + encodeURIComponent(version) : '';
+	const tasks = [loadHeadAsset('carbon-update-css', 'link', 'href', STANDALONE_CSS + qs)];
+	const i18nCode = !(window.Carbon && window.Carbon.I18N) ? resolveI18nCode() : null;
+	if (i18nCode)
+		tasks.push(loadHeadAsset('carbon-update-i18n', 'script', 'src', I18N_BASE + i18nCode + '.js' + qs));
+	return Promise.all(tasks);
+}
+
+function detectHostDark() {
+	if (isCarbonActive() || typeof document === 'undefined' || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function')
+		return false;
+	if (document.documentElement && document.documentElement.hasAttribute('data-darkmode'))
+		return false;
+	for (const el of [document.body, document.documentElement]) {
+		if (!el) continue;
+		const bg = String(window.getComputedStyle(el).backgroundColor || '');
+		const m = bg.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)/i);
+		if (!m) continue;
+		if (m[4] != null && Number(m[4]) <= 0.1) continue;
+		const lum = (0.2126 * Number(m[1]) + 0.7152 * Number(m[2]) + 0.0722 * Number(m[3])) / 255;
+		return lum < 0.35;
+	}
+	return false;
+}
 /* backend error codes → messages */
 const errors = {
 	/* updates */
@@ -127,7 +194,7 @@ const external = (href, text) => E('a', { 'href': href, 'target': '_blank', 'rel
 /* ---- custom logo: preview, upload (cgi-upload → rpcd validation), restore default ---- */
 function logoSection(data) {
 	let logoUrl = data.logo || '';
-	const preview = E('img', { 'class': 'cb-logo-preview', 'alt': tr('Current logo') });
+	const preview = E('img', { 'class': 'cb-logo-preview', 'width': '44', 'height': '44', 'alt': tr('Current logo') });
 	const state = note();
 	const input = E('input', {
 		'type': 'file', 'id': 'carbon-logo-file', 'hidden': true,
@@ -149,15 +216,17 @@ function logoSection(data) {
 		preview.src = src;
 		uploadButton.disabled = !writable();
 		resetButton.disabled = !logoUrl || !writable();
-		/* the rest of the page follows without a reload */
+		/* the rest of the page follows without a reload when Carbon is active */
 		document.querySelectorAll('.cb-brand-logo, .cb-hero-icon img').forEach((img) => {
 			img.src = src;
 			if (logoUrl) img.setAttribute('data-custom', ''); else img.removeAttribute('data-custom');
 		});
-		document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((link) => {
-			link.href = src;
-			if (logoUrl) link.removeAttribute('type');
-		});
+		if (isCarbonActive()) {
+			document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((link) => {
+				link.href = src;
+				if (logoUrl) link.removeAttribute('type');
+			});
+		}
 	};
 	async function upload(file) {
 		const form = new FormData();
@@ -625,17 +694,20 @@ return view.extend({
 			ui.menu.load().catch(() => null),
 			listDeviceNames().catch(() => null)
 		]).then(([data, tree, namesRes]) =>
-			Object.assign({}, data, {
-				home_info: home.inspect(tree),
-				device_names: namesRes && typeof namesRes.devices === 'object' ? namesRes.devices : null
-			}));
+			ensureHostAssets(data && data.current).then(() =>
+				Object.assign({}, data, {
+					home_info: home.inspect(tree),
+					device_names: namesRes && typeof namesRes.devices === 'object' ? namesRes.devices : null
+				})));
 	},
 	render(data) {
 		const updates = updateSections(data);
 		this.pollStatus = updates.sync;
 		poll.add(updates.sync, 2);
 		const customHome = data.home_info?.hasOverview && data.home_info.path && data.home_info.path !== 'admin/status/overview';
-		return E('div', { 'class': 'cbi-map cb-update' }, [
+		const attrs = { 'class': 'cbi-map cb-update' };
+		if (detectHostDark()) attrs['data-dark'] = 'true';
+		return E('div', attrs, [
 			E('h2', {}, tr('Carbon Theme Settings')),
 			group(tr('Appearance'), [...(customHome ? [homeSection(data)] : []), logoSection(data), widthSection(data)]),
 			group(tr('Customize'), [dashboardSection(data), simpleMenuSection(data), deviceNamesSection(data)]),
