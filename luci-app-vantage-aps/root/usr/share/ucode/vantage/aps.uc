@@ -924,6 +924,7 @@ function view(r, prev, dt) {
 
 const MAX_MOVES = 64;
 const MOVE_WINDOW_S = 1800;       // 30 minutes
+const MOVE_AWAY_S = 300;          // unlisted for longer than this is a new join, not a move
 const MAX_TRACKED = 1024;         // stations kept across all paired APs
 const MOVE_TOL_S = 3;             // seconds of tolerance between two APs' connected timers
 
@@ -1061,6 +1062,16 @@ function move_report(trk, ap_id, r, prev, at) {
 			p.ambig = null;
 			continue;
 		}
+
+		// Dated from the association itself where known: this AP's report may
+		// come late for a client that was on it all along.
+		if ((began ?? at) - p.seen > MOVE_AWAY_S) {
+			move_put(trk, m, { ap: ap_id, seen: at, began, absent: false, paused: false, ambig: null });
+			continue;
+		}
+
+		// Any AP listing the client means it is not away.
+		p.seen = at;
 
 		if (p.began != null && began != null) {
 			let diff = began - p.began;

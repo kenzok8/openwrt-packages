@@ -7,7 +7,9 @@
 # its key and paired list in /etc/vantage, and, on an access point, a
 # router's key in /etc/dropbear/authorized_keys, limited to a read-only
 # report command (own ACL groups: luci-app-vantage-aps to pair,
-# luci-app-vantage-aps-view to see the access points).
+# luci-app-vantage-aps-view to see the access points). In RAM: the
+# collector's /var/run/vantage-collector and the report's empty lock in
+# /var/run/vantage-report.
 #
 # This is free software, licensed under the GNU General Public License,
 # version 3 or (at your option) any later version.
@@ -16,7 +18,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-vantage-aps
-PKG_VERSION:=1.5.2
+PKG_VERSION:=1.5.3
 PKG_RELEASE:=1
 PKG_LICENSE:=GPL-3.0-or-later
 
@@ -42,6 +44,21 @@ LUCI_URL:=https://github.com/anothaDev/luci-theme-vantage
 LUCI_MINIFY_CSS:=0
 
 PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
+
+# The package's default scripts stop the collector before it goes, which
+# clears its run directory; the report's lock lies in another, in RAM too.
+# The key and the paired list in /etc/vantage stay (docs/INSTALL.md says
+# how to remove them). rpcd keeps the pairing plugin until it starts again:
+# a hangup makes it, as luci.mk's postinst does on an install. None of
+# this on an upgrade (opkg: "postrm upgrade"; apk runs none).
+define Package/luci-app-vantage-aps/postrm
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] || [ "$${1:-}" = upgrade ] || [ "$${PKG_UPGRADE:-}" = 1 ] || {
+	rm -rf /var/run/vantage-report
+	killall -HUP rpcd 2>/dev/null
+}
+exit 0
+endef
 
 include $(TOPDIR)/feeds/luci/luci.mk
 

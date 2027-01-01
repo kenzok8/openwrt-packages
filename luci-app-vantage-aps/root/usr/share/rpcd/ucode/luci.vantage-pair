@@ -60,7 +60,7 @@
 
 'use strict';
 
-import { access, chmod, lstat, mkdir, readfile, rename, stat, writefile } from 'fs';
+import { access, lstat, mkdir, open, readfile, rename, stat, unlink } from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
 import * as vaps from 'vantage.aps';
@@ -102,12 +102,24 @@ function public_key(file) {
 	return vaps.key(b64enc(BLOB_HEAD + substr(b, 51, 32)));
 }
 
-// A file replaced whole: written beside it, checked to be all there (a
-// full flash leaves it short or empty, and writefile does not say so),
-// made private, then moved in place. The file it replaces stays as it
-// was unless every step held.
+// A file replaced whole: written beside it, private from the start,
+// checked to be all there (a full flash leaves it short or empty, and
+// close does not say so), then moved in place. Unless every step held the
+// file it replaces stays as it was, and nothing stays beside it.
 function put(tmp, file, text) {
-	return writefile(tmp, text) != null && stat(tmp)?.size === length(text) && chmod(tmp, 0600) && rename(tmp, file) === true;
+	unlink(tmp);
+
+	let f = open(tmp, 'wxe', 0600);
+
+	f?.write(text);
+	f?.close();
+
+	if (f && lstat(tmp)?.size === length(text) && rename(tmp, file) === true)
+		return true;
+
+	unlink(tmp);
+
+	return false;
 }
 
 function hostname(fallback) {
@@ -160,6 +172,11 @@ function new_id() {
 function router_code() {
 	if (!access(DBCLIENT, 'x'))
 		return { error: 'no-dbclient' };
+
+	// empty, as a full flash or a power cut leaves one: no key, and
+	// dropbearkey writes over no file that is there
+	if (lstat(KEY)?.size === 0)
+		unlink(KEY);
 
 	if (!stat(KEY)) {
 		mkdir(DIR, 0700);

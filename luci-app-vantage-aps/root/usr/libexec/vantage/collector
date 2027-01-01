@@ -62,6 +62,7 @@ const REPORT = '/usr/libexec/vantage/report';
 const FETCH_S = 10;
 const VIEW_S = 60;
 const TIMEOUT_S = 15;
+const KILL_MS = 2000;            // what a dbclient that is asked for its end gets
 const OFFLINE_S = 60;
 const TICK_MS = 2000;
 const BATCH = 5;                 // spread large sites across the 10 s cycle
@@ -310,14 +311,21 @@ function fetch(a, batch) {
 	}
 
 	s.timer = uloop.timer(TIMEOUT_S * 1000, () => {
+		// asked, then made: while one stays, its access point is not
+		// read again
+		if (s.busy) {
+			system([ KILL, s.timedout ? '-9' : '-15', '' + p.pid() ]);
+
+			if (!s.timedout) {
+				s.timedout = true;
+				s.timer.set(KILL_MS);
+				return;
+			}
+		}
+
 		// the event loop keeps a timer until it is cancelled, fired or not
 		s.timer.cancel();
 		s.timer = null;
-
-		if (s.busy) {
-			s.timedout = true;
-			system([ KILL, '' + p.pid() ]);
-		}
 	});
 }
 
@@ -383,6 +391,13 @@ function snapshot() {
 }
 
 mkdir(RUN, 0700);
+
+// what dbclient trusts and prints lies there: root's alone, or no fetch
+let run = lstat(RUN);
+
+if (run?.type != 'directory' || run.uid !== 0 || (run.mode & 0077))
+	exit(1);
+
 load();
 uloop.init();
 
