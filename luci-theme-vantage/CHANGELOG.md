@@ -7,6 +7,45 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## 1.5.3 - 2027-01-01
+
+Mostly security and robustness fixes, from two reviews of all packages.
+If you use the in-LuCI updater, please update. No permission changes.
+
+- **Updater** (`luci-app-vantage-updater`, #420).
+  - Security: up to 1.5.2, the cleanup after an upgrade could be used by
+    another local account or service on the router to make root delete
+    other files. It now removes only LuCI's index cache files.
+  - A package manager that hangs is stopped together with everything it
+    started, after 5 minutes for a check and 15 for an upgrade, and the
+    next check can start right away.
+  - The log stays within a fixed size, and the page shows its end, where
+    an error is. An answer that was cut short counts as a failed check.
+  - An upgrade is only offered when the package database was read in
+    full. One that ended without a saved result says so and asks you to
+    check again.
+- **Access points** (`luci-app-vantage-aps`).
+  - A client that no paired access point has seen for more than five
+    minutes now counts as a new join, not as a move (#310, #415). Thanks
+    to Vikk20.
+  - Files written while pairing are readable by root alone from the
+    start, and pairing works again after an interrupted first attempt
+    left an empty key file (#420).
+  - Removing the package also clears its lock directory and reloads rpcd
+    (#420).
+- **Temperatures from more sensors** (#409, #412, #422). The dashboard
+  now also reads the sensors a router lists under `/sys/class/hwmon`,
+  such as those of Wi-Fi chips or an x86 CPU. The temperature beside the
+  CPU load is still the CPU's where the router has a sensor for it.
+  Thanks to HyperdrivzZ and Vikk20.
+- **Steady Wired count** (#406, #410). A Wi-Fi client that leaves a paired
+  access point no longer shows up as a wired device for a few minutes.
+- **Uplink providers (experimental)** (#312, #414). A provider that sends
+  only its IPv4 share is now shown as IPv4, not as the share of all
+  connections. Thanks to Vikk20.
+- **Advanced Reboot icon** (#407, #408). The page has its own icon in
+  the sidebar and in Pinned. Thanks to ok8688 and AndrewDisco.
+
 ## 1.5.2 - 2026-12-30
 
 - **Uplink load-balancer providers (experimental)** (#312, #393).

@@ -55,7 +55,7 @@
 	const auth_failed = auth_plugin && length(filter(auth_fields ?? [], field => length(http.formvalue(field.name) ?? '')));
 -%}
 <!DOCTYPE html>
-<html lang="{{ entityencode(dispatcher.lang ?? 'en', true) }}" data-darkmode="true" data-vt-look-theme="{{ look_theme }}" data-vt-look-login="{{ look_login }}" data-vt-look-power="{{ look_power }}" data-vt-look-unfocused="{{ look_unfocused }}" data-vt-look-text="{{ look_text }}" data-vt-look-palette="{{ look_palette }}" data-vt-look-colors="{{ look_colors }}">
+<html lang="{{ entityencode(dispatcher.lang ?? 'en', true) }}" data-darkmode="true" data-vt-look-theme="{{ entityencode(look_theme, true) }}" data-vt-look-login="{{ entityencode(look_login, true) }}" data-vt-look-power="{{ entityencode(look_power, true) }}" data-vt-look-unfocused="{{ entityencode(look_unfocused, true) }}" data-vt-look-text="{{ entityencode(look_text, true) }}" data-vt-look-palette="{{ entityencode(look_palette, true) }}" data-vt-look-colors="{{ entityencode(look_colors, true) }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

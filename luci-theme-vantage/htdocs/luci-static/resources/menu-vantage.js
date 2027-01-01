@@ -72,7 +72,7 @@ const MOTION_EVENT = 'vantage:tick';
    key, also what the dashboard reads under another theme) counts until
    the router has one. */
 /* this package's version, as its Makefile has it (tests/version.test.js) */
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 /* Check for updates (Appearance): when asked, and never on its own unless
    the daily check below is on, the browser reads the project's 24.10
    package list on GitHub Pages (the same release as 25.12's), without
@@ -1403,6 +1403,7 @@ return baseclass.extend({
 			overview: 'dashboard', processes: 'system', logs: 'log', syslog: 'log', dmesg: 'log',
 			realtime: 'statistics', channel_analysis: 'wireless', system: 'tune', admin: 'vpn', startup: 'shell',
 			crontab: 'calendar', leds: 'bulb', flash: 'backup', reboot: 'reboot',
+			advanced_reboot: 'reboot', 'advanced-reboot': 'reboot',
 			'package-manager': 'pkg', opkg: 'pkg', plugins: 'pkg', docker: 'pkg', dockerman: 'pkg',
 			mounts: 'storage', samba4: 'storage', ksmbd: 'storage', 'hd-idle': 'storage', cifsd: 'storage',
 			diskman: 'storage', aria2: 'storage', transmission: 'storage', qbittorrent: 'storage',
