@@ -1871,6 +1871,18 @@ return baseclass.extend({
 			radios.push(radio);
 		});
 
+		/* An MLO network is one interface that netifd lists under each of
+		   its radios (#425): an entry per radio, with the same id. Its
+		   stations are read once (ssidIfs), and nothing says which of the
+		   radios they use */
+		var ssidIfs = [], radiosOf = Object.create(null);
+		ssids.forEach(function(ss) {
+			if (!ss.ifname) return;
+			if (!radiosOf[ss.ifname]) { radiosOf[ss.ifname] = []; ssidIfs.push(ss); }
+			if (radiosOf[ss.ifname].indexOf(ss.radio) < 0) radiosOf[ss.ifname].push(ss.radio);
+		});
+		ssids.forEach(function(ss) { ss.mlo = !!ss.ifname && radiosOf[ss.ifname].length > 1; });
+
 		var kernel = Array.isArray(raw.routes) ? raw.routes : null;
 		var uplink = this.resolveUplink(raw.ifaces, devs, wlNames, null, kernel);
 		var subnets = uplink ? uplink.ipv4 : [];
@@ -1935,8 +1947,8 @@ return baseclass.extend({
 
 		/* mDNS names only where they are unambiguous across all stations */
 		var everyone = [], apSta = Object.create(null);
-		ssids.forEach(function(ss) {
-			if (ss.ifname) stationsOf(ss).forEach(function(e) {
+		ssidIfs.forEach(function(ss) {
+			stationsOf(ss).forEach(function(e) {
 				var s = e.s, mac = s && names.normMac(s.mac);
 				if (!mac) return;
 				everyone.push({ mac: mac, ips: self.hintAddrs(hintOf(mac), staSubnets(ss, e.via)) });
@@ -2333,8 +2345,7 @@ return baseclass.extend({
 		});
 		var mdns = names.mdnsForStations(raw.mdns, everyone);
 
-		ssids.forEach(function(ss) {
-			if (!ss.ifname) return;
+		ssidIfs.forEach(function(ss) {
 			var hc = obj(obj(hapd[ss.ifname]).clients);
 			var hmap = Object.create(null);
 			Object.keys(hc).forEach(function(k) { var m = names.normMac(k); if (m) hmap[m] = obj(hc[k]); });
@@ -2351,7 +2362,7 @@ return baseclass.extend({
 					hint: hint, wps: names.wpsName(h.signature),
 					vendor: typeof raw.vendor === 'function' ? raw.vendor(names.ouiKey(mac)) : null
 				});
-				var radio = radios.filter(function(r) { return r.id === ss.radio; })[0];
+				var radio = ss.mlo ? null : radios.filter(function(r) { return r.id === ss.radio; })[0], band = ss.mlo ? null : ss.band;
 				var ssNet = !e.via && typeof ss.networks[0] === 'string' && ss.networks[0] ? fmt.safeText(ss.networks[0], 32) : null;
 				var c = {
 					mac: mac,
@@ -2382,14 +2393,16 @@ return baseclass.extend({
 					peer: ss.mode === 'mesh',
 					ssid: ss.ssid,
 					ssidId: ss.id,
-					radio: ss.radio,
-					band: ss.band,
-					bandLabel: wifi.bandLabel(ss.band),
+					/* on an MLO network no single one: radios has them all */
+					radio: ss.mlo ? null : ss.radio,
+					radios: ss.mlo ? radiosOf[ss.ifname] : null,
+					band: band,
+					bandLabel: wifi.bandLabel(band),
 					signal: finite(s.signal) && s.signal < 0 ? s.signal : null,
 					signalAvg: finite(s.signal_avg) && s.signal_avg < 0 ? s.signal_avg : null,
 					noise: wifi.noise(s.noise),
 					std: std,
-					gen: wifi.genName(std, ss.band),
+					gen: wifi.genName(std, band),
 					rx: wifi.phy(rx),
 					tx: wifi.phy(tx),
 					/* whose byte counters: 'driver' where the view put
@@ -2415,6 +2428,7 @@ return baseclass.extend({
 				ss.clients++;
 				clients.push(c);
 			});
+			if (ss.mlo) ssids.forEach(function(s) { if (s.ifname === ss.ifname) s.clients = ss.clients; });
 		});
 
 		/* A host alone on its port has the port's link and traffic to
@@ -2957,7 +2971,8 @@ return baseclass.extend({
 	/* SSIDs with the same name and security across radios -> one entry
 	   { key, ssid, security, bands: [..], ids: [..], clients }. The same
 	   security is the same protocol at the same rating: WPA2 that lets
-	   TKIP in is not shown as the WPA2 beside it that does not */
+	   TKIP in is not shown as the WPA2 beside it that does not. An MLO
+	   network's interface, listed once per radio, counts once */
 	groupSsids: function(ssids) {
 		var out = [], idx = Object.create(null);
 		arr(ssids).forEach(function(s) {
@@ -2966,8 +2981,7 @@ return baseclass.extend({
 			var g = idx[k];
 			if (s.band && g.bands.indexOf(s.band) < 0) g.bands.push(s.band);
 			if (g.radios.indexOf(s.radio) < 0) g.radios.push(s.radio);
-			g.ids.push(s.id);
-			g.clients += s.clients;
+			if (g.ids.indexOf(s.id) < 0) { g.ids.push(s.id); g.clients += s.clients; }
 			g.up = g.up || s.up;
 		});
 		return out;

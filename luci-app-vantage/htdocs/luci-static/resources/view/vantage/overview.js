@@ -1983,8 +1983,13 @@ return view.extend(Object.assign({
 			});
 			return ok ? { rx: rx, tx: tx } : null;
 		}
+		/* an MLO network's traffic can't be split between its radios: in
+		   the network's rate only (#425) */
+		var mlo = Object.create(null);
+		m.ssids.forEach(function(s) { if (s.mlo) mlo[s.id] = true; });
+		function ofRadio(id) { return !mlo[id]; }
 		st.radioRates = Object.create(null);
-		m.radios.forEach(function(r) { var v = sum(r.ifnames, r.ssids); if (v) st.radioRates[r.id] = v; });
+		m.radios.forEach(function(r) { var v = sum(r.ifnames.filter(ofRadio), r.ssids.filter(ofRadio)); if (v) st.radioRates[r.id] = v; });
 		st.ssidRates = Object.create(null);
 		m.ssids.forEach(function(s) { var v = s.ifname ? sum([ s.ifname ], [ s.id ]) : null; if (v) st.ssidRates[s.id] = v; });
 		/* the uplink: the fast lane's own while it samples this uplink's
@@ -2121,8 +2126,9 @@ return view.extend(Object.assign({
 		Object.keys(st.clientHist).forEach(function(mac) {
 			if (!keep(mac)) delete st.clientHist[mac];
 		});
-		Object.keys(st.bestStd).forEach(function(mac) {
-			if (!keep(mac)) delete st.bestStd[mac];
+		/* by MAC and band (stickyGen) */
+		Object.keys(st.bestStd).forEach(function(key) {
+			if (!keep(key.split(' ')[0])) delete st.bestStd[key];
 		});
 		if (partial && !st.presence) return;
 		this.storeDirty = true;
@@ -2306,15 +2312,23 @@ return view.extend(Object.assign({
 		if (this.editing) this.paintUplinkPick();
 	},
 
-	/* The generation shown is the best standard a station used this
-	   session: single frames (management, retries) go out at legacy
-	   rates and would make the badge flicker. */
+	/* The generation shown is the best standard a station used on its
+	   band this session: single frames (management, retries) go out at
+	   legacy rates and would make the badge flicker. Per band, as a
+	   Wi-Fi 5 device is a Wi-Fi 4 one on 2.4 GHz. The model marks an
+	   older device from this poll's frames, so the mark goes with them. */
 	stickyGen: function(m) {
 		var best = this.st.bestStd, order = [ 'legacy', 'HT', 'VHT', 'HE', 'EHT' ];
 		m.clients.forEach(function(c) {
-			var cur = order.indexOf(c.std), prev = order.indexOf(best[c.mac]);
-			if (prev > cur) { c.std = best[c.mac]; c.gen = wifi.genName(c.std, c.band); }
-			else if (cur >= 0) best[c.mac] = c.std;
+			var key = c.mac + ' ' + c.band, cur = order.indexOf(c.std), prev = order.indexOf(best[key]);
+			if (prev > cur) {
+				c.std = best[key]; c.gen = wifi.genName(c.std, c.band);
+				if (c.legacyOnRadio && wifi.genRank(c.gen) > 4) {
+					c.legacyOnRadio = false;
+					m.radios.forEach(function(r) { if (!c.ap && r.id === c.radio) r.legacy--; });
+				}
+			}
+			else if (cur >= 0) best[key] = c.std;
 		});
 	},
 
@@ -4320,7 +4334,9 @@ return view.extend(Object.assign({
 			n.clients += clients;
 		}
 		if (this.el.clients.getClientRects().length) {
-			m.ssids.forEach(function(s) { net(s.ssid, s.band, s.clients, s.mode); });
+			/* an MLO network's entries share one interface's clients */
+			var counted = Object.create(null);
+			m.ssids.forEach(function(s) { net(s.ssid, s.band, s.mlo && counted[s.id] ? 0 : s.clients, s.mode); counted[s.id] = true; });
 			this.aps().forEach(function(a) { a.nodes.forEach(function(n) { net(n.ssid, n.band, n.clients); }); });
 		}
 		give('ssid', nets.map(function(n) {

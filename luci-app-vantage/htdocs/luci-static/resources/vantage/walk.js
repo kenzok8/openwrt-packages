@@ -213,9 +213,10 @@ function localCands(mac, m, assoc, at) {
 		if (!net || !Array.isArray(assoc[ifn])) return;
 		assoc[ifn].forEach(function(s) {
 			if (!s || names.normMac(s.mac) !== mac) return;
-			var radio = m.radios.filter(function(r) { return r.id === net.radio; })[0];
+			/* an MLO network's client is on no one radio (#425) */
+			var radio = net.mlo ? null : m.radios.filter(function(r) { return r.id === net.radio; })[0];
 			out.push({ at: at, began: finite(s.connected_time) ? at - s.connected_time * 1000 : null, signal: s.signal,
-				src: { ap: '', name: '', band: net.band || null, channel: (radio && radio.channel) || null, ssid: net.ssid || '' } });
+				src: { ap: '', name: '', band: net.mlo ? null : net.band || null, channel: (radio && radio.channel) || null, ssid: net.ssid || '' } });
 		});
 	});
 	return out;
@@ -458,7 +459,7 @@ var METHODS = {
 		if (!w || !w.running || !w.fast || w.open || document.hidden || !w.samples.length || !this.walkMayFast()) return out;
 		var c = this.walkClient(w.mac), target = c && !c.ap && (c.vlanIf || c.ifname);
 		((this.m && this.m.ssids) || []).forEach(function(s) {
-			if (s.up && s.ifname) out.push.apply(out, [ s.ifname ].concat(s.vlans || []));
+			if (s.up && s.ifname && out.indexOf(s.ifname) < 0) out.push.apply(out, [ s.ifname ].concat(s.vlans || []));
 		});
 		var at = out.indexOf(target);
 		if (at > 0) out.unshift(out.splice(at, 1)[0]);

@@ -402,7 +402,7 @@ var METHODS = {
 				/* a channel that is not known is a dash, as on the tiles, and
 				   a width that is not known is left out: neither is made up */
 				c.ap ? kv(_('Access point'), [ sens(c.ap.name), c.ap.addr ? E('small', { 'class': 'vt-sens' }, [ c.ap.addr ]) : '', alsoLine(c.ap) ]) :
-					kv(_('Radio', 'vantage'), !radio ? c.radio : radio.channel && radio.width ? _('%s · channel %d · %d MHz').format(radio.id, radio.channel, radio.width)
+					kv(_('Radio', 'vantage'), !radio ? (c.radios ? c.radios.join(', ') : c.radio) : radio.channel && radio.width ? _('%s · channel %d · %d MHz').format(radio.id, radio.channel, radio.width)
 						: radio.id + ' · ' + (radio.channel ? _('channel %d').format(radio.channel) : fmt.DASH))
 			].concat(c.ap && c.ap.bssid ? [ kv(_('BSSID'), [ sens(fmt.mac(c.ap.bssid)), c.ap.channel ? E('small', {}, [ _('channel %d').format(c.ap.channel) ]) : '' ]) ] : [],
 				c.ap && c.ap.width ? [ kv(_('Channel width'), _('%s MHz').format(c.ap.width)) ] : [],

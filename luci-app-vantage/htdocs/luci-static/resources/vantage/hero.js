@@ -505,7 +505,7 @@ var METHODS = {
 					var sn = { id: s.id, data: s, tone: null, ico: null, name: E('span', { 'class': 'vt-sens' }), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: mesh ? span('vt-leaf-rows') : null };
 					sn.title = E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]);
 					sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'data-vt-tip': 'sens',
-						'click': function() { self.filterSsid(sn.data.ssid, sn.data.band, sn.id); } }, [
+						'click': function() { self.filterSsid(sn.data.ssid, sn.data.mlo ? null : sn.data.band, sn.id); } }, [
 						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]) ].concat(sn.rows ? [ sn.rows ] : [])),
 						kindIcon('wifi')
 					]);
